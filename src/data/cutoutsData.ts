@@ -2,11 +2,13 @@
  * cutoutsData.ts — figure cutouts from Andrew's own paintings
  *
  * Each figure is baked by scripts/bake-cutout.py into one webp per treatment
- * (public/art/cutouts/<name>-<treatment>.webp): cut out, cream keyline, hard
- * ink shadow, transparent around. Cutout.tsx picks the file.
+ * (public/art/cutouts/<name>-<treatment>.webp), transparent around.
+ * Cutout.tsx picks the file.
  *
- *   • CUTOUT_TREATMENT — the look used site-wide: 'halftone' (ink/cream dot
- *     screen, matches the About portrait) or 'colour' (the painting as is)
+ *   • CUTOUT_TREATMENT — the look used site-wide: 'glass' (the painting as
+ *     is, no outline; the menu adds a soft shadow), or the two Persona-era
+ *     treatments with a cream keyline and hard ink shadow: 'halftone' (dot
+ *     screen) and 'colour'
  *   • MENU_FIGURES — which figure stands in the StyleMenu while each item is
  *     highlighted; moving to an item with a different figure swaps the pose
  *   • size — height relative to a standing figure (default 1); the wide
@@ -15,9 +17,9 @@
  *     crop); wide pieces sit fully on screen so the sword / car aren't cut
  */
 
-export type CutoutTreatment = 'halftone' | 'colour'
+export type CutoutTreatment = 'halftone' | 'colour' | 'glass'
 
-export const CUTOUT_TREATMENT: CutoutTreatment = 'halftone'
+export const CUTOUT_TREATMENT: CutoutTreatment = 'glass'
 
 type CutoutEntry = { src: string; alt: string; size?: number; right?: number }
 

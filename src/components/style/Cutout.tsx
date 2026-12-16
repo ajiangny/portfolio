@@ -1,9 +1,8 @@
 /**
- * Cutout — one of Andrew's painted figures, baked in the riot treatment.
+ * Cutout — one of Andrew's painted figures, pre-cut to a transparent webp.
  *
- * The keyline, shadow and halftone are baked into the webp (see
- * scripts/bake-cutout.py), so this is just an <img> that never filters at
- * runtime: big figures stay cheap to animate. Sized by height; the width
+ * Every treatment is baked into its own webp (see scripts/bake-cutout.py),
+ * so this is just an <img>: big figures stay cheap to animate. Sized by height; the width
  * follows the figure. Decorative by default, since the menu already names
  * every destination.
  */

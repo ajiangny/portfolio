@@ -1,26 +1,16 @@
 /**
- * SiteHeader.tsx — Global Morphing Navigation Header (riot slab)
+ * SiteHeader.tsx — Global Morphing Navigation Header (frosted glass)
  *
  * One header for the whole site (rendered in App.tsx, fixed, z-200, below the
  * PageTransition curtain). Expanded = AJ monogram (left) + equal links
- * (about/projects/gallery/contact, right). Fully expanded only while the Hero
- * section is active; past Hero it collapses to a monogram pill with a
- * scroll-progress stripe, and re-expands after a 1s hover (so passing the
- * pointer over it, or going for the monogram, doesn't throw the bar open). A single sliding pill
- * indicator tracks the hovered/active link. Glass + text colours adapt to the
- * active section's background (logo inverts to black on light sections).
- * Hovering a link previews that section's palette in the fluid gradient
- * (gated to Hero inside FluidGradient). On mobile it stays a monogram slab.
- * On every size the monogram opens the full-screen StyleMenu: one nav
- * system with a compact form (this bar) and an expanded form (the menu).
- * A speaker button at the bar's right end toggles site sound. It shows only
- * in the expanded bar; collapsed (and on mobile) the slab is just the
- * monogram, and sound lives in the menu's Settings with the volume sliders.
- *
- * Riot material: the bar is a flat jagged slab (cream on dark sections, ink
- * on light ones) with a hard offset shadow painted by a drop-shadow on the
- * unclipped wrapper; the hover/active indicator is a skewed riot-cobalt slab
- * that springs between links (selection as a costume change).
+ * + sound toggle (right). Desktop shows the full bar on Hero; past it the bar
+ * collapses to a monogram pill wrapped in a scroll-progress ring, which
+ * re-expands after a ~1s hover. A shared-layout pill indicator tracks the
+ * hovered/active link. Glass + text colours adapt to the active section's
+ * background (logo inverts to black on light sections). Hovering a link
+ * previews that section's palette in the fluid gradient (gated to Hero inside
+ * FluidGradient). The monogram opens the full-screen StyleMenu everywhere
+ * (on mobile it is the only nav).
  */
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { motion, useReducedMotion, useAnimation, useScroll } from 'framer-motion'
@@ -31,7 +21,6 @@ import useActiveSection from '../hooks/useActiveSection'
 import { setHoverSection } from './gradient/hoverSignal'
 import { SECTION_PALETTES } from './gradient/gradientConfig'
 import type { Vec3 } from './gradient/colors'
-import { SNAP, jagged } from '../style/riot'
 import { openMenu } from './style/menuSignal'
 import SoundIcon from './style/SoundIcon'
 import * as sfx from '../style/sfx'
@@ -68,14 +57,13 @@ export default function SiteHeader() {
   const section = SECTIONS[index] ?? SECTIONS[0]
   const light = isLightSection(section.id)
 
-  // Flat colours that invert with the section background (riot rule 1): a
-  // cream slab on dark/cobalt sections, an ink slab on light ones. The active
-  // indicator is always the riot cobalt.
-  const textColor = light ? 'var(--color-cream)' : 'var(--color-slab)'
-  const barBg = light ? 'var(--color-slab)' : 'var(--color-cream)'
-  const shadowColor = light ? 'var(--color-riot)' : '#0F1016'
-  const activeFill = 'var(--color-riot)'
-  const activeText = 'var(--color-cream)'
+  // Colour system adapts to the section background; CSS transitions tween it
+  // across the seam so there's no hard flip.
+  const textColor = light ? 'rgba(20,22,34,0.92)' : 'rgba(255,255,255,0.92)'
+  const glassBg = light ? 'rgba(255,255,255,0.55)' : 'rgba(18,22,46,0.40)'
+  const glassBorder = light ? 'rgba(20,22,34,0.12)' : 'rgba(255,255,255,0.18)'
+  const activeFill = light ? 'rgba(20,22,34,0.92)' : 'rgba(255,255,255,0.95)'
+  const activeText = light ? 'rgba(255,255,255,0.98)' : 'rgba(18,22,46,0.95)'
 
   // Desktop: full bar only while Hero is active; past it, a logo pill that
   // re-expands once hovered for EXPAND_DELAY. Mobile is always the pill;
@@ -169,14 +157,7 @@ export default function SiteHeader() {
       <div
         onMouseEnter={onPillEnter}
         onMouseLeave={onPillLeave}
-        style={{
-          position: 'relative',
-          pointerEvents: 'auto',
-          // Hard offset shadow of the clipped slab (a box-shadow would be clipped).
-          filter: `drop-shadow(5px 5px 0 ${shadowColor})`,
-          transition: 'filter 0.3s linear',
-          rotate: expanded ? '-0.6deg' : '-4deg',
-        }}
+        style={{ position: 'relative', pointerEvents: 'auto' }}
       >
         <motion.div
           animate={{ width: pillWidth }}
@@ -184,32 +165,18 @@ export default function SiteHeader() {
           style={{
             position: 'relative',
             height: BAR_H,
-            background: barBg,
-            clipPath: 'polygon(8px 0, 100% 3px, calc(100% - 5px) 100%, 0 calc(100% - 4px))',
+            borderRadius: BAR_H / 2,
+            background: glassBg,
+            border: `1px solid ${glassBorder}`,
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            boxShadow: '0 8px 30px rgba(8,12,40,0.18)',
             overflow: 'hidden',
             display: 'flex',
             alignItems: 'center',
-            transition: 'background 0.3s linear',
+            transition: 'background 0.5s ease, border-color 0.5s ease',
           }}
         >
-          {/* Scroll-progress gauge: a flat riot-cobalt stripe along the
-              collapsed slab's bottom edge, filling left → right. */}
-          <motion.span
-            aria-hidden
-            animate={{ opacity: expanded ? 0 : 1 }}
-            transition={{ duration: 0.2 }}
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 5,
-              background: 'var(--color-riot)',
-              originX: 0,
-              scaleX: scrollYProgress,
-              pointerEvents: 'none',
-            }}
-          />
           {/* Monogram — the menu button everywhere: it opens the full-screen
               StyleMenu (the nav's expanded form; Home lives there). */}
           <button
@@ -232,7 +199,7 @@ export default function SiteHeader() {
               src={LOGO} alt="" width={24} height={24} draggable={false}
               animate={logoAnim}
               onHoverStart={onLogoHover}
-              style={{ filter: light ? 'none' : 'invert(1)', transition: 'filter 0.3s linear' }}
+              style={{ filter: light ? 'invert(1)' : 'none', transition: 'filter 0.5s ease' }}
             />
           </button>
 
@@ -265,13 +232,12 @@ export default function SiteHeader() {
                     {targeted && (
                       <motion.span
                         layoutId="nav-indicator"
-                        transition={reduce ? { duration: 0 } : SNAP}
+                        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
                         style={{
                           position: 'absolute',
-                          inset: '-3px -6px',
-                          skewX: -14,
+                          inset: 0,
+                          borderRadius: 999,
                           background: activeFill,
-                          clipPath: jagged(i + 4, 10),
                         }}
                       />
                     )}
@@ -287,10 +253,11 @@ export default function SiteHeader() {
                         border: 'none',
                         cursor: 'pointer',
                         padding: '8px 16px',
+                        borderRadius: 999,
                         font: 'inherit',
                         letterSpacing: 'inherit',
                         textTransform: 'inherit',
-                        transition: 'color 0.1s linear',
+                        transition: 'color 0.25s ease',
                       }}
                     >
                       {s.label}
@@ -330,7 +297,7 @@ export default function SiteHeader() {
               border: 'none',
               color: textColor,
               cursor: 'pointer',
-              transition: 'color 0.3s linear',
+              transition: 'color 0.5s ease',
             }}
           >
             <SoundIcon on={soundOn} burst={burst} />
@@ -338,7 +305,26 @@ export default function SiteHeader() {
           )}
         </motion.div>
 
-
+        {/* Scroll-progress ring around the collapsed logo pill */}
+        <motion.svg
+          width={BAR_H}
+          height={BAR_H}
+          viewBox={`0 0 ${BAR_H} ${BAR_H}`}
+          animate={{ opacity: expanded ? 0 : 1 }}
+          transition={{ duration: 0.25 }}
+          style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', rotate: -90 }}
+        >
+          <motion.circle
+            cx={BAR_H / 2}
+            cy={BAR_H / 2}
+            r={BAR_H / 2 - 1.5}
+            fill="none"
+            stroke={textColor}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            style={{ pathLength: scrollYProgress, transition: 'stroke 0.5s ease' }}
+          />
+        </motion.svg>
       </div>
     </div>
   )

@@ -6,9 +6,12 @@ Input: a transparent PNG of a figure (background already removed; see the
 
   <out>-halftone.webp  ink/cream 45-degree dot screen + ink line work
   <out>-colour.webp    the painting as is
+  <out>-glass.webp     the painting as is, with no keyline or shadow (the
+                       glass style adds a soft CSS drop-shadow instead)
 
-Both get the same cream keyline and hard ink shadow, cropped to the figure,
-and keep transparency so the menu field shows through. Floating bits (glass
+The first two get the same cream keyline and hard ink shadow; all three are
+cropped and padded identically (so they swap 1:1) and keep transparency so
+the menu shows through. Floating bits (glass
 shards) keep their fill but skip the keyline; only the main body is outlined.
 
   pip install opencv-python-headless scipy
@@ -65,10 +68,11 @@ cov *= 1 - np.clip((cv2.GaussianBlur(g, (0, 0), 5) - g - 6) / 6, 0, 1) * fg
 halftone = INK * (1 - cov[..., None]) + CREAM * cov[..., None]
 
 
-def compose(fill):
+def compose(fill, outline=True):
     col = np.zeros((h, w, 3))
     alpha = np.zeros((h, w))
-    for c, al in ((INK, shadow), (CREAM, o), (fill, a)):
+    layers = ((INK, shadow), (CREAM, o), (fill, a)) if outline else ((fill, a),)
+    for c, al in layers:
         col = col * (1 - al[..., None]) + (c if np.ndim(c) == 3 else c) * al[..., None]
         alpha = alpha + al * (1 - alpha)
     # un-premultiply against the empty (black) start so edges stay clean
@@ -76,6 +80,6 @@ def compose(fill):
     return np.dstack([np.clip(col, 0, 255), alpha * 255]).astype(np.uint8)
 
 
-for name, fill in (('halftone', halftone), ('colour', rgb.astype(float))):
-    cv2.imwrite(f'{out}-{name}.webp', compose(fill), [cv2.IMWRITE_WEBP_QUALITY, 80])
+for name, fill, outline in (('halftone', halftone, True), ('colour', rgb.astype(float), True), ('glass', rgb.astype(float), False)):
+    cv2.imwrite(f'{out}-{name}.webp', compose(fill, outline), [cv2.IMWRITE_WEBP_QUALITY, 80])
     print(f'{out}-{name}.webp')

@@ -1,10 +1,10 @@
 /**
  * SettingsPanel.tsx — the game menu's Settings screen (sound)
  *
- * Opened from the "Settings" entry in StyleMenu. Same riot rules as the menu
- * list: rows sit on the tilted axis and stair-step, the selected row wears
- * the white-on-ink slab, and everything answers to the keyboard like a game
- * options screen: ↑↓ pick a row, ←→ change it, Esc goes back to the list.
+ * Opened from the "Settings" entry in StyleMenu. A frosted glass card on the
+ * menu's left side; the selected row gets the same soft glass highlight as
+ * the menu list, and everything answers to the keyboard like a game options
+ * screen: ↑↓ pick a row, ←→ change it, Esc goes back to the list.
  *
  * Rows: Sound (on/off, same switch as the nav bar's speaker), Music (the
  * background track's volume, style/music.ts, and Spotify's when the Premium
@@ -15,24 +15,18 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import useMediaQuery from '../../hooks/useMediaQuery'
-import { RIOT, SNAP, ENTER_EASE, jagged } from '../../style/riot'
-import Ransom from './Ransom'
 import * as sfx from '../../style/sfx'
 import { getMusicVolume, onMusicVolumeChange, setMusicVolume } from '../../style/music'
 import { getClientId, isLinked, login, onLinkChange, unlink } from '../about/spotifyAuth'
 import { rememberSpotifyChoice } from '../about/spotifyChoice'
 
-const TILT = -9   // matches the menu list
-const STEP_X = 4  // vw each row shifts right of the one above it (halved on phones)
 const STEP = 0.1  // ←→ volume step
+const EASE = [0.22, 1, 0.36, 1] as const
 
 type Row = 'sound' | 'music' | 'effects' | 'spotify'
 const LABEL: Record<Row, string> = { sound: 'Sound', music: 'Music', effects: 'Effects', spotify: 'Spotify' }
 
 export default function SettingsPanel({ onBack }: { onBack: () => void }) {
-  const narrow = useMediaQuery('(max-width: 767px)')
-  const stepX = narrow ? STEP_X / 2 : STEP_X
   const [active, setActive] = useState(0)
   const [on, setOn] = useState(sfx.isSoundOn)
   const [music, setMusic] = useState(getMusicVolume)
@@ -89,29 +83,15 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [active, onBack, select, nudge, ROWS])
 
-  // An On/Off style chip: solid ink when lit, an outline in the row's text colour when not.
-  const chip = (lit: boolean, text: string, onClick: () => void, labelledBy: string, seed: number, fg: string) => (
+  // An On/Off style toggle: a solid white pill when lit, frosted when not.
+  const chip = (lit: boolean, text: string, onClick: () => void, labelledBy: string) => (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={lit}
       aria-labelledby={labelledBy}
-      className="font-display uppercase"
-      style={{
-        position: 'relative',
-        zIndex: 1,
-        flex: '0 0 auto',
-        padding: '8px 16px 6px',
-        border: 'none',
-        background: lit ? RIOT.ink : 'transparent',
-        color: lit ? RIOT.face : fg,
-        boxShadow: lit ? 'none' : 'inset 0 0 0 2px currentColor',
-        fontSize: 'clamp(1rem, 1.8vw, 1.4rem)',
-        lineHeight: 1,
-        clipPath: jagged(seed, 8),
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-      }}
+      className="glass-pill font-mono uppercase"
+      style={{ position: 'relative', zIndex: 1, flex: '0 0 auto', whiteSpace: 'nowrap' }}
     >
       {text}
     </button>
@@ -120,65 +100,72 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
   const value = (row: Row) => row === 'music' ? music : effects
 
   return (
-    <div
+    <motion.div
+      className="glass-strong"
+      initial={{ y: 24, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.5, ease: EASE }}
       style={{
         position: 'absolute',
         left: '8vw',
         top: '50%',
         translate: '0 -50%',
-        rotate: `${TILT}deg`,
+        width: 'min(620px, 84vw)',
+        padding: 'clamp(1.25rem, 3vw, 2.25rem)',
+        borderRadius: 28,
         display: 'flex',
         flexDirection: 'column',
-        gap: 'clamp(0.8rem, 2.4vh, 1.6rem)',
+        gap: 'clamp(0.4rem, 1.2vh, 0.8rem)',
       }}
     >
-      <motion.div
-        initial={{ x: '40vw', skewX: -30, opacity: 0 }}
-        animate={{ x: 0, skewX: 0, opacity: 1 }}
-        transition={{ duration: 0.4, ease: ENTER_EASE }}
-        style={{ fontSize: 'clamp(2.25rem, 6vw, 5.5rem)', lineHeight: 1, marginBottom: '0.4rem' }}
+      <div
+        className="font-display"
+        style={{ color: '#fff', fontSize: 'clamp(2rem, 4.6vw, 3.8rem)', lineHeight: 1, marginBottom: '0.8rem' }}
       >
-        <Ransom text="SETTINGS" seed={9} color={RIOT.face} />
-      </motion.div>
+        SETTINGS
+      </div>
 
       {ROWS.map((row, i) => {
         const isActive = i === active
-        const fg = isActive ? RIOT.ink : RIOT.face
         return (
           <motion.div
             key={row}
-            initial={{ x: '50vw', skewX: -30, opacity: 0 }}
-            animate={{ x: `${i * stepX}vw`, skewX: 0, opacity: 1 }}
-            transition={{ duration: 0.4, ease: ENTER_EASE, delay: 0.06 + i * 0.045 }}
+            initial={{ y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.5, ease: EASE, delay: 0.06 + i * 0.05 }}
             onMouseEnter={() => select(i)}
             onFocusCapture={() => select(i)}
-            style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 'clamp(1rem, 3vw, 2.5rem)', padding: '0.5rem 1rem' }}
+            style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'clamp(0.75rem, 2vw, 1.5rem)', padding: '0.8rem 1rem', minHeight: 56 }}
           >
             {isActive && (
               <motion.span
                 layoutId="settings-highlight"
-                transition={SNAP}
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 aria-hidden
-                style={{ position: 'absolute', inset: 0, zIndex: 0 }}
-              >
-                <span style={{ position: 'absolute', inset: 0, transform: 'translate(8px, 7px) skewX(-14deg)', background: RIOT.ink, clipPath: jagged(i * 5 + 81, 6) }} />
-                <span style={{ position: 'absolute', inset: 0, transform: 'skewX(-14deg)', background: RIOT.face, clipPath: jagged(i * 5 + 82, 6) }} />
-              </motion.span>
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 0,
+                  borderRadius: 16,
+                  background: 'rgba(255,255,255,0.10)',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                }}
+              />
             )}
             <span
               id={`settings-${row}`}
-              className="font-display uppercase"
-              style={{ position: 'relative', zIndex: 1, width: '4.2em', color: fg, fontSize: 'clamp(1.25rem, 3.4vw, 3rem)', lineHeight: 1, textShadow: isActive ? 'none' : `0.05em 0.05em 0 ${RIOT.ink}` }}
+              className="font-sans font-bold uppercase"
+              style={{ position: 'relative', zIndex: 1, color: '#fff', opacity: isActive ? 1 : 0.7, fontSize: 'var(--text-label)', letterSpacing: '0.2em', transition: 'opacity 0.3s ease' }}
             >
               {LABEL[row]}
             </span>
 
             {row === 'sound' ? (
-              chip(on, on ? 'On' : 'Off', () => nudge('sound', 1), 'settings-sound', 91, fg)
+              chip(on, on ? 'On' : 'Off', () => nudge('sound', 1), 'settings-sound')
             ) : row === 'spotify' ? (
-              <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 14 }}>
-                {chip(linked, connecting ? 'Logging in…' : linked ? 'Premium' : 'Previews', toggleSpotify, 'settings-spotify', 92, fg)}
-                <span className="font-mono" style={{ color: fg, fontSize: 'var(--text-label)', lineHeight: 1.3, maxWidth: '16em', opacity: 0.85 }}>
+              <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 14, flexDirection: 'row-reverse' }}>
+                {chip(linked, connecting ? 'Logging in…' : linked ? 'Premium' : 'Previews', toggleSpotify, 'settings-spotify')}
+                <span className="font-mono" style={{ color: 'rgba(255,255,255,0.7)', fontSize: 'var(--text-meta)', lineHeight: 1.4, maxWidth: '18em', textAlign: 'right' }}>
                   {connecting
                     ? 'Finish in the Spotify window'
                     : linked
@@ -187,7 +174,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
                 </span>
               </span>
             ) : (
-              <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 14, background: RIOT.ink, padding: '10px 22px 10px 14px', clipPath: jagged(i * 7 + 93, 6), opacity: on ? 1 : 0.55 }}>
+              <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 14, opacity: on ? 1 : 0.5, transition: 'opacity 0.3s ease' }}>
                 <input
                   type="range"
                   className="riot-range riot-range-lg"
@@ -205,7 +192,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
                   aria-valuetext={`${Math.round(value(row) * 100)}%`}
                   style={{ '--fill': `${value(row) * 100}%` } as React.CSSProperties}
                 />
-                <span className="font-mono" style={{ color: RIOT.face, fontSize: 'var(--text-label)', width: '3ch', textAlign: 'right' }}>
+                <span className="font-mono" style={{ color: 'rgba(255,255,255,0.8)', fontSize: 'var(--text-label)', width: '3ch', textAlign: 'right' }}>
                   {Math.round(value(row) * 100)}
                 </span>
               </span>
@@ -214,29 +201,14 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
         )
       })}
 
-      <motion.button
+      <button
         type="button"
         onClick={onBack}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.25 }}
-        className="font-mono uppercase"
-        style={{
-          alignSelf: 'flex-start',
-          marginTop: '0.6rem',
-          marginLeft: `${ROWS.length * stepX}vw`,
-          background: RIOT.face,
-          color: RIOT.cobalt,
-          border: 'none',
-          padding: '4px 12px',
-          fontSize: 'var(--text-label)',
-          letterSpacing: '0.14em',
-          clipPath: jagged(97, 10),
-          cursor: 'pointer',
-        }}
+        className="glass-pill font-mono uppercase"
+        style={{ alignSelf: 'flex-start', marginTop: '0.8rem' }}
       >
         ← Back
-      </motion.button>
-    </div>
+      </button>
+    </motion.div>
   )
 }

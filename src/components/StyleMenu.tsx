@@ -1,30 +1,17 @@
 /**
- * StyleMenu.tsx — Full-screen "game menu" navigation
+ * StyleMenu.tsx — Full-screen "game menu" navigation (frosted glass)
  *
- * A Persona-5-inspired menu rebuilt in this site's own language (cobalt /
- * white / ink, Nevera + DM Sans + Plex Mono). It is not a copy of the game's
- * menu; it isolates the techniques that make that menu feel the way it does:
+ * The expanded form of the site nav: the header monogram opens it (via
+ * menuSignal), as does the M key. The whole screen frosts over (the live
+ * fluid background blurs through a translucent navy veil), the sections are
+ * listed in big Nevera type, and a soft white glass pill glides to the
+ * selected item. One of Andrew's paintings stands on the right and changes
+ * with the selection (MENU_FIGURES, full colour, soft shadow).
  *
- *   1. Three-colour palette, flat fills, no soft gradients   → MENU tokens
- *   2. A tilted axis: the whole list rotates, items stair-step
- *      along a diagonal instead of stacking on a vertical    → LIST_TILT, STEP_X
- *   3. Nothing is a rectangle: every surface is a jittered
- *      quad from clip-path, seeded so it's stable per item    → jagged()
- *   4. Selection is a costume change, not a hover tint: a
- *      two-layer slab (ink shadow + white face) springs to
- *      the item, text inverts, and the label re-sets as
- *      ransom-note letters                                    → Highlight, Ransom
- *   5. Motion is fast and overshoots, then holds still        → SNAP, ENTER_EASE
- *   6. Keyboard-first like a game: arrows move, Enter
- *      confirms, Esc backs out                                → onKeyDown
- *   7. A character on the right: one of Andrew's painted
- *      figures, swapping pose as the highlight moves          → Figure, MENU_FIGURES
- *
- * Shapes, colours and motion come from style/riot.ts. It is the expanded
- * form of the site nav: the header monogram opens it (via menuSignal), as
- * does the M key. The header's inline links are the compact shortcut form. Choosing an item closes the menu and
- * runs the normal goToSection() ink-dissolve transition. The last entry,
- * Settings, swaps the list for the sound options (SettingsPanel) instead.
+ * Keyboard-first like a game: arrows move, Enter confirms, Esc backs out.
+ * Choosing an item closes the menu and runs the normal goToSection()
+ * ink-dissolve transition. The last entry, Settings, swaps the list for the
+ * sound options (SettingsPanel) instead.
  *
  * z-index 9000: above the SiteHeader (200), below the PageTransition veil and
  * Cursor (9999) so the dissolve still covers the menu as it leaves.
@@ -34,8 +21,6 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useTransitionContext } from '../context/TransitionContext'
 import { useLenisContext } from '../context/LenisContext'
 import { SECTIONS, goToSection } from '../config/sections'
-import { RIOT, SNAP, ENTER_EASE, WIPE_EASE, jagged } from '../style/riot'
-import Ransom from './style/Ransom'
 import { onMenuOpen } from './style/menuSignal'
 import SettingsPanel from './style/SettingsPanel'
 import Cutout from './style/Cutout'
@@ -43,51 +28,35 @@ import { MENU_FIGURES, CUTOUTS, cutoutSrc, cutoutFit } from '../data/cutoutsData
 import useMediaQuery from '../hooks/useMediaQuery'
 import * as sfx from '../style/sfx'
 
-// ── 1. Palette — three flat colours, every element uses exactly one ──
-const MENU = { field: RIOT.cobalt, face: RIOT.face, ink: RIOT.ink }
+const EASE = [0.22, 1, 0.36, 1] as const // soft ease-out (expo-ish)
+const GLIDE = { type: 'spring', stiffness: 420, damping: 34 } as const
 
 // The sections, then Settings (opens a sub-screen rather than navigating).
 const ITEMS = [...SECTIONS.map((s) => ({ id: s.id, label: s.label })), { id: 'settings', label: 'Settings' }]
 const SETTINGS = ITEMS.length - 1
 
-// ── 2. Composition — one tilted axis for the whole list ──
-const LIST_TILT = -9 // deg; the list's baseline (steeper than the site's TILT)
-const STEP_X = 5     // vw each item shifts right of the one above it
-
-// ── 4a. Highlight slab — ink shadow offset behind a white face ──
-function Highlight({ seed }: { seed: number }) {
+// Selection pill — frosted white glass that glides between items.
+function Highlight() {
   return (
     <motion.span
       layoutId="style-menu-highlight"
-      transition={SNAP}
+      transition={GLIDE}
       aria-hidden
-      style={{ position: 'absolute', inset: '-0.12em -0.6em', zIndex: 0 }}
-    >
-      <span
-        style={{
-          position: 'absolute',
-          inset: 0,
-          transform: 'translate(0.18em, 0.14em) skewX(-14deg)',
-          background: MENU.ink,
-          clipPath: jagged(seed * 7 + 1, 8),
-        }}
-      />
-      <span
-        style={{
-          position: 'absolute',
-          inset: 0,
-          transform: 'skewX(-14deg)',
-          background: MENU.face,
-          clipPath: jagged(seed * 7 + 2, 8),
-        }}
-      />
-    </motion.span>
+      style={{
+        position: 'absolute',
+        inset: '-0.08em -0.45em',
+        zIndex: 0,
+        borderRadius: 999,
+        background: 'rgba(255,255,255,0.14)',
+        border: '1px solid rgba(255,255,255,0.32)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 10px 30px rgba(8,12,40,0.25)',
+      }}
+    />
   )
 }
 
-// ── 7. The figure — stands on the right, cropped by the bottom edge ──
-// Keyed by pose, so a change slams the new figure in from the right while the
-// old one drops back along the tilt. Behind the list, above the ink band.
+// The figure — stands on the right, cropped by the bottom edge. Keyed by
+// pose, so a change cross-fades the new painting up into place.
 function Figure({ item, isMobile, reduce }: { item: string; isMobile: boolean; reduce: boolean }) {
   const name = MENU_FIGURES[item] ?? 'cape'
   const { size, right } = cutoutFit(name)
@@ -96,10 +65,10 @@ function Figure({ item, isMobile, reduce }: { item: string; isMobile: boolean; r
       <motion.div
         key={name}
         aria-hidden
-        initial={reduce ? { opacity: 0 } : { x: '22vw', skewX: -10, opacity: 0 }}
-        animate={{ x: 0, skewX: 0, opacity: 1 }}
-        exit={reduce ? { opacity: 0 } : { x: '-8vw', opacity: 0, transition: { duration: 0.14, ease: WIPE_EASE } }}
-        transition={reduce ? { duration: 0 } : { ...SNAP, opacity: { duration: 0.08 } }}
+        initial={reduce ? { opacity: 0 } : { y: 40, opacity: 0, filter: 'blur(12px)' }}
+        animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
+        exit={reduce ? { opacity: 0 } : { opacity: 0, filter: 'blur(12px)', transition: { duration: 0.25 } }}
+        transition={reduce ? { duration: 0 } : { duration: 0.6, ease: EASE }}
         style={{
           position: 'absolute',
           // The bake pads the figure for its keyline + shadow; sink that
@@ -111,7 +80,10 @@ function Figure({ item, isMobile, reduce }: { item: string; isMobile: boolean; r
         }}
       >
         {/* On phones the figure sits behind the list, so it steps back. */}
-        <Cutout name={name} style={isMobile ? { opacity: 0.35 } : undefined} />
+        <Cutout
+          name={name}
+          style={{ filter: 'drop-shadow(0 24px 48px rgba(8,12,40,0.45))', ...(isMobile ? { opacity: 0.3 } : null) }}
+        />
       </motion.div>
     </AnimatePresence>
   )
@@ -136,14 +108,11 @@ export default function StyleMenu() {
     if (next) setView('list')
   }, [])
   const [active, setActive] = useState(0)
-  // Re-rolled on every selection change so the ransom letters re-shuffle.
-  const [roll, setRoll] = useState(1)
 
   const select = useCallback((i: number) => {
     const next = (i + ITEMS.length) % ITEMS.length
     if (next === active) return
     setActive(next)
-    setRoll((r) => r + 1)
     sfx.tick(next)
   }, [active])
 
@@ -152,7 +121,7 @@ export default function StyleMenu() {
       sfx.confirm()
       if (i === SETTINGS) { setView('settings'); return }
       openRef.current = false
-      setOpenState(false) // no close slash: the page-transition wipe follows
+      setOpenState(false) // no close sound: the page transition follows
       goToSection(navigate, SECTIONS[i].id)
     },
     [navigate],
@@ -209,66 +178,47 @@ export default function StyleMenu() {
           <motion.nav
             key="style-menu"
             aria-label="Site menu"
-            // Entrance: a diagonal sliver that slashes open to fill the screen.
-            initial={{ clipPath: 'polygon(0% 100%, 0% 100%, 0% 100%, 0% 100%)' }}
-            animate={{ clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)' }}
-            exit={{ clipPath: 'polygon(100% 0%, 100% 0%, 100% 0%, 100% 0%)' }}
-            transition={{ duration: reduce ? 0 : 0.32, ease: WIPE_EASE }}
+            // Entrance: the screen frosts over (veil + blur fade in together).
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.35, ease: EASE }}
             style={{
               position: 'fixed',
               inset: 0,
               zIndex: 9000,
-              background: MENU.field,
+              background: 'linear-gradient(135deg, rgba(14,42,140,0.42), rgba(10,14,36,0.62))',
+              backdropFilter: 'blur(28px) saturate(1.3)',
+              WebkitBackdropFilter: 'blur(28px) saturate(1.3)',
               overflow: 'hidden',
             }}
           >
-            {/* Background layer: halftone dots in a tilted band, plus a slow ink slash.
-                Depth comes from flat layers stacked, not from blur or shading. */}
+            {/* Two soft light blooms give the glass some depth. */}
             <div
               aria-hidden
               style={{
                 position: 'absolute',
-                inset: '-20%',
-                rotate: `${LIST_TILT}deg`,
-                backgroundImage: 'radial-gradient(rgba(255,255,255,0.16) 1.6px, transparent 1.8px)',
-                backgroundSize: '14px 14px',
-                maskImage: 'linear-gradient(90deg, transparent 15%, #000 45%, #000 70%, transparent 95%)',
-                WebkitMaskImage: 'linear-gradient(90deg, transparent 15%, #000 45%, #000 70%, transparent 95%)',
-              }}
-            />
-            <motion.div
-              aria-hidden
-              initial={{ x: '-110%' }}
-              animate={{ x: '0%' }}
-              transition={{ duration: reduce ? 0 : 0.5, ease: ENTER_EASE, delay: 0.05 }}
-              style={{
-                position: 'absolute',
-                left: '-10%',
-                top: '58%',
-                width: '130%',
-                height: '26vh',
-                rotate: `${LIST_TILT}deg`,
-                background: MENU.ink,
-                clipPath: jagged(11, 4),
+                inset: 0,
+                background:
+                  'radial-gradient(60vw 60vh at 15% 20%, rgba(64,172,250,0.22), transparent 70%), radial-gradient(50vw 50vh at 85% 90%, rgba(22,104,222,0.28), transparent 70%)',
+                pointerEvents: 'none',
               }}
             />
 
-            {/* Title stamp — big, cropped by the viewport on purpose */}
+            {/* Faint title watermark, cropped by the viewport */}
             <motion.div
               aria-hidden
-              initial={{ x: 80, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ ...SNAP, delay: 0.1 }}
+              initial={{ y: -20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.8, ease: EASE, delay: 0.1 }}
               className="font-display"
               style={{
                 position: 'absolute',
                 right: '-2vw',
-                top: '-3vw',
-                rotate: `${-LIST_TILT}deg`,
+                top: '-4vw',
                 fontSize: 'clamp(5rem, 22vw, 22rem)',
                 lineHeight: 0.8,
-                color: 'transparent',
-                WebkitTextStroke: '2px rgba(255,255,255,0.35)',
+                color: 'rgba(255,255,255,0.035)',
                 userSelect: 'none',
               }}
             >
@@ -281,20 +231,20 @@ export default function StyleMenu() {
               <SettingsPanel onBack={() => { sfx.close(); setView('list') }} />
             )}
 
-            {/* The list — one rotated axis, items stair-stepped along it */}
+            {/* The list */}
             {view === 'list' && <ul
               style={{
                 position: 'absolute',
                 left: '8vw',
                 top: '50%',
                 translate: '0 -50%',
-                rotate: `${LIST_TILT}deg`,
                 listStyle: 'none',
                 margin: 0,
                 padding: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 'clamp(0.4rem, 1.6vh, 1.2rem)',
+                alignItems: 'flex-start',
+                gap: 'clamp(0.3rem, 1.2vh, 0.9rem)',
               }}
             >
               {ITEMS.map((s, i) => {
@@ -302,10 +252,10 @@ export default function StyleMenu() {
                 return (
                   <motion.li
                     key={s.id}
-                    initial={{ x: '60vw', skewX: -30, opacity: 0 }}
-                    animate={{ x: `${i * STEP_X}vw`, skewX: 0, opacity: 1 }}
-                    exit={{ x: '-40vw', opacity: 0, transition: { duration: 0.15, delay: i * 0.02 } }}
-                    transition={{ duration: reduce ? 0 : 0.45, ease: ENTER_EASE, delay: 0.08 + i * 0.045 }}
+                    initial={{ y: 24, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                    transition={{ duration: reduce ? 0 : 0.6, ease: EASE, delay: 0.08 + i * 0.05 }}
                   >
                     <button
                       type="button"
@@ -318,72 +268,69 @@ export default function StyleMenu() {
                         position: 'relative',
                         display: 'flex',
                         alignItems: 'baseline',
-                        gap: '0.4em',
+                        gap: '0.5em',
                         background: 'none',
                         border: 'none',
-                        padding: '0.05em 0.2em',
+                        padding: '0.08em 0.2em',
                         cursor: 'pointer',
-                        fontSize: 'clamp(2.25rem, 7vw, 6.5rem)',
+                        fontSize: 'clamp(2.1rem, 6.2vw, 5.6rem)',
                         lineHeight: 1,
                         outline: 'none',
                       }}
                     >
-                      {isActive && <Highlight seed={i + 1} />}
+                      {isActive && <Highlight />}
                       <span
                         className="font-mono"
                         style={{
                           position: 'relative',
                           zIndex: 1,
-                          fontSize: '0.22em',
-                          fontWeight: 700,
-                          color: isActive ? MENU.ink : 'rgba(255,255,255,0.6)',
+                          fontSize: '0.2em',
+                          letterSpacing: '0.12em',
+                          color: isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
+                          transition: 'color 0.3s ease',
                         }}
                       >
                         {String(i + 1).padStart(2, '0')}
                       </span>
-                      <motion.span
-                        animate={{ scale: isActive ? 1.08 : 1 }}
-                        transition={SNAP}
-                        style={{ position: 'relative', zIndex: 1, display: 'inline-block', originX: 0 }}
+                      <span
+                        className="font-display"
+                        style={{
+                          position: 'relative',
+                          zIndex: 1,
+                          display: 'inline-block',
+                          color: '#fff',
+                          opacity: isActive ? 1 : 0.5,
+                          transform: isActive ? 'translateX(0.08em)' : 'none',
+                          textShadow: isActive ? '0 4px 30px rgba(64,172,250,0.45)' : 'none',
+                          transition: 'opacity 0.3s ease, transform 0.4s cubic-bezier(0.22,1,0.36,1), text-shadow 0.3s ease',
+                        }}
                       >
-                        {isActive ? (
-                          <Ransom text={s.label.toUpperCase()} seed={roll * 31 + i} color={MENU.field} />
-                        ) : (
-                          <span
-                            className="font-display"
-                            style={{
-                              color: MENU.face,
-                              // Idle items still carry the ink offset, so the
-                              // layering reads even before anything is selected.
-                              textShadow: `0.05em 0.05em 0 ${MENU.ink}`,
-                            }}
-                          >
-                            {s.label.toUpperCase()}
-                          </span>
-                        )}
-                      </motion.span>
+                        {s.label.toUpperCase()}
+                      </span>
                     </button>
                   </motion.li>
                 )
               })}
             </ul>}
 
-            {/* Control hints — the game's "button prompt" strip */}
+            {/* Control hints */}
             <motion.div
-              initial={{ y: 40, opacity: 0 }}
+              initial={{ y: 16, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ ...SNAP, delay: 0.3 }}
-              className="font-mono uppercase"
+              transition={{ duration: 0.6, ease: EASE, delay: 0.3 }}
+              className="font-mono uppercase glass-strong"
               style={{
                 position: 'absolute',
                 right: '4vw',
                 bottom: '4vh',
-                rotate: `${LIST_TILT / 2}deg`,
                 display: 'flex',
+                alignItems: 'center',
                 gap: 18,
+                padding: '8px 8px 8px 20px',
+                borderRadius: 999,
                 fontSize: 'var(--text-label)',
                 letterSpacing: '0.14em',
-                color: MENU.face,
+                color: 'rgba(255,255,255,0.8)',
               }}
             >
               <span>↑↓ Select</span>
@@ -391,17 +338,8 @@ export default function StyleMenu() {
               <button
                 type="button"
                 onClick={() => (view === 'settings' ? setView('list') : setOpen(false))}
-                className="font-mono uppercase"
-                style={{
-                  background: MENU.face,
-                  color: MENU.field,
-                  border: 'none',
-                  padding: '2px 10px',
-                  font: 'inherit',
-                  letterSpacing: 'inherit',
-                  cursor: 'pointer',
-                  clipPath: jagged(5, 12),
-                }}
+                className="glass-pill glass-pill--solid font-mono uppercase"
+                style={{ padding: '7px 14px', fontSize: 'var(--text-label)' }}
               >
                 {view === 'settings' ? 'Esc Back' : 'Esc Close'}
               </button>
