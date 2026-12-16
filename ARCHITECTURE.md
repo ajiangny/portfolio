@@ -5,9 +5,9 @@ Single-page portfolio: **React 19 + Vite**, **Tailwind v4** (CSS-first config in
 scroll, **Three.js** for the WebGL fluid background. No router — the whole site
 is five sections stacked in one scroll ([src/App.tsx](src/App.tsx)).
 
-For the visual style (the "riot" system) and the remaining ink-dissolve
-effects, see [README.md](README.md) and § "Riot style" below — that stays the reference for `useInkFilter` /
-`InkDissolve` tuning.
+For the visual style (frosted glass over the fluid background) and the
+ink-dissolve motion language, see [README.md](README.md) and § "Glass style"
+below — README stays the reference for `useInkFilter` / `InkDissolve` tuning.
 
 ```
 Hero → About → Projects → Gallery → Contact
@@ -23,15 +23,15 @@ Everything global is mounted once in `App.tsx`:
 | --- | --- | --- |
 | Smooth scroll | `hooks/useLenis.ts`, `context/LenisContext.ts` | One Lenis instance driven by rAF; a context ref (`useLenisContext()`) lets sections read `lenis.scroll`, listen to scroll events, `scrollTo()`, and `stop()/start()` (lightbox). Reduced motion keeps Lenis (sections depend on its events) but disables smoothing. |
 | Section registry | `config/sections.ts` | **Single source of truth** for section ids, nav labels, theme colours, and landing offsets. Header + Contact both navigate through `goToSection()`. |
-| Loading gate | `context/LoadingContext.ts`, `components/LoadingScreen.tsx` | `App.tsx` gates on two signals — `document.fonts.ready` and the fluid gradient's `onReady` callback (fired after `FluidScene.prewarm()`, or immediately under reduced motion). Below-fold sections (About/Projects/Gallery/Contact) don't mount until both fire, so their layout cost doesn't compete with the WebGL prewarm; `LoadingScreen` covers the page meanwhile (riot field, ticking monogram slab, ransom LOADING) and slash-wipes away (min 800ms display). On a first visit it also asks Sound on / Stay silent and waits for the answer. |
-| Page transition | `context/TransitionProvider.tsx`, `context/TransitionContext.ts`, `components/PageTransition.tsx` | `navigate(href, opts, color)` sweeps a diagonal ink slab then the section colour across the screen (600 ms, pure clip-path), performs an instant Lenis jump under cover, then both layers continue off the far edge. A ref lock prevents re-entry mid-transition. |
-| Global nav | `components/SiteHeader.tsx` | Morphing riot slab: full bar on Hero, collapses to a monogram square with a cobalt scroll-progress stripe after, re-expands after a 1s hover (`EXPAND_DELAY`), so clicking the monogram opens the menu without throwing the bar open first; the active/hover indicator is a skewed cobalt slab. The monogram opens the StyleMenu on every screen size (via `style/menuSignal.ts`); the bar links are the compact shortcut form of the same nav. Cream slab on dark sections, ink on light — derived from the **gradient's** top base colour (`SECTION_PALETTES`), not `themeRgb`. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
-| Style menu | `components/StyleMenu.tsx` | Full-screen game-style menu — the expanded form of the nav, opened by the header monogram (every screen size) or the M key. Tilted list, clip-path slabs, ransom-note selected label, keyboard nav; navigates via `goToSection()`. z 9000, under the transition veil. A painted figure (`style/Cutout.tsx`, chosen per highlighted item by `MENU_FIGURES` in `data/cutoutsData.ts`) stands on the right and swaps pose as the highlight moves. |
-| Sound effects | `style/sfx.ts`, speaker button in `SiteHeader.tsx`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise slashes for the menu and page transition. OFF until the visitor opts in: first-time visitors get a Sound on / Stay silent choice on the loading screen (which waits for it), and the speaker icon at the expanded nav bar's right end (`components/style/SoundIcon.tsx`: waves pulse while on, the strike draws in when off, every click punches and bursts; still under reduced motion) or Settings in the game menu changes it later; the speaker's cursor label opens leftward via `data-cursor-side="left"`; choice persists in localStorage. Hooked in StyleMenu, SiteHeader links, PageTransition. |
+| Loading gate | `context/LoadingContext.ts`, `components/LoadingScreen.tsx` | `App.tsx` gates on two signals — `document.fonts.ready` and the fluid gradient's `onReady` callback (fired after `FluidScene.prewarm()`, or immediately under reduced motion). Below-fold sections (About/Projects/Gallery/Contact) don't mount until both fire, so their layout cost doesn't compete with the WebGL prewarm; `LoadingScreen` covers the page meanwhile and ink-dissolves away (min 800ms display). On a first visit it also asks Sound on / Stay silent (two glass pills under the logo) and waits for the answer. |
+| Page transition | `context/TransitionProvider.tsx`, `context/TransitionContext.ts`, `components/PageTransition.tsx` | `navigate(href, opts, color)` raises a fixed veil (backdrop blur + section-tinted ink dissolve, 600 ms), performs an instant Lenis jump under cover, then dissolves away. A ref lock prevents re-entry mid-transition. Mobile skips the backdrop blur and renders the dissolve via `InkVeilCanvas` (GPU shader) instead of the SVG filter. |
+| Global nav | `components/SiteHeader.tsx` | Morphing glass pill: full bar on Hero (monogram, links, sound toggle), collapses to a monogram + scroll-progress ring after, re-expands after a 1s hover (`EXPAND_DELAY`), so clicking the monogram opens the menu without throwing the bar open first. The monogram opens the StyleMenu on every screen size (via `style/menuSignal.ts`); the bar links are the compact shortcut form of the same nav. Light/dark text derives from the **gradient's** top base colour (`SECTION_PALETTES`), not `themeRgb`. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
+| Style menu | `components/StyleMenu.tsx` | Full-screen game-style menu — the expanded form of the nav, opened by the header monogram (every screen size) or the M key. The screen frosts over (translucent navy + 28px backdrop blur), big Nevera items with a glass pill that glides to the selection, keyboard nav; navigates via `goToSection()`. z 9000, under the transition veil. One of Andrew's paintings (`style/Cutout.tsx`, chosen per highlighted item by `MENU_FIGURES` in `data/cutoutsData.ts`) stands on the right and cross-fades as the highlight moves. |
+| Sound effects | `style/sfx.ts`, speaker button in `SiteHeader.tsx`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the menu and page transition. OFF until the visitor opts in: first-time visitors get a Sound on / Stay silent choice on the loading screen (which waits for it), and the speaker icon at the expanded nav bar's right end (`components/style/SoundIcon.tsx`: waves pulse while on, the strike draws in when off, every click punches and bursts; still under reduced motion) or Settings in the game menu changes it later; the speaker's cursor label opens leftward via `data-cursor-side="left"`; choice persists in localStorage. Hooked in StyleMenu, SiteHeader links, PageTransition. |
 | Music + volume | `style/music.ts`, `components/about/SpotifyPrompt.tsx`, `public/audio/bgm.mp3` | Background track (128 kbps, looped with a faded seam) that follows the sound switch with Web Audio gain fades; it ducks (fades out and pauses) while the Spotify player plays and fades back after. The Spotify card never autoplays; its first play asks "log in for full songs or skip to previews" (remembered in localStorage `spotify-choice`; "I'm logged in" rebuilds the embed). The game menu's last entry, Settings (`SettingsPanel`), has Sound on/off plus Music (`setMusicVolume`, `riot-music-volume`) and Effects (`sfx.setVolume`, `riot-volume`) sliders, keyboard-driven like the menu (↑↓ row, ←→ adjust, Esc back). |
 | Spotify Premium player | `components/about/spotifyAuth.ts`, `spotifySdk.ts`, `public/spotify-callback.html`, `api/spotify-client.ts` | "Log in with Premium" in SpotifyPrompt runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed), then SpotifyCard swaps the embed for the Web Playback SDK behind the same controller interface: full songs, and the Music slider sets Spotify's volume. Not Premium / not allowlisted / revoked → back to the embed with a notice. Skippers keep the embed, whose volume only follows the device; the prompt says so and points to Settings, whose Spotify row (shown when a Client ID is set) logs in ("Previews" → "Premium") or out at any time. `onLinkChange` keeps the row and the card in step. |
 | Fluid background | `components/gradient/*` | One fixed WebGL2 canvas at `z-index:-1` behind the whole site (details below). |
-| Custom cursor | `components/Cursor.tsx` | Fine-pointer only. Blend-difference diamond; spins a quarter-turn and scales on interactive elements; swaps to a cream slab label tag over `[data-cursor-label]`; `[data-cursor-hint]` shows a one-time "Click me!" teaching hint. |
+| Custom cursor | `components/Cursor.tsx` | Fine-pointer only. Blend-difference dot; scales on interactive elements; swaps to a cream label pill over `[data-cursor-label]` (opens leftward with `data-cursor-side="left"`); `[data-cursor-hint]` shows a one-time "Click me!" teaching hint. |
 | Active section | `hooks/useActiveSection.ts` | Which section holds the viewport centre + hysteresis "settled" flag — drives the header morph, mirrors the gradient's palette math. |
 
 ### The fluid gradient (`components/gradient/`)
@@ -43,16 +43,13 @@ Everything global is mounted once in `App.tsx`:
   (calls `onReady` immediately), pause when tab hidden. Falls back to the
   CSS cream body if WebGL2/float buffers are missing.
 - `three/FluidScene.ts` — renderer + composite pass (base gradient → ink by dye
-  density, refraction). Riot: the composite is posterized — two flat base
-  tones split on a diagonal, dye thresholded into flat ink with a cream
-  keyline, a halftone band under the threshold; no grain.
+  density, refraction, film grain).
 - `three/Simulation.ts` — stable-fluids solve (splat → divergence → Jacobi →
   gradient subtract → advect) on half-float ping-pong targets.
 - `three/ShaderPass.ts` / `three/shaders.ts` — fullscreen-quad plumbing + GLSL.
 - `gradientConfig.ts` — **all tuning lives here**: `SECTION_PALETTES`
   (per-section `base` 2-stop gradient, `ink` accent, `energy` stir level), `SIM`
-  (resolution, forces, dissipation), `GRADIENT` (seam fade, ink threshold
-  `INK_T` / `INK_T_MOBILE`).
+  (resolution, forces, dissipation), `GRADIENT` (seam fade, grain).
 - `paletteSelect.ts` / `colors.ts` / `ambient.ts` — pure helpers (palette
   crossfade by viewport centre, colour lerp, Lissajous drift points). These have
   unit tests in `test/*.test.mjs` (`node test/<file>` to run).
@@ -87,31 +84,31 @@ utilities (`text-cream`, `font-display`, `text-label`…) and CSS vars
 Instrument Sans. Google Fonts loads the latter three (+ Abril Fatface as the
 display fallback).
 
-**Colours**: the riot trio — `--color-riot` (#1E4BD2, field),
-`--color-cream` (#FFF, face), `--color-slab` (#0F1016, ink) — plus
-`--color-riot-deep` for the field's lower diagonal. Sections are mostly
-transparent — the posterized fluid IS the background colour system.
+**Colours**: cream (#FFF), cobalt family (#1B3A8C…), ink. Sections are mostly
+transparent — the gradient IS the background colour system. `--color-riot`
+(name kept from the Persona era) is the site accent that Projects swaps per
+card; `--color-slab` is the dark glass tint.
 
-**The riot material** — the one surface recipe the whole UI shares (bento
-tiles, project cards, header, buttons, tags). A flat slab with a jagged
-`clip-path` silhouette and a HARD offset shadow; no radius, no blur, no
-translucency. Because a clip-path clips its own box-shadow, the shadow is
-painted by an unclipped wrapper: `.slab-wrap` (its `::before` copies the
-silhouette, offset by `--slab-dx/dy`) around a `.slab` panel; pick a
-silhouette with `.cut-a/b/c` or set `--slab-cut`. The bento does the same
-with each grid area as the wrapper (`.about-bento > *::before`) and a
-per-area `--slab-cut`. Small one-off elements use
-`filter: drop-shadow(Npx Npx 0 …)` on a wrapper instead.
+**The glass material** — the one surface recipe the whole UI shares (bento
+tiles `.ab-tile`, navbar pill, project cards, menu hints, Settings, Spotify
+prompt; `.glass` / `.glass-strong` / `.glass-pill` in index.css):
 
-Hover is a costume change: the shadow jumps further out (`--slab-dx/dy`)
-and flips to cream (`.slab-hover`, bento tiles) or just jumps on light
-sections (`.slab-jump`); panels flip to riot cobalt. If you add a new card,
-use `.slab-wrap` + `.slab`.
+```css
+border: 1px solid rgba(255,255,255,0.18);
+background: rgba(18,22,46,0.40);
+border-radius: 22px;
+backdrop-filter: blur(16px);
+box-shadow: 0 8px 30px rgba(8,12,40,0.18);
+```
+
+Hover (pointer devices): corners sharpen to 0, background darkens
+(`.ab-tile-hover`). If you add a new card anywhere, reuse these values.
 
 **Component CSS sections** in index.css, in order: font + tokens → Lenis →
-body/selection → riot material (`.slab-*`, `.cut-*`, `.halftone`) → cursor → About bento grid (`.about-bento`, `.ab-*`) → icon
+body/selection/cursor → About bento grid (`.about-bento`, `.ab-*`) → icon
 buttons (`.icon-btn`) → Spotify equalizer → focus-visible + reduced-motion →
-Gallery stage/pieces/lightbox (`.gallery-*`).
+Gallery stage/pieces/lightbox (`.gallery-*`) → glass kit (`.glass*`,
+tech flip cards, stack badges, nav speaker, Settings sliders, Hero eyebrow).
 
 **Accessibility baseline** (keep when editing): `:focus-visible` outlines
 (cream on dark sections), `prefers-reduced-motion` kills animations globally
@@ -158,15 +155,15 @@ desktop / portrait-tablet / mobile template variants; on mobile the
 taller-than-viewport grid pans vertically with leftover scroll.
 
 ### Projects (`Projects.tsx`, `projects/ProjectCard.tsx`)
-Normal-flow section (no pinning). "Selected Projects" `SlashHeading` + one riot slab card
+Normal-flow section (no pinning). "Selected Projects" heading + one glass card
 per entry of `works` (`data/projectsData.ts`), each wrapped in an `InkReveal`.
 Card: 12-col grid — sticky info column (title/subtitle/year/role/stack badges/
 CTA link) + parallax image (120%-tall, drifts −10%). Optional `hoverThumbnail`
 crossfades through the ink filter on hover.
 Colour coding: each `works` entry's `accent` takes over from cobalt while its card
-crosses the middle of the screen (`style/accent.ts` overrides `--color-riot` on
-`<html>`, animated via `@property`, and recolours the Projects fluid ink); leaving
-the section restores cobalt.
+crosses the middle of the screen (`style/accent.ts` sets `--color-riot` on
+`<html>`, animated via `@property`, and FluidGradient eases the Projects fluid
+ink toward it); leaving the section restores cobalt.
 
 ### Gallery (`Gallery.tsx`, `gallery/GalleryLightbox.tsx`, `data/galleryData.ts`)
 "Drifting print-desk": a **240vh** scroll-pinned section whose visible stage is
@@ -195,16 +192,18 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 
 ---
 
-## Riot style — where each rule lives
+## Glass style — where each piece lives
 
-| Rule | Files |
+| Piece | Files |
 | --- | --- |
-| 1. Three flat colours | `@theme` tokens in `index.css`; `RIOT` in `style/riot.ts`; `SECTION_PALETTES` + posterized `COMPOSITE` shader |
-| 2. One tilted axis | `TILT` in `style/riot.ts`; Hero/Contact bands, `SlashHeading`, StyleMenu `LIST_TILT`, card `lean` in `ProjectCard` |
-| 3. No plain rectangles | `jagged()` / `jaggedPx()`; `.cut-a/b/c`, bento `--slab-cut`s |
-| 4. Selection is a costume change | `.slab-hover`, bento/ab-flight-card hover, header indicator, `Ransom`, StyleMenu `Highlight`, gallery print hover, CTA buttons |
-| 5. Fast overshooting motion | `SNAP`, `ENTER_EASE`, `WIPE_EASE`; `InkReveal` slam; `PageTransition` + `LoadingScreen` wipes; `style/sfx.ts` (hard-attack, fast-decay sounds) |
-| 6. Depth from flat layers | hard shadows everywhere; `.halftone`; outlined stamps (Hero "26", Gallery, StyleMenu); shader halftone band; baked halftone portrait (`about/ProfilePhoto.tsx`, `scripts/halftone-profile.py`) |
+| Glass surfaces | `.ab-tile` (bento), `.glass` / `.glass-strong` / `.glass-pill` in `index.css`; inline glass on the `SiteHeader` pill and `ProjectCard` |
+| Palette | `@theme` tokens in `index.css`; `SECTION_PALETTES` + `GRADIENT.GRAIN` in `gradient/gradientConfig.ts` |
+| Motion | ink dissolves (`hooks/useInkFilter.tsx`, `InkDissolve.tsx`, `PageTransition.tsx`, `LoadingScreen.tsx`); soft springs for the nav and menu pills |
+| Menu figures | `data/cutoutsData.ts` (`CUTOUT_TREATMENT = 'glass'`: plain cutouts, soft CSS shadow) |
+
+The site wore a Persona 5 inspired "riot" style from Oct 18 to Dec 16, 2026
+(PR #3 onward). Its keyline / halftone cutout bakes are still in
+`public/art/cutouts/` (`-colour`, `-halftone`) if a figure ever needs them.
 
 ---
 
@@ -240,21 +239,13 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
    and turn the loose ink (speed lines, dust) into its own alpha, so the
    lines float over the menu without a white box around them.
 2. Bake it: `python scripts/bake-cutout.py <cutout>.png public/art/cutouts/<name> 1600`
-   writes `<name>-halftone.webp` and `<name>-colour.webp` (keyline, hard
-   shadow, transparent around; ~80-220 KB each).
+   writes `<name>-glass.webp` (the one the site uses: plain cutout) plus the
+   Persona-era `<name>-halftone.webp` and `<name>-colour.webp` (keyline, hard
+   shadow); all transparent around, ~80-320 KB each.
 3. Register it in `CUTOUTS` in [src/data/cutoutsData.ts](src/data/cutoutsData.ts)
    and pick the items it stands behind in `MENU_FIGURES`. Wide pieces get
    a smaller `size` and a `right` offset so they stay on screen.
-   `CUTOUT_TREATMENT` switches every figure between halftone and colour.
-
-### Change the About portrait
-The portrait rests as a baked halftone (`public/art/profile-halftone.webp`:
-the figure over a cobalt halftone of the city and clouds; also the montage
-centre cell) and toggles to the real `profile.webp` on click
-or tap (`about/ProfilePhoto.tsx`, `.profile-reveal` in
-`index.css`). After replacing `profile.webp`, re-bake the halftone with
-`python scripts/halftone-profile.py public/art/profile.webp public/art/profile-halftone.webp`
-(setup in the script's header). Both files must keep the same size.
+   `CUTOUT_TREATMENT` switches every figure between the treatments.
 
 ### Add artwork to the Gallery
 1. Export as `.webp` into `public/art/`, **downscaled** — oversized sources lag
@@ -305,7 +296,7 @@ card every 1.7s (paused on hover), so 12 cells cycle through all 24 skills.
 ### Tune the background
 Everything is in `gradientConfig.ts`: section colours (`SECTION_PALETTES`),
 liveliness (`energy` per section, `SIM.AMBIENT_FORCE`), calmness/perf
-(`SIM.RES*`, `JACOBI*`), ink coverage (`GRADIENT.INK_T*`). Drift paths are in
+(`SIM.RES*`, `JACOBI*`), grain (`GRADIENT.GRAIN`). Drift paths are in
 `ambient.ts`. After palette changes run `node test/gradientConfig.test.mjs`
 (it sanity-checks luminance/contrast assumptions).
 

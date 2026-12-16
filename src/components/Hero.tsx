@@ -1,23 +1,21 @@
 /**
- * Hero.tsx — Landing Section (riot style)
+ * Hero.tsx — Landing Section
  *
- * The first viewport. The site-wide fluid background (FluidGradient, App.tsx)
- * shows through — Hero is background-transparent. Layers, back to front:
- *   • A halftone band and a huge outlined "26" stamp cropped off the top
- *     right (flat layers that parallax at different rates on scroll).
- *   • An ink slash across the bottom that the wordmark sits on.
- *   • A centred "PORTFOLIO 2026" eyebrow on the tilted axis: a cream slab
- *     tag with the year ransomed onto an ink chip; hovering it flips the
- *     slab to cobalt and swings the chip, with a stamp sound.
- *   • The "ANDREW JIANG" wordmark (HeroWordmark, per-letter mouse-repulsion,
- *     hard cobalt offset shadows) flush against the bottom edge.
+ * The first viewport. The site-wide fluid gradient (FluidGradient, App.tsx)
+ * shows through — Hero is background-transparent. Content:
+ *   • A centred "PORTFOLIO 2026" eyebrow (DM Sans — PORTFOLIO extra-light,
+ *     2026 bold italic).
+ *   • A single "ANDREW JIANG" wordmark (HeroWordmark, per-letter mouse-repulsion)
+ *     sitting flush against the bottom edge, full-width. Stays white throughout;
+ *     per-glyph hover shadows live inside HeroWordmark itself.
+ *   • As the Hero exits, the About section's white entry panel peeks into the
+ *     bottom of the viewport from below — no animated panel in Hero.
  * Global navigation lives in SiteHeader (App.tsx), not here.
  */
 import { useRef } from 'react'
 import { motion, useScroll, useTransform } from 'framer-motion'
 import InkReveal from './InkDissolve'
 import HeroWordmark from './hero/HeroWordmark'
-import { RIOT, SNAP, TILT, jagged, jaggedPx } from '../style/riot'
 
 export default function Hero() {
   const heroRef = useRef(null)
@@ -33,11 +31,6 @@ export default function Hero() {
   // Wordmark fades out late — stays white throughout, no colour transition.
   const wordmarkOpacity = useTransform(scrollYProgress, [0.84, 0.95], [1, 0])
 
-  // Flat background layers slide at different rates as you scroll (parallax
-  // between flat planes is the riot stand-in for lighting/depth).
-  const bandX = useTransform(scrollYProgress, [0, 1], ['0%', '-10%'])
-  const stampX = useTransform(scrollYProgress, [0, 1], ['0%', '14%'])
-
   return (
     <section
       ref={heroRef}
@@ -45,114 +38,36 @@ export default function Hero() {
       className="relative overflow-hidden"
       style={{ minHeight: 'calc(100vh + 2px)', backgroundColor: 'transparent' }}
     >
-      {/* ── Back layers (riot rule 6): halftone band, outlined stamp, ink slash ── */}
-      <div
-        aria-hidden
-        className="halftone absolute pointer-events-none"
-        style={{
-          inset: '-20%',
-          rotate: `${TILT}deg`,
-          color: 'rgba(255,255,255,0.13)',
-          maskImage: 'linear-gradient(180deg, transparent 22%, #000 32%, #000 44%, transparent 54%)',
-          WebkitMaskImage: 'linear-gradient(180deg, transparent 22%, #000 32%, #000 44%, transparent 54%)',
-          zIndex: 0,
-        }}
-      />
-      <motion.div
-        aria-hidden
-        className="font-sans absolute pointer-events-none select-none"
-        style={{
-          fontWeight: 800,
-          fontStyle: 'italic',
-          right: '-4vw',
-          top: '-6vw',
-          x: stampX,
-          rotate: `${-TILT}deg`,
-          fontSize: 'clamp(9rem, 34vw, 34rem)',
-          lineHeight: 0.8,
-          color: 'transparent',
-          WebkitTextStroke: '2px rgba(255,255,255,0.28)',
-          zIndex: 0,
-        }}
-      >
-        26
-      </motion.div>
-      <motion.div
-        aria-hidden
-        className="absolute pointer-events-none"
-        style={{
-          left: '-12%',
-          width: '124%',
-          bottom: '-7vw',
-          height: '19vw',
-          x: bandX,
-          rotate: '-3deg',
-          background: RIOT.ink,
-          clipPath: jaggedPx(7, 18),
-          zIndex: 1,
-        }}
-      />
-
-      {/* Centred PORTFOLIO 2026 eyebrow — a tilted slab tag with a ransomed year */}
+      {/* Centred PORTFOLIO 2026 eyebrow */}
       <motion.div
         className="absolute inset-0 flex items-center justify-center pointer-events-none select-none"
         style={{ opacity: eyebrowOpacity, y: eyebrowY, zIndex: 2 }}
       >
-        <InkReveal delay={0.25} duration={1.2}>
-          <div style={{ rotate: `${TILT}deg`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.9rem' }}>
-            {/* Hover is a costume change (riot rule 4): PORTFOLIO flips to
-                cobalt and kicks forward, the 2026 chip swings the other way,
-                and the shadow jumps out. data-sfx="stamp" gives it its own
-                landing sound (installHoverSfx in style/sfx.ts). */}
-            <motion.div
-              className="font-display flex items-center whitespace-nowrap"
-              data-sfx="stamp"
-              initial="rest"
-              animate="rest"
-              whileHover="hover"
-              variants={{
-                rest: { filter: 'drop-shadow(6px 6px 0 #0F1016)' },
-                hover: { filter: 'drop-shadow(13px 12px 0 #0F1016)' },
-              }}
-              transition={SNAP}
-              style={{ fontSize: 'clamp(1.6rem, 4vw, 3.6rem)', lineHeight: 1, pointerEvents: 'auto' }}
-            >
-              <motion.span
-                variants={{
-                  rest: { backgroundColor: 'var(--color-cream)', color: 'var(--color-slab)', x: 0, skewX: 0 },
-                  hover: { backgroundColor: 'var(--color-riot)', color: 'var(--color-cream)', x: -8, skewX: -8 },
-                }}
-                transition={SNAP}
-                style={{ padding: '0.12em 0.4em 0.08em', clipPath: jagged(2, 5) }}
-              >
-                PORTFOLIO
-              </motion.span>
-              <motion.span
-                className="font-sans"
-                variants={{
-                  rest: { rotate: 8, scale: 1, x: 0, y: '0.08em' },
-                  hover: { rotate: -12, scale: 1.2, x: 6, y: '-0.12em' },
-                }}
-                transition={SNAP}
-                style={{
-                  fontWeight: 800,
-                  fontStyle: 'italic',
-                  background: RIOT.ink,
-                  color: RIOT.face,
-                  padding: '0.12em 0.3em 0.08em',
-                  marginLeft: '-0.1em',
-                  clipPath: jagged(5, 8),
-                }}
-              >
-                2026
-              </motion.span>
-            </motion.div>
-          </div>
+        {/* Ink-dissolve entrance (shared primitive — InkDissolve.jsx), gentler
+            displacement so the small type stays legible while it settles. */}
+        <InkReveal
+          delay={0.25}
+          duration={1.2}
+          maxScale={30}
+          maxBlur={8}
+          className="font-sans whitespace-nowrap"
+          style={{
+            color: 'rgba(245,248,255,0.94)',
+            fontSize: 'clamp(1rem, 1.5vw, 1.4rem)',
+            textShadow: '0 2px 16px rgba(8,12,40,0.35)',
+          }}
+        >
+          {/* Hover: the letters breathe apart and a frosted pill fades in
+              behind them, with the stamp sound (data-sfx, style/sfx.ts). */}
+          <span className="hero-eyebrow" data-sfx="stamp">
+            <span style={{ fontWeight: 200 }}>PORTFOLIO</span>
+            <span style={{ fontWeight: 700, fontStyle: 'italic', marginLeft: '0.35em' }}>2026</span>
+          </span>
         </InkReveal>
       </motion.div>
 
-      {/* Full-bleed wordmark — white on the ink slash; per-glyph hard shadows
-          live inside HeroWordmark. */}
+      {/* Full-bleed wordmark — white, no scroll-driven colour or shadow.
+          Per-glyph hover shadows are handled inside HeroWordmark. */}
       <motion.div
         className="absolute inset-x-0"
         style={{ bottom: '-0.5vw', opacity: wordmarkOpacity, zIndex: 2 }}

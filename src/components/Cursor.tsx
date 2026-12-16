@@ -5,8 +5,7 @@
  * self-inverts over light surfaces. Over interactive elements (links, buttons,
  * form fields, sliders) it spring-scales up. Over [data-cursor-label] targets
  * the dot swaps to a solid cream pill revealing the label text; with
- * data-cursor-side="left" the pill opens to the left of the pointer (for
- * targets near the right edge, where it would be cut off).
+ * data-cursor-side="left" the pill opens to the left of the pointer.
  *
  * Mounted once in App. Adds `has-custom-cursor` to <html>, which hides the
  * native cursor via index.css. Position is set directly on motion values
@@ -82,12 +81,10 @@ export default function Cursor() {
   // page, killing the inversion.
   return (
     <>
-      {/* Blend diamond — difference against the page inverts it over light
-          surfaces. Riot: a square on its corner, and it spins a quarter-turn
-          (with overshoot) when it lands on something clickable. */}
+      {/* Blend dot — difference against the page inverts it over light surfaces */}
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-10050 bg-white"
+        className="pointer-events-none fixed left-0 top-0 z-10050 rounded-full bg-white"
         style={{
           x,
           y,
@@ -99,17 +96,14 @@ export default function Cursor() {
         }}
         animate={{
           scale: label ? 0.5 : clickable ? 2.2 : 1,
-          rotate: clickable ? 135 : 45,
           opacity: visible && !label ? 1 : 0,
         }}
-        transition={{ type: 'spring', stiffness: 700, damping: 26 }}
+        transition={{ type: 'spring', stiffness: 550, damping: 35 }}
       />
 
       {/* Label pill — solid (no blend) so the text stays readable anywhere.
-          Its top-left corner (top-right when opening left) sits exactly on
-          the pointer, and the dot hides while it's up — the pill IS the
-          cursor. The outer element follows the pointer; the inner one is the
-          pill, so it can hang off either side. */}
+          Its top-left corner sits exactly on the pointer, and the dot hides
+          while it's up — the pill IS the cursor. */}
       <AnimatePresence>
         {label && visible && (
           <motion.div
@@ -119,22 +113,20 @@ export default function Cursor() {
             style={{ x, y, width: 0, height: 0 }}
           >
           <motion.div
-            className="absolute top-0 whitespace-nowrap font-sans font-bold uppercase"
+            className="absolute top-0 whitespace-nowrap rounded-full font-sans font-bold"
             style={{
               [left ? 'right' : 'left']: 0,
               transformOrigin: left ? 'top right' : 'top left',
               background: 'var(--color-cream)',
-              color: 'var(--color-slab)',
+              color: '#080c28',
               padding: '7px 14px',
               fontSize: 12,
-              letterSpacing: '0.08em',
-              clipPath: 'polygon(4px 0, 100% 3px, calc(100% - 3px) 100%, 0 calc(100% - 4px))',
-              boxShadow: 'inset 0 -4px 0 var(--color-riot)',
+              letterSpacing: '0.04em',
             }}
-            initial={{ scale: 0.4, opacity: 0, rotate: left ? 20 : -20 }}
-            animate={{ scale: 1, opacity: 1, rotate: left ? 4 : -4 }}
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.6, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 700, damping: 26 }}
+            transition={{ type: 'spring', stiffness: 450, damping: 30 }}
           >
             {label}
           </motion.div>

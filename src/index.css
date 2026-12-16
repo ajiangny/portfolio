@@ -65,20 +65,20 @@
   --color-text-light: #6b6b6b;
   --color-border: #1a1a1a;
 
-  /* ── Riot palette (src/style/riot.ts) — three flat colours, fixed jobs:
-     riot = background field, cream = foreground face, slab = ink (shadows,
-     outlines, inverted letters). riot-deep is the field's lower diagonal. */
-  --color-riot: #1E4BD2;
-  --color-riot-deep: #10278A;
-  --color-slab: #0F1016;
+  /* Site accent. Defaults to the Hero cobalt; the Projects section swaps it
+     per card (style/accent.ts sets it on <html>). --color-slab is the dark
+     glass tint, --color-riot-deep the accent's deeper tone. (Names kept from
+     the Oct–Dec Persona style so existing call sites keep working.) */
+  --color-riot: #1668DE;
+  --color-riot-deep: #0E2A8C;
+  --color-slab: #12162E;
 }
 
-/* Registered so a change of --color-riot animates instead of snapping: the
-   Projects section swaps it per card (style/accent.ts sets it on <html>). */
+/* Registered so a change of --color-riot animates instead of snapping. */
 @property --color-riot {
   syntax: '<color>';
   inherits: true;
-  initial-value: #1E4BD2;
+  initial-value: #1668DE;
 }
 html { transition: --color-riot 0.45s ease; }
 
@@ -120,69 +120,8 @@ html::-webkit-scrollbar {
 }
 
 ::selection {
-  background: var(--color-slab);
+  background: var(--color-cobalt);
   color: var(--color-cream);
-}
-
-/* ═══════════════════════════════════════════════════
-   Riot material — the one surface recipe the whole UI shares
-   (replaces the old frosted-glass tile). A flat slab with a jagged
-   silhouette and a HARD offset shadow; no blur, no radius.
-
-   Usage: put .slab-wrap on an unclipped wrapper and .slab on the panel
-   inside it. The wrapper paints the shadow (::before, same silhouette,
-   offset) because the panel's own clip-path would clip a box-shadow.
-   Silhouette comes from --slab-cut (pick .cut-a/b/c or set your own).
-   ═══════════════════════════════════════════════════ */
-.cut-a { --slab-cut: polygon(10px 0, 100% 6px, calc(100% - 4px) 100%, 0 calc(100% - 10px)); }
-.cut-b { --slab-cut: polygon(0 4px, calc(100% - 12px) 0, 100% calc(100% - 6px), 6px 100%); }
-.cut-c { --slab-cut: polygon(4px 8px, 100% 0, calc(100% - 10px) calc(100% - 2px), 0 100%); }
-
-.slab-wrap {
-  position: relative;
-  isolation: isolate;
-  --slab-dx: 8px;
-  --slab-dy: 8px;
-}
-.slab-wrap::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--slab-shadow, var(--color-slab));
-  clip-path: var(--slab-cut, none);
-  transform: translate(var(--slab-dx), var(--slab-dy));
-  transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.15s linear;
-}
-.slab {
-  background: var(--slab-bg, var(--color-slab));
-  clip-path: var(--slab-cut, none);
-}
-
-/* Costume change on hover: the shadow jumps further out and flips to the
-   face colour — a loud, instant state change instead of a soft tint. */
-@media (hover: hover) {
-  .slab-wrap.slab-hover:hover {
-    --slab-dx: 13px;
-    --slab-dy: 12px;
-    --slab-shadow: var(--color-cream);
-  }
-}
-
-/* Bigger jump without the colour flip — for slabs on light sections, where
-   a cream shadow would vanish into the background. */
-@media (hover: hover) {
-  .slab-wrap.slab-jump:hover {
-    --slab-dx: 18px !important;
-    --slab-dy: 16px !important;
-  }
-}
-
-/* Halftone dot screen — the riot texture layer (flat, never a gradient fill) */
-.halftone {
-  background-image: radial-gradient(currentColor 1.5px, transparent 1.7px);
-  background-size: 12px 12px;
 }
 
 /* ── Custom cursor (Cursor.jsx) — hide the native cursor while active ── */
@@ -232,85 +171,27 @@ html::-webkit-scrollbar {
 .ab-spotify { grid-area: spotify; }
 .ab-social  { grid-area: social; }
 
-/* Riot slab tiles — each grid area is the unclipped wrapper that paints the
-   hard shadow; the .ab-tile inside is the clipped ink panel (see "Riot
-   material" above). Each area gets its own silhouette so no two tiles share
-   an outline. The profile area keeps a straight-edged cut so the flying
-   portrait (About.tsx) hands off onto an identical rect. */
-.about-bento > * {
-  position: relative;
-  isolation: isolate;
-  --slab-dx: 8px;
-  --slab-dy: 8px;
-}
-.about-bento > *::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--slab-shadow, var(--color-slab));
-  clip-path: var(--slab-cut, none);
-  transform: translate(var(--slab-dx), var(--slab-dy));
-  transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.15s linear;
-}
-/* The profile area is a plain (never-hidden) div — its tile fades in from
-   inside — and the flight overlay already carries the profile's shadow. */
-.about-bento > .ab-profile::before { display: none; }
-.ab-tagline { --slab-cut: polygon(14px 0, 100% 8px, calc(100% - 6px) 100%, 0 calc(100% - 12px)); }
-.ab-tech    { --slab-cut: polygon(0 10px, calc(100% - 14px) 0, 100% calc(100% - 8px), 8px 100%); }
-.ab-about   { --slab-cut: polygon(6px 4px, 100% 0, calc(100% - 12px) 100%, 0 calc(100% - 4px)); }
-.ab-status  { --slab-cut: polygon(0 0, calc(100% - 6px) 3px, 100% 100%, 10px calc(100% - 2px)); }
-.ab-spotify { --slab-cut: polygon(8px 2px, calc(100% - 4px) 0, 100% calc(100% - 10px), 0 100%); }
-.ab-social  { --slab-cut: polygon(0 6px, 100% 0, calc(100% - 8px) calc(100% - 4px), 12px 100%); }
-
+/* Glass tile shell — same material as the navbar (SiteHeader) so the bento
+   reads as one system with the global nav. */
 .ab-tile {
   position: relative;
-  background: var(--color-slab);
-  clip-path: var(--slab-cut, none);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(18, 22, 46, 0.40);
+  border-radius: 22px;
   overflow: hidden;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 8px 30px rgba(8, 12, 40, 0.18);
+  transition: border-radius 0.35s cubic-bezier(0.2, 0, 0, 1), background 0.35s ease, border-color 0.35s ease;
 }
 
-/* Costume change on hover (desktop pointer only): shadow jumps out and flips
-   to cream; the panel itself flips to the riot field. */
+/* Interactive tiles sharpen corners and darken on hover (desktop pointer only). */
 @media (hover: hover) {
-  .about-bento > *:has(.ab-tile-hover:hover) {
-    --slab-dx: 13px;
-    --slab-dy: 12px;
-    --slab-shadow: var(--color-cream);
+  .ab-tile-hover:hover {
+    border-radius: 0px !important;
+    background: rgba(18, 22, 46, 0.68);
+    border-color: rgba(255, 255, 255, 0.12);
   }
-  .ab-tile-hover { transition: background-color 0.12s linear; }
-  .ab-tile-hover:hover { background: var(--color-riot); }
-}
-
-/* The settled profile card is About.tsx's flight overlay (not inside a grid
-   area), so it carries its own costume change. !important beats the inline
-   motion-value shadow it lands with. */
-@media (hover: hover) {
-  .ab-flight-card:hover { box-shadow: 13px 12px 0 var(--color-cream) !important; }
-}
-
-/* Profile portrait (ProfilePhoto.tsx): halftone at rest, the real photo
-   slashes in when clicked / tapped and stays until the next click; hovering
-   peeks it in part way as the hint. The hidden state is a zero-width sliver on the
-   left edge, leaning on the -6deg axis; the shown state overshoots the box so
-   the slanted edge clears the corners. Hard wipe ease, no fade. */
-.profile-reveal-photo {
-  clip-path: polygon(0 0, 0 0, -12% 100%, -12% 100%);
-  transition: clip-path 0.26s cubic-bezier(0.7, 0, 0.2, 1);
-}
-.profile-reveal[data-revealed] .profile-reveal-photo {
-  clip-path: polygon(0 0, 112% 0, 100% 100%, -12% 100%);
-}
-/* Hover hint: the photo peeks in a third of the way, so the card reads as
-   clickable; a click completes the wipe and holds it. */
-@media (hover: hover) {
-  .profile-reveal:not([data-revealed]):hover .profile-reveal-photo {
-    clip-path: polygon(0 0, 36% 0, 24% 100%, -12% 100%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .profile-reveal-photo { transition: none; }
 }
 
 /* ── Tech-stack mini-bento mosaic ──────────────────────
@@ -335,9 +216,9 @@ html::-webkit-scrollbar {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
-  border-radius: 0;
+  border-radius: 14px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background 0.25s ease, border-color 0.25s ease;
@@ -360,49 +241,20 @@ html::-webkit-scrollbar {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+  transition: opacity 0.18s ease;
 }
 .ab-mi-color { opacity: 0; }   /* brand-colour svg, revealed on hover */
 
-/* Flip card: each cell holds two logos back to back (front = TECH_STACK item,
-   back = its `alt`). TechMosaic flips one cell at a time on a timer; the turn
-   overshoots a little and lands flat (riot rule 5). Reduced motion swaps the
-   faces with a short fade instead of turning. */
-.ab-micon { perspective: 500px; }
-.ab-flip {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.3, 1.35, 0.45, 1);
-}
-.ab-flip[data-flipped] { transform: rotateY(180deg); }
-.ab-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.ab-face-back { transform: rotateY(180deg); }
-@media (prefers-reduced-motion: reduce) {
-  .ab-flip, .ab-flip[data-flipped] { transform: none; transition: none; }
-  .ab-face { backface-visibility: visible; transition: opacity 0.2s linear; }
-  .ab-face-back { transform: none; opacity: 0; }
-  .ab-flip[data-flipped] .ab-face-front { opacity: 0; }
-  .ab-flip[data-flipped] .ab-face-back { opacity: 1; }
-}
-
 @media (hover: hover) {
   .ab-mcell:hover {
-    background: var(--color-cream);
-    clip-path: polygon(6% 0, 100% 4%, 94% 100%, 0 96%);
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.22);
   }
   .ab-mcell:hover .ab-mi-rest { opacity: 0; }
   .ab-mcell:hover .ab-mi-color { opacity: 1; }
-  .ab-mcell:hover .ab-mi { transform: rotate(-8deg) scale(1.08); }
 }
 
-/* The icon kicks off-axis on hover and squashes on press (springy, like
-   .icon-btn). Framer animates the cell's layout, so motion stays on the svgs. */
-.ab-mcell:active .ab-mi { transform: rotate(4deg) scale(0.86); transition-duration: 0.06s; }
-@media (prefers-reduced-motion: reduce) {
-  .ab-mi { transition: opacity 0.18s ease; }
-  .ab-mcell:hover .ab-mi, .ab-mcell:active .ab-mi { transform: none; }
-}
+.ab-mcell:active { filter: brightness(1.15); }
 
 /* Hide scrollbar in About tile scroll region (scrolling still works) */
 .ab-about-scroll { scrollbar-width: none; }
@@ -419,10 +271,10 @@ html::-webkit-scrollbar {
   justify-content: center;
   width: 2.75rem; height: 2.75rem;
   padding: 0.375rem;
-  border-radius: 0;
-  border: 0;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
   background: transparent;
-  transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.12s linear;
+  transition: transform 300ms ease, border-color 300ms ease, background-color 300ms ease;
 }
 
 @media (min-width: 768px) {
@@ -442,57 +294,12 @@ html::-webkit-scrollbar {
 
 @media (hover: hover) {
   .icon-btn:hover {
-    transform: translateY(-4px) rotate(-6deg);
-    background: var(--color-cream);
-    clip-path: polygon(6% 0, 100% 4%, 94% 100%, 0 96%);
+    transform: translateY(-4px);
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.09);
   }
   .icon-btn:hover .icon-btn-img-rest  { opacity: 0; }
   .icon-btn:hover .icon-btn-img-color { opacity: 1; }
-}
-
-/* Icons answer the pointer: a press squashes them (every icon button, socials,
-   resume, the tech mosaic and project stack badges). */
-.icon-btn:active { transform: translateY(1px) scale(0.9) rotate(4deg); transition-duration: 0.06s; }
-
-/* Project-card stack badges: hop and tilt on hover, squash on press. */
-.tech-badge { transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1); }
-@media (hover: hover) {
-  .tech-badge:hover { transform: translateY(-5px) rotate(-8deg) scale(1.12); }
-}
-.tech-badge:active { transform: scale(0.88) rotate(4deg); transition-duration: 0.06s; }
-@media (prefers-reduced-motion: reduce) {
-  .tech-badge:hover, .tech-badge:active { transform: none; }
-}
-
-/* ── Nav speaker (SoundIcon.tsx) ──────────────────────────────────────────────
-   On: the two waves pulse outward in turn, like a broadcast. Hover kicks the
-   cone off-axis and doubles the pulse rate; the click punch + slash burst live
-   in SoundIcon (Framer). Reduced motion: still glyph. */
-.snd-cone {
-  transform-box: fill-box;
-  transform-origin: 100% 50%;
-  transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-.snd-wave {
-  transform-box: fill-box;
-  transform-origin: 0% 50%;
-  animation: snd-pulse 1.3s cubic-bezier(0.2, 1.4, 0.4, 1) infinite;
-}
-.snd-wave-2 { animation-delay: 0.16s; }
-@keyframes snd-pulse {
-  0%   { opacity: 0.25; transform: translateX(-2px) scale(0.8); }
-  35%  { opacity: 1;    transform: translateX(0) scale(1); }
-  100% { opacity: 0.25; transform: translateX(1px) scale(1.04); }
-}
-@media (hover: hover) {
-  .snd-btn:hover .snd-cone { transform: rotate(-10deg) scale(1.12); }
-  .snd-btn:hover .snd-wave { animation-duration: 0.65s; }
-}
-.snd-btn:active .snd-icon { scale: 0.85; }
-@media (prefers-reduced-motion: reduce) {
-  .snd-wave { animation: none; }
-  .snd-cone { transition: none; }
-  .snd-btn:hover .snd-cone { transform: none; }
 }
 
 /* Portrait tablet (768–1099px): the 4-column desktop template gets too
@@ -545,11 +352,14 @@ html::-webkit-scrollbar {
     grid-template-rows: repeat(3, minmax(0, 1fr));
     gap: 5px;
   }
+  .ab-mcell { border-radius: 11px; }
   .ab-micon { width: 82%; }
 
-  /* The 10px mobile gap is tight — a smaller hard shadow keeps the layering
-     without the slab touching the tile below. */
-  .about-bento > * { --slab-dx: 5px; --slab-dy: 5px; }
+  /* On mobile the 10px gap is tight — the downward box-shadow from each tile
+     bleeds behind the tile below and gets amplified by its backdrop-filter,
+     producing a visible dark band. The frosted glass + border is enough depth
+     at this scale, so drop the shadow entirely. */
+  .ab-tile { box-shadow: none; }
 }
 
 /* Laptop / medium desktop (768–1499px): flatten to a 4×3 grid — the 2×2 anchors
@@ -569,7 +379,7 @@ html::-webkit-scrollbar {
 .ab-eq span {
   width: 2px;
   background: #1ed760;
-  border-radius: 0;
+  border-radius: 1px;
   animation: ab-eq-bounce 0.9s ease-in-out infinite;
 }
 .ab-eq span:nth-child(1) { height: 40%; animation-delay: -0.2s; }
@@ -588,8 +398,9 @@ html::-webkit-scrollbar {
 
 /* ── Keyboard focus ──────────────────────────────── */
 :focus-visible {
-  outline: 3px solid var(--color-slab);
+  outline: 2px solid var(--color-cobalt);
   outline-offset: 3px;
+  border-radius: 4px;
 }
 
 /* Dark sections need a light outline to be visible */
@@ -666,21 +477,19 @@ html::-webkit-scrollbar {
   position: relative;
   width: 100%;
   height: 100%;
+  border-radius: 12px;
   overflow: hidden;
-  /* A print: cream border + hard riot-cobalt offset shadow (flat layers). */
-  border: 4px solid var(--color-cream);
-  box-shadow: 7px 7px 0 var(--color-riot);
-  transition: box-shadow 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  transition: box-shadow 0.3s ease-out, border-radius 0.3s ease-out;
 }
 
-/* Costume change: the print kicks off-angle and its shadow flips to cream. */
 .gallery-piece:hover .gallery-piece-frame {
-  transform: rotate(-3deg) scale(1.04);
-  box-shadow: 12px 12px 0 var(--color-cream);
+  border-radius: 0;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
 }
 
 .gallery-piece.is-front .gallery-piece-frame {
-  box-shadow: 12px 12px 0 var(--color-riot);
+  box-shadow: 0 28px 70px rgb(0 0 0 / 0.55);
 }
 
 .gallery-piece-img {
@@ -698,7 +507,11 @@ html::-webkit-scrollbar {
 .gallery-piece-overlay {
   position: absolute;
   inset: 0;
-  background: none;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.55) 0%,
+    transparent 55%
+  );
   opacity: 0;
   transition: opacity 0.25s ease-out;
   display: flex;
@@ -715,13 +528,16 @@ html::-webkit-scrollbar {
 
 /* ── "View All" floating card ────────────────────── */
 .gallery-piece-frame-viewall {
-  background: var(--color-riot);
+  background: rgb(245 240 232 / 0.08);
+  border: 1px dashed rgb(245 240 232 / 0.25);
+  backdrop-filter: blur(4px);
+  transition: box-shadow 0.3s ease-out, background 0.3s ease-out, border-color 0.3s ease-out;
 }
 
 .gallery-piece:hover .gallery-piece-frame-viewall {
-  background: var(--color-cream);
+  background: rgb(245 240 232 / 0.14);
+  border-color: rgb(245 240 232 / 0.5);
 }
-.gallery-piece:hover .gallery-piece-viewall-label { color: var(--color-slab); }
 
 .gallery-piece-viewall {
   position: absolute;
@@ -735,9 +551,9 @@ html::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(12px, 1.6vw, 20px);
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 700;
+  font-size: clamp(9px, 1vw, 11px);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgba(255,255,255,0.85);
@@ -756,11 +572,7 @@ html::-webkit-scrollbar {
   font-size: var(--text-meta);
   letter-spacing: 0.25em;
   text-transform: uppercase;
-  color: var(--color-slab);
-  background: var(--color-cream);
-  padding: 4px 12px;
-  clip-path: polygon(4px 0, 100% 2px, calc(100% - 4px) 100%, 0 calc(100% - 2px));
-  rotate: -3deg;
+  color: rgb(245 240 232 / 0.55);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -769,9 +581,8 @@ html::-webkit-scrollbar {
 .gallery-lightbox-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--color-slab);
-  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1.5px, transparent 1.7px);
-  background-size: 12px 12px;
+  background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(16px);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -800,19 +611,19 @@ html::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-slab);
-  border: 0;
-  background: var(--color-cream);
-  clip-path: polygon(8% 0, 100% 6%, 92% 100%, 0 94%);
+  color: rgba(255,255,255,0.4);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 50%;
+  background: rgba(255,255,255,0.04);
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.2, 1.4, 0.4, 1), background 0.12s linear;
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
   z-index: 10;
 }
 
 .gallery-lightbox-close:hover {
-  color: var(--color-cream);
-  background: var(--color-riot);
-  transform: rotate(-10deg) scale(1.1);
+  color: rgba(255,255,255,0.9);
+  border-color: rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.1);
 }
 
 /* Main image area */
@@ -838,8 +649,8 @@ html::-webkit-scrollbar {
   max-width: 100%;
   max-height: 60vh;
   object-fit: contain;
-  border: 4px solid var(--color-cream);
-  box-shadow: 10px 10px 0 var(--color-riot);
+  border-radius: 0.375rem;
+  border: 1px solid rgba(255,255,255,0.08);
 }
 
 /* Navigation arrows */
@@ -852,19 +663,20 @@ html::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-slab);
-  border: 0;
-  background: var(--color-cream);
-  clip-path: polygon(10% 0, 100% 8%, 90% 100%, 0 92%);
+  color: rgba(255,255,255,0.4);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 50%;
+  background: rgba(0,0,0,0.3);
+  backdrop-filter: blur(8px);
   cursor: pointer;
-  transition: color 0.12s linear, background 0.12s linear, scale 0.2s cubic-bezier(0.2, 1.4, 0.4, 1);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   z-index: 5;
 }
 
 .gallery-lightbox-arrow:hover {
-  color: var(--color-cream);
-  background: var(--color-riot);
-  scale: 1.15;
+  color: rgba(255,255,255,0.95);
+  border-color: rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.1);
 }
 
 .gallery-lightbox-arrow-left {
@@ -881,6 +693,7 @@ html::-webkit-scrollbar {
   .gallery-lightbox-arrow {
     width: 2rem;
     height: 2rem;
+    background: rgba(0,0,0,0.6);
   }
 }
 
@@ -918,8 +731,9 @@ html::-webkit-scrollbar {
   flex-shrink: 0;
   width: 3.5rem;
   height: 3.5rem;
+  border-radius: 0.375rem;
   overflow: hidden;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   opacity: 0.4;
   cursor: pointer;
   transition: opacity 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
@@ -933,9 +747,8 @@ html::-webkit-scrollbar {
 
 .gallery-lightbox-thumb.active {
   opacity: 1;
-  border-color: var(--color-cream);
-  box-shadow: 4px 4px 0 var(--color-riot);
-  transform: scale(1.08) rotate(-4deg);
+  border-color: rgba(255,255,255,0.6);
+  transform: scale(1.08);
 }
 
 .gallery-lightbox-thumb-img {
@@ -952,41 +765,159 @@ html::-webkit-scrollbar {
   }
 }
 
-/* ── Volume sliders (menu Settings) — on an ink slab: a faint cream rail filled
-   with the riot accent up to the thumb (--fill), and a cream diamond thumb. ── */
+/* ═══════════════════════════════════════════════════
+   Glass kit — shared by the game menu, Settings, sound prompt and loader.
+   Same material as the bento tiles and the nav pill: translucent navy,
+   16px backdrop blur, a hairline white border, soft drop shadow.
+   ═══════════════════════════════════════════════════ */
+.glass {
+  background: rgba(18, 22, 46, 0.40);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 22px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 8px 30px rgba(8, 12, 40, 0.18);
+}
+.glass-strong {
+  background: rgba(18, 22, 46, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow: 0 24px 60px rgba(8, 12, 40, 0.35);
+}
+
+/* Pill button (loader sound choice, prompts, Settings toggles) */
+.glass-pill {
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  line-height: 1;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+.glass-pill--solid { background: rgba(255, 255, 255, 0.92); color: var(--color-cobalt-dark); border-color: transparent; }
+@media (hover: hover) {
+  .glass-pill:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.45); transform: translateY(-1px); }
+  .glass-pill--solid:hover { background: #fff; }
+}
+.glass-pill:active { transform: scale(0.97); }
+.glass-pill:disabled { opacity: 0.6; cursor: default; }
+.glass-pill[aria-pressed='true'] { background: rgba(255, 255, 255, 0.92); color: var(--color-cobalt-dark); border-color: transparent; }
+
+/* ── Tech-stack flip cards (TechMosaic): each cell holds two logos back to
+   back; one cell turns at a time on a timer. Reduced motion cross-fades. ── */
+.ab-micon { perspective: 500px; }
+.ab-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ab-flip[data-flipped] { transform: rotateY(180deg); }
+.ab-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ab-face-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .ab-flip, .ab-flip[data-flipped] { transform: none; transition: none; }
+  .ab-face { backface-visibility: visible; transition: opacity 0.2s linear; }
+  .ab-face-back { transform: none; opacity: 0; }
+  .ab-flip[data-flipped] .ab-face-front { opacity: 0; }
+  .ab-flip[data-flipped] .ab-face-back { opacity: 1; }
+}
+
+/* Project-card stack badges: a gentle lift on hover. */
+.tech-badge { transition: transform 0.3s ease; }
+@media (hover: hover) {
+  .tech-badge:hover { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tech-badge:hover { transform: none; }
+}
+
+/* ── Nav speaker (SoundIcon.tsx): the waves pulse softly while sound is on. ── */
+.snd-cone { transform-box: fill-box; transform-origin: 100% 50%; transition: transform 0.3s ease; }
+.snd-wave {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: snd-pulse 1.8s ease-in-out infinite;
+}
+.snd-wave-2 { animation-delay: 0.25s; }
+@keyframes snd-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.9); }
+  50%      { opacity: 1;   transform: scale(1); }
+}
+@media (hover: hover) {
+  .snd-btn:hover .snd-cone { transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snd-wave { animation: none; }
+  .snd-cone { transition: none; }
+}
+
+/* ── Volume sliders (menu Settings): a frosted rail filled with white up to
+   the thumb (--fill), and a round white thumb with a soft glow. ── */
 .riot-range {
   -webkit-appearance: none;
   appearance: none;
   width: clamp(84px, 9vw, 120px);
-  height: 14px;
+  height: 16px;
   background: transparent;
   cursor: pointer;
 }
 .riot-range::-webkit-slider-runnable-track {
-  height: 6px;
-  background: linear-gradient(to right, var(--color-riot) var(--fill), rgb(250 248 244 / 0.25) var(--fill));
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.9) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
 }
 .riot-range::-moz-range-track {
-  height: 6px;
-  background: linear-gradient(to right, var(--color-riot) var(--fill), rgb(250 248 244 / 0.25) var(--fill));
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0.9) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
 }
 .riot-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 14px;
   height: 14px;
-  margin-top: -4px;
-  background: var(--color-cream);
-  border: 2px solid var(--color-slab);
-  transform: rotate(45deg);
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18), 0 2px 8px rgb(8 12 40 / 0.4);
 }
 .riot-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 0;
-  background: var(--color-cream);
-  border: 2px solid var(--color-slab);
-  transform: rotate(45deg);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18), 0 2px 8px rgb(8 12 40 / 0.4);
 }
 .riot-range-lg { width: clamp(110px, 22vw, 320px); height: 18px; }
-.riot-range:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; }
+.riot-range:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 999px; }
 
+
+/* Hero "PORTFOLIO 2026" eyebrow hover (Hero.tsx) */
+.hero-eyebrow {
+  display: inline-block;
+  pointer-events: auto;
+  padding: 0.5em 1.1em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  letter-spacing: 0.02em;
+  transition: letter-spacing 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease, border-color 0.4s ease, backdrop-filter 0.4s ease;
+}
+@media (hover: hover) {
+  .hero-eyebrow:hover {
+    letter-spacing: 0.12em;
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}

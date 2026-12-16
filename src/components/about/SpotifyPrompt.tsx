@@ -3,7 +3,7 @@
  *
  * Logged-out visitors only get 30-second previews from Spotify's embed, and
  * the embed has no volume control. So the first time a visitor presses play
- * we ask, riot style: log in with Spotify Premium (a popup, spotifyAuth.ts;
+ * we ask, on a frosted glass card: log in with Spotify Premium (a popup, spotifyAuth.ts;
  * the page then plays through the Web Playback SDK, full songs on the Music
  * slider) or skip to previews that follow the device volume. The answer is
  * remembered, so it's asked once per browser.
@@ -20,7 +20,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { RIOT, SNAP, TILT, ENTER_EASE, jagged } from '../../style/riot'
 import * as sfx from '../../style/sfx'
 import { rememberSpotifyChoice as remember } from './spotifyChoice'
 import { getClientId, login as sdkLogin } from './spotifyAuth'
@@ -40,7 +39,7 @@ interface Props {
 }
 
 type Step = 'ask' | 'connecting' | 'failed' | 'waiting'
-interface Btn { label: string; sub: string; onClick: () => void; bg: string; fg: string; seed: number }
+interface Btn { label: string; sub: string; onClick: () => void; primary?: boolean }
 
 export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCancel }: Props) {
   const [step, setStep] = useState<Step>('ask')
@@ -83,7 +82,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     onLoggedIn(false)
   }
 
-  const previews: Btn = { label: 'Play previews', sub: '30s each · device volume', onClick: skip, bg: RIOT.cobalt, fg: RIOT.face, seed: 74 }
+  const previews: Btn = { label: 'Play previews', sub: '30s each · device volume', onClick: skip }
   const copy: Record<Step | 'notice', { title: string; body: string; buttons: Btn[] }> = {
     ask: {
       title: 'Want the full songs?',
@@ -91,8 +90,8 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
         ? "Log in with Spotify Premium to hear every track in full, with its volume on the Music slider in Settings. If you skip, you'll hear 30-second previews whose sound only follows your device volume. You can switch to Premium any time in Settings (open the menu from the logo)."
         : "Spotify only plays 30-second previews unless you're logged in. Log in to hear every track in full, or skip and listen to the previews. Either way, Spotify's sound only follows your device volume.",
       buttons: [
-        { label: sdk ? 'Log in with Premium' : 'Log in to Spotify', sub: sdk ? 'full songs · volume slider' : 'full songs', onClick: login, bg: RIOT.face, fg: RIOT.ink, seed: 71 },
-        { ...previews, label: 'Skip', seed: 72 },
+        { label: sdk ? 'Log in with Premium' : 'Log in to Spotify', sub: sdk ? 'full songs · volume slider' : 'full songs', onClick: login, primary: true },
+        { ...previews, label: 'Skip' },
       ],
     },
     connecting: {
@@ -103,17 +102,17 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     failed: {
       title: "Login didn't finish",
       body: "The Spotify window closed before the login went through, or your browser blocked it. Try again, or play the previews, whose sound follows your device volume. You can log in later from Settings in the menu.",
-      buttons: [{ label: 'Try again', sub: 'opens Spotify', onClick: login, bg: RIOT.face, fg: RIOT.ink, seed: 75 }, previews],
+      buttons: [{ label: 'Try again', sub: 'opens Spotify', onClick: login, primary: true }, previews],
     },
     waiting: {
       title: 'Log in, then come back',
       body: "Spotify opened in a new tab. Once you've logged in there, come back and press play.",
-      buttons: [{ label: "I'm logged in, play", sub: 'reloads the player', onClick: loggedIn, bg: RIOT.face, fg: RIOT.ink, seed: 73 }, previews],
+      buttons: [{ label: "I'm logged in, play", sub: 'reloads the player', onClick: loggedIn, primary: true }, previews],
     },
     notice: {
       title: 'Playing previews instead',
       body: `${notice ?? ''} You'll hear 30-second previews, and Spotify's sound follows your device volume.`,
-      buttons: [{ ...previews, label: 'OK, play previews', bg: RIOT.face, fg: RIOT.ink }],
+      buttons: [{ ...previews, label: 'OK, play previews', primary: true }],
     },
   }
   const view = copy[notice ? 'notice' : step]
@@ -138,71 +137,67 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
             zIndex: 9500, // over the header and menu, under the cursor
             display: 'grid',
             placeItems: 'center',
-            background: 'rgba(15, 16, 22, 0.72)',
+            background: 'rgba(10, 14, 36, 0.45)',
+            backdropFilter: 'blur(14px)',
+            WebkitBackdropFilter: 'blur(14px)',
             padding: 20,
           }}
         >
           <motion.div
             onClick={(e) => e.stopPropagation()}
-            initial={{ x: -80, skewX: -14, opacity: 0 }}
-            animate={{ x: 0, skewX: 0, opacity: 1 }}
-            exit={{ x: 80, skewX: 10, opacity: 0 }}
-            transition={{ duration: 0.32, ease: ENTER_EASE }}
-            style={{ rotate: `${TILT}deg`, filter: 'drop-shadow(10px 10px 0 var(--color-riot))', maxWidth: 560, width: '100%' }}
+            className="glass-strong"
+            initial={{ y: 24, scale: 0.97, opacity: 0 }}
+            animate={{ y: 0, scale: 1, opacity: 1 }}
+            exit={{ y: 12, scale: 0.98, opacity: 0 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              maxWidth: 540,
+              width: '100%',
+              color: '#fff',
+              padding: 'clamp(22px, 4vw, 36px)',
+              borderRadius: 28,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 18,
+            }}
           >
-            <div
-              style={{
-                background: RIOT.ink,
-                color: RIOT.face,
-                padding: 'clamp(22px, 4vw, 36px)',
-                clipPath: jagged(70, 3),
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 18,
-              }}
+            <span
+              className="font-mono uppercase"
+              style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-label)', letterSpacing: '0.2em', color: 'rgba(255,255,255,0.75)' }}
             >
-              <span
-                className="font-mono uppercase"
-                style={{ alignSelf: 'flex-start', background: '#1ed760', color: RIOT.ink, padding: '4px 10px', fontSize: 'var(--text-label)', letterSpacing: '0.18em', clipPath: jagged(75, 8) }}
-              >
-                Spotify
-              </span>
-              <h2 id="spotify-prompt-title" className="font-display uppercase" style={{ fontSize: 'clamp(1.6rem, 4vw, 2.4rem)', lineHeight: 1 }}>
-                {view.title}
-              </h2>
-              <p className="font-mono" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.6, opacity: 0.85 }}>
-                {view.body}
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
-                {buttons.map((b) => (
-                  <motion.button
-                    key={b.label}
-                    type="button"
-                    onClick={b.onClick}
-                    whileHover={{ rotate: -4, scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={SNAP}
-                    className="font-display uppercase"
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'flex-start',
-                      gap: 4,
-                      padding: '12px 18px 10px',
-                      border: 'none',
-                      background: b.bg,
-                      color: b.fg,
-                      fontSize: 'clamp(0.95rem, 1.6vw, 1.15rem)',
-                      lineHeight: 1,
-                      clipPath: jagged(b.seed, 6),
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {b.label}
-                    <span className="font-mono normal-case" style={{ fontSize: 11, opacity: 0.75, letterSpacing: '0.04em' }}>{b.sub}</span>
-                  </motion.button>
-                ))}
-              </div>
+              <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: '#1ed760', boxShadow: '0 0 10px #1ed760' }} />
+              Spotify
+            </span>
+            <h2 id="spotify-prompt-title" className="font-sans font-bold" style={{ fontSize: 'clamp(1.5rem, 3.4vw, 2.1rem)', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+              {view.title}
+            </h2>
+            <p className="font-mono" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.7, color: 'rgba(255,255,255,0.75)' }}>
+              {view.body}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
+              {buttons.map((b) => (
+                <button
+                  key={b.label}
+                  type="button"
+                  onClick={b.onClick}
+                  className={`glass-pill font-sans${b.primary ? ' glass-pill--solid' : ''}`}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 5,
+                    padding: '12px 20px',
+                    borderRadius: 18,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    letterSpacing: '0.01em',
+                    textTransform: 'none',
+                  }}
+                >
+                  {b.label}
+                  <span className="font-mono" style={{ fontSize: 11, fontWeight: 400, opacity: 0.7, letterSpacing: '0.04em' }}>{b.sub}</span>
+                </button>
+              ))}
             </div>
           </motion.div>
         </motion.div>
