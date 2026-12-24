@@ -2,7 +2,7 @@
 // Owns the THREE.WebGLRenderer, the Simulation, and the composite pass that
 // draws the final picture. `supported` is false when WebGL2 or float color
 // buffers are unavailable — the caller then leaves the CSS cream fallback.
-import { WebGLRenderer, LinearFilter, Vector2, Vector3 } from 'three'
+import { WebGLRenderer, LinearFilter, Vector2, Vector3, CanvasTexture } from 'three'
 import { Simulation, type PointerState } from './Simulation'
 import { ShaderPass } from './ShaderPass'
 import { VERT, COMPOSITE } from './shaders'
@@ -70,12 +70,48 @@ export class FluidScene {
         uAberrationHot: { value: GRADIENT.ABERRATION_HOT },
         uDitherPx: { value: 0 },
         uLevels: { value: GRADIENT.DITHER_LEVELS },
+        uText: { value: null },
+        uTextOn: { value: 0 },
+        uTextColor: { value: new Vector3(14 / 255, 14 / 255, 16 / 255) },
+        uTextWarp: { value: GRADIENT.TEXT_WARP },
+        uTextSplit: { value: GRADIENT.TEXT_SPLIT },
+        uSimH: { value: SIM.RES },
       },
     })
     this.supported = true
   }
 
   setSimRes(res: number) { this.simRes = res }
+
+  textTexture: CanvasTexture | null = null
+
+  // Type drawn by the caller into `canvas` (alpha = coverage) is composited
+  // inside the shader so the flow warps and splits it. Call markTextDirty()
+  // after each redraw.
+  setTextCanvas(canvas: HTMLCanvasElement | null) {
+    if (!this.supported) return
+    this.textTexture?.dispose()
+    this.textTexture = null
+    const u = this.composite.uniforms
+    if (!canvas) { u.uText.value = null; u.uTextOn.value = 0; return }
+    const tex = new CanvasTexture(canvas)
+    tex.minFilter = LinearFilter
+    tex.magFilter = LinearFilter
+    tex.generateMipmaps = false
+    this.textTexture = tex
+    u.uText.value = tex
+    u.uTextOn.value = 1
+  }
+
+  // Scale how hard the flow bends and fringes the type (phones: their
+  // coarser grid and constant ambient stir read much stronger).
+  setTextFlow(k: number) {
+    if (!this.supported) return
+    this.composite.uniforms.uTextWarp.value = GRADIENT.TEXT_WARP * k
+    this.composite.uniforms.uTextSplit.value = GRADIENT.TEXT_SPLIT * k
+  }
+
+  markTextDirty() { if (this.textTexture) this.textTexture.needsUpdate = true }
 
   // Phones run a coarser grid whose ambient dye piles up faster; scale the
   // ink down there so the wordmark keeps a clean ground.
@@ -97,6 +133,7 @@ export class FluidScene {
     const sh = this.simRes
     const sw = Math.max(2, Math.round(this.simRes * aspect))
     this.sim.resize(sw, sh)
+    u.uSimH.value = sh
   }
 
   _applyPalette(palette: SelectedPalette) {
@@ -170,6 +207,7 @@ export class FluidScene {
   dispose() {
     if (!this.renderer) return
     this.sim.dispose()
+    this.textTexture?.dispose()
     this.composite.dispose()
     this.renderer.dispose()
     this.renderer = null

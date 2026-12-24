@@ -980,3 +980,8 @@ html::-webkit-scrollbar {
 /* The pixel dog is drawn white for the dark About tile; on Contact's bone
    ground it walks in ink instead. */
 #contact .dog-pet { filter: invert(1); }
+
+/* Type drawn inside the background shader (FluidGradient): the DOM letters
+   stay for screen readers, hit-testing and their springs, but paint nothing. */
+html[data-gl-text="on"] [data-gl-text] { fill: transparent; }
+html[data-gl-text="on"] .wm-split { display: none; }

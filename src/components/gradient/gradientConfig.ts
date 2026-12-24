@@ -76,4 +76,8 @@ export const GRADIENT = {
   DITHER_LEVELS: 4,      // tones per colour channel after dithering (2 = pure 1-bit)
   ABERRATION: 0.009,     // resting red/cyan split, in uv (always on, centre-out)
   ABERRATION_HOT: 0.03,  // extra split around the moving cursor and in fast flow
+  TEXT_WARP: 0.28,       // how hard the flow bends [data-gl-text] type (velocity in grid heights × this)
+  TEXT_SPLIT: 0.034,     // red/cyan fringe of that type along the flow
+  TEXT_SCALE: 0.75,      // text canvas resolution vs the framebuffer
+  MOBILE_TEXT_FLOW: 0.3, // phones: TEXT_WARP / TEXT_SPLIT × this
 }

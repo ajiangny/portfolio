@@ -1,5 +1,6 @@
 /**
- * HeroWordmark.tsx — "Andrew Jiang" blackletter wordmark (vector) with elastic letters.
+ * HeroWordmark.tsx — "Andrew Jiang" blackletter wordmark (vector) with elastic,
+ * chromatically split letters.
  *
  * Outlined blackletter glyphs (wordmarkGlyphs.ts, generated from the display
  * face by scripts/build-wordmark.mjs, so no font dependency at runtime). Each letter is its own <path> that springs away from the
@@ -15,21 +16,32 @@
  * width:100% spans edge-to-edge and seats the glyphs flush on the bottom.
  */
 import {
-  useRef, useLayoutEffect, useEffect,
+  useRef, useLayoutEffect, useEffect, useId,
   type CSSProperties, type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
   motion, useMotionValue, useTransform, useSpring, useReducedMotion,
-  useMotionTemplate, useInView, animate, type MotionValue,
+  useInView, animate, useScroll, useVelocity, type MotionValue,
 } from 'framer-motion'
 import useInkFilter from '../../hooks/useInkFilter'
 import useMediaQuery from '../../hooks/useMediaQuery'
-import { LETTERS, VB_W, VB_H } from './wordmarkGlyphs'
+import { LINE, STACKED } from './wordmarkGlyphs'
 
 const OFF = -99999      // sentinel: cursor not over the wordmark
 const RADIUS = 190      // user-space units of influence around each letter
 const STRENGTH = 78     // max push, in user-space units
 const SPRING = { stiffness: 120, damping: 10, mass: 0.08 }
+
+// Chromatic aberration on the name itself: a red and a cyan copy of the
+// letters slide apart from the ink, always a little (REST), much more as the
+// cursor comes near (HOT, falling off over FALL × the wordmark width), and
+// vertically with scroll speed. Units are user space (viewBox width 1440).
+const SPLIT_REST = 4
+const SPLIT_HOT = 18
+const SPLIT_FALL = 0.55
+const SPLIT_SCROLL = 0.012 // user units per px/s of scroll velocity
+const SPLIT_MAX = 40
+const SPLIT_SPRING = { stiffness: 160, damping: 18, mass: 0.3 }
 
 // Repulsion magnitude along one axis (px component of the unit vector × falloff).
 function repel(mx: number, my: number, cx: number, cy: number, axis: 'x' | 'y') {
@@ -50,8 +62,8 @@ interface WordmarkLetterProps {
 
 function ElasticLetter({ d, mouseX, mouseY }: WordmarkLetterProps) {
   const ref = useRef<SVGPathElement | null>(null)
-  const cx = useRef(VB_W / 2)
-  const cy = useRef(VB_H / 2)
+  const cx = useRef(0)
+  const cy = useRef(0)
 
   useLayoutEffect(() => {
     try {
@@ -65,33 +77,70 @@ function ElasticLetter({ d, mouseX, mouseY }: WordmarkLetterProps) {
   const x = useSpring(rawX, SPRING)
   const y = useSpring(rawY, SPRING)
 
-  // Shadow alpha: 0 when cursor is absent or outside radius, peaks at ~0.55 on direct hover.
-  const shadowAlpha = useTransform([mouseX, mouseY], ([mx, my]: number[]) => {
-    if (mx === OFF) return 0
-    const dist = Math.hypot(mx - cx.current, my - cy.current)
-    if (dist >= RADIUS) return 0
-    return Math.pow(1 - dist / RADIUS, 1.8) * 0.55
-  })
-  // Chromatic split: a red and a cyan ghost slide out of the glyph as the
-  // cursor nears (colours are the --ca-red / --ca-cyan tokens).
-  const split = useTransform(shadowAlpha, (a) => a * 14)
-  const splitNeg = useTransform(split, (v) => -v)
-  const letterFilter = useMotionTemplate`drop-shadow(${split}px 0 0 rgb(var(--ca-red-rgb) / ${shadowAlpha})) drop-shadow(${splitNeg}px 0 0 rgb(var(--ca-cyan-rgb) / ${shadowAlpha}))`
-
-  return <motion.path ref={ref} d={d} style={{ x, y, filter: letterFilter }} />
+  return <motion.path ref={ref} d={d} style={{ x, y }} />
 }
 
 export interface HeroWordmarkProps {
   className?: string
   style?: CSSProperties
   title?: string
+  /** "Andrew" over "Jiang" (Hero) instead of one line (Contact). */
+  stacked?: boolean
+  /** preserveAspectRatio alignment, e.g. 'xMinYMax meet' to sit left. */
+  align?: string
+  /** Letters spring away from the cursor. Off for the Hero, where the name
+   *  holds still and the background flow morphs it instead. */
+  elastic?: boolean
 }
 
-export default function HeroWordmark({ className, style, title = 'Andrew Jiang' }: HeroWordmarkProps) {
+export default function HeroWordmark({ className, style, title = 'Andrew Jiang', stacked = false, align = 'xMidYMax meet', elastic = true }: HeroWordmarkProps) {
+  const { w: VB_W, h: VB_H, letters: LETTERS } = stacked ? STACKED : LINE
   const svgRef = useRef<SVGSVGElement | null>(null)
   const reduce = useReducedMotion()
   const mouseX = useMotionValue(OFF)
   const mouseY = useMotionValue(OFF)
+  const uid = useId().replace(/:/g, '')
+  const lettersId = `wm-letters-${uid}`
+
+  // ── Chromatic split ────────────────────────────────────────────────────
+  // Cursor anywhere on the page (not just over the glyphs) steers it: the
+  // copies part along the line from the cursor to the wordmark's centre.
+  const splitX = useMotionValue(SPLIT_REST)
+  const splitY = useMotionValue(0)
+  const cursorSplit = useRef({ x: SPLIT_REST, y: 0 })
+  const { scrollY } = useScroll()
+  const scrollVel = useVelocity(scrollY)
+  useEffect(() => {
+    if (reduce) return
+    const update = () => {
+      const v = scrollVel.get() * SPLIT_SCROLL
+      const c = cursorSplit.current
+      const clamp = (n: number) => Math.max(-SPLIT_MAX, Math.min(SPLIT_MAX, n))
+      splitX.set(clamp(c.x))
+      splitY.set(clamp(c.y + v))
+    }
+    const onWinMove = (e: PointerEvent) => {
+      const svg = svgRef.current
+      if (!svg) return
+      const r = svg.getBoundingClientRect()
+      const s = r.width / VB_W || 1
+      const ux = (e.clientX - r.left) / s
+      const uy = (e.clientY - r.top) / s
+      const dx = VB_W / 2 - ux
+      const dy = VB_H / 2 - uy
+      const dist = Math.hypot(dx, dy) || 1
+      const amt = SPLIT_REST + SPLIT_HOT * Math.exp(-((dist / (VB_W * SPLIT_FALL)) ** 2))
+      cursorSplit.current = { x: (dx / dist) * amt, y: (dy / dist) * amt }
+      update()
+    }
+    window.addEventListener('pointermove', onWinMove, { passive: true })
+    const unsub = scrollVel.on('change', update)
+    return () => { window.removeEventListener('pointermove', onWinMove); unsub() }
+  }, [reduce, scrollVel, splitX, splitY, VB_W, VB_H])
+  const sx = useSpring(splitX, SPLIT_SPRING)
+  const sy = useSpring(splitY, SPLIT_SPRING)
+  const nsx = useTransform(sx, (v) => -v)
+  const nsy = useTransform(sy, (v) => -v)
 
   // Ink-dissolve entrance, fired once the wordmark scrolls into view.
   // Mobile: no negative margin — the wordmark seats at the very bottom of the
@@ -129,7 +178,7 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang' 
       role="img"
       aria-label={title}
       fill="currentColor"
-      preserveAspectRatio="xMidYMax meet"
+      preserveAspectRatio={align}
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       // overflow:visible so letters springing UP past the tight viewBox top
@@ -144,14 +193,25 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang' 
       {/* Transparent hit area so pointermove fires across the whole wordmark
           box (not only over the painted glyphs). */}
       <rect x="0" y="0" width={VB_W} height={VB_H} fill="transparent" />
+      {/* Fallback split (reduced motion / no WebGL): the ink letters are
+          drawn once and two live <use> copies sit under them in red and
+          cyan, pushed apart and multiplied. When the shader draws the type
+          (html[data-gl-text="on"]) these hide and the DOM letters go
+          transparent; the springs still move them and the shader follows. */}
       <motion.g style={{ opacity: inkOpacity, filter: reduce ? 'none' : inkFilter }}>
-        {reduce ? (
-          LETTERS.map((d, i) => <path key={i} d={d} />)
-        ) : (
-          LETTERS.map((d, i) => (
-            <ElasticLetter key={i} d={d} mouseX={mouseX} mouseY={mouseY} />
-          ))
-        )}
+        <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: nsx, y: nsy, color: 'var(--color-ca-red)', mixBlendMode: 'multiply' }} />
+        <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: sx, y: sy, color: 'var(--color-ca-cyan)', mixBlendMode: 'multiply' }} />
+        {/* data-gl-text: the background shader traces these paths and draws
+            them itself, warped and split by the flow (FluidGradient). */}
+        <g id={lettersId} data-gl-text="">
+          {reduce || !elastic ? (
+            LETTERS.map((d, i) => <path key={i} d={d} />)
+          ) : (
+            LETTERS.map((d, i) => (
+              <ElasticLetter key={i} d={d} mouseX={mouseX} mouseY={mouseY} />
+            ))
+          )}
+        </g>
       </motion.g>
     </svg>
   )

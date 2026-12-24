@@ -121,6 +121,12 @@ uniform float uAberration;  // resting split, in uv
 uniform float uAberrationHot; // extra split near the cursor / in fast flow
 uniform float uDitherPx;    // dither cell size in framebuffer px (0 = off)
 uniform float uLevels;      // tones per channel after dithering
+uniform sampler2D uText;    // DOM type marked [data-gl-text], drawn to a canvas (alpha = coverage)
+uniform float uTextOn;      // 0 = no type in the shader (the DOM draws it)
+uniform vec3 uTextColor;
+uniform float uTextWarp;    // how hard the flow bends the type
+uniform float uTextSplit;   // red/cyan split of the type along the flow
+uniform float uSimH;        // fluid grid height (velocity is in grid cells)
 varying vec2 vUv;
 
 float hash21(vec2 p) {
@@ -204,6 +210,22 @@ void main() {
     float n = max(uLevels - 1.0, 1.0);
     x = clamp(floor(x * n + 0.5 + t) / n, 0.0, 1.0);
     color = lo + x * span;
+  }
+
+  // Type rides the same flow: it stays put and crisp at rest, but where the
+  // liquid moves it bends the letterforms (velocity warp) and fringes them
+  // red/cyan along the flow. Drawn after the dither, at full resolution.
+  if (uTextOn > 0.5) {
+    vec2 fuv = frag / uRes;
+    vec2 tvel = texture2D(uVelocity, fuv).xy / uSimH;
+    vec2 tuv = fuv + tvel * uTextWarp;
+    vec2 toff = tvel * uTextSplit;
+    vec3 cover = vec3(
+      texture2D(uText, tuv + toff).a,
+      texture2D(uText, tuv).a,
+      texture2D(uText, tuv - toff).a
+    );
+    color = mix(color, uTextColor, cover);
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);

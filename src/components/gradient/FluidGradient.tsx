@@ -73,12 +73,68 @@ export default function FluidGradient() {
     }
     const onTouchEnd = () => { pointer.down = false }
 
+    // ── Type in the shader ────────────────────────────────────────────
+    // Elements marked [data-gl-text] (the Hero/Contact wordmark) are traced
+    // into a canvas every frame at their live on-screen position (including
+    // each letter's elastic offset) and composited inside the shader, so the
+    // flow bends and splits the letters like the background. The DOM copy
+    // turns transparent (html[data-gl-text="on"] in index.css) but stays for
+    // screen readers and pointer events. Reduced motion keeps the DOM type.
+    const textCanvas = reduceMotion ? null : document.createElement('canvas')
+    const tctx = textCanvas?.getContext('2d') ?? null
+    const pathCache = new WeakMap<SVGPathElement, { d: string; p: Path2D }>()
+    let textWasDrawn = false
+    if (textCanvas && tctx) {
+      scene.setTextCanvas(textCanvas)
+      scene.setTextFlow(isMobile ? GRADIENT.MOBILE_TEXT_FLOW : 1)
+      document.documentElement.dataset.glText = 'on'
+    }
+
+    function drawText() {
+      if (!textCanvas || !tctx) return
+      const k = textCanvas.width / (w || 1)
+      tctx.setTransform(1, 0, 0, 1, 0, 0)
+      tctx.clearRect(0, 0, textCanvas.width, textCanvas.height)
+      let drew = false
+      for (const g of document.querySelectorAll<SVGGElement>('g[data-gl-text]')) {
+        const r = g.getBoundingClientRect()
+        if (r.bottom < 0 || r.top > h || r.width === 0) continue
+        let alpha = 1
+        for (let el: Element | null = g; el && el !== document.body; el = el.parentElement) {
+          alpha *= parseFloat(getComputedStyle(el).opacity) || 0
+          if (alpha <= 0.001) break
+        }
+        if (alpha <= 0.001) continue
+        tctx.globalAlpha = alpha
+        tctx.fillStyle = '#000'
+        for (const path of g.querySelectorAll('path')) {
+          const m = path.getScreenCTM()
+          if (!m) continue
+          const d = path.getAttribute('d') ?? ''
+          let c = pathCache.get(path)
+          if (!c || c.d !== d) { c = { d, p: new Path2D(d) }; pathCache.set(path, c) }
+          tctx.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k)
+          tctx.fill(c.p)
+        }
+        drew = true
+      }
+      if (drew || textWasDrawn) scene.markTextDirty()
+      textWasDrawn = drew
+    }
+
     function resize() {
       const base = Math.min(window.devicePixelRatio || 1, 2)
       const dpr = isMobile ? base * GRADIENT.MOBILE_SCALE : base
       w = window.innerWidth
       h = window.innerHeight
       scene.resize(w, h, dpr)
+      if (textCanvas) {
+        // Full device resolution even on phones (the field itself runs at
+        // half res there), so the letters stay sharp.
+        const ts = Math.max(1, base * GRADIENT.TEXT_SCALE)
+        textCanvas.width = Math.max(2, Math.round(w * ts))
+        textCanvas.height = Math.max(2, Math.round(h * ts))
+      }
     }
 
     // Projects colour coding: the Projects ink eases toward the accent of the
@@ -124,6 +180,7 @@ export default function FluidGradient() {
       lastDraw = now
       // Lift the pointer shortly after motion stops (no new force injected).
       if (now - pointer.lastMove > 90) { pointer.dx = 0; pointer.dy = 0; pointer.down = false }
+      drawText()
       scene.update({
         pointer,
         ambient: true,
@@ -176,6 +233,7 @@ export default function FluidGradient() {
       window.removeEventListener('touchmove', onTouch)
       window.removeEventListener('touchend', onTouchEnd)
       document.removeEventListener('visibilitychange', onVisibility)
+      delete document.documentElement.dataset.glText
       scene.dispose()
     }
   }, [reduceMotion, isMobile, onReady])
