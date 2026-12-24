@@ -25,23 +25,23 @@ export default function Contact() {
       {/* ── Bottom stack — mail / socials / tagline row, then signature wordmark ── */}
       <div className="relative mt-auto" style={{ zIndex: 2 }}>
         <div className="flex flex-col items-center gap-2 lg:flex-row lg:items-start lg:justify-between lg:gap-6 pb-6 md:pb-8 px-6 text-center lg:text-left">
-          <InkReveal margin="0px" delay={0.05} duration={1.2} maxScale={30} maxBlur={8} className="font-mono text-cream/70 text-label uppercase tracking-[0.15em] lg:whitespace-nowrap">
+          <InkReveal margin="0px" delay={0.05} duration={1.2} maxScale={30} maxBlur={8} className="font-mono text-ink/70 text-label lg:whitespace-nowrap">
             Mail to{' '}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="text-cream underline underline-offset-2 hover:text-cream/60 transition-colors">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="text-ink underline underline-offset-2 hover:text-ink/60 ca-hover transition-colors">
               {CONTACT_EMAIL}
             </a>
             {' '}for collaboration
           </InkReveal>
 
-          <InkReveal margin="0px" delay={0.1} duration={1.2} maxScale={30} maxBlur={8} className="font-mono text-cream/70 text-label uppercase tracking-[0.15em] lg:whitespace-nowrap">
-            Let's build something.
+          <InkReveal margin="0px" delay={0.1} duration={1.2} maxScale={30} maxBlur={8} className="font-mono text-ink/70 text-label lg:whitespace-nowrap">
+            Let’s build something.
           </InkReveal>
 
-          <InkReveal margin="0px" delay={0.15} duration={1.2} maxScale={30} maxBlur={8} className="font-mono text-cream/70 text-label uppercase tracking-[0.15em] lg:whitespace-nowrap lg:text-right">
+          <InkReveal margin="0px" delay={0.15} duration={1.2} maxScale={30} maxBlur={8} className="font-mono text-ink/70 text-label lg:whitespace-nowrap lg:text-right">
             Connect on{' '}
             {SOCIALS.map((s, i) => (
               <span key={s.label}>
-                <a href={s.href} target="_blank" rel="noreferrer" className="text-cream underline underline-offset-2 hover:text-cream/60 transition-colors">
+                <a href={s.href} target="_blank" rel="noreferrer" className="text-ink underline underline-offset-2 hover:text-ink/60 ca-hover transition-colors">
                   {s.label}
                 </a>
                 {i < SOCIALS.length - 2 ? ', ' : i === SOCIALS.length - 2 ? ', or ' : ''}
@@ -55,7 +55,7 @@ export default function Contact() {
             DogPet's floor lines up with the letter baseline instead of the dog
             floating above/clipping out of a too-short box. */}
         <div className="relative w-full" style={{ height: 'clamp(140px, 20vw, 260px)' }}>
-          <div className="absolute inset-x-0 bottom-0" style={{ color: '#ffffff' }}>
+          <div className="absolute inset-x-0 bottom-0 text-ink" style={{ paddingInline: '2vw', paddingBottom: '1vw' }}>
             <HeroWordmark className="block w-full select-none" />
           </div>
           <DogPet spawnDrop />

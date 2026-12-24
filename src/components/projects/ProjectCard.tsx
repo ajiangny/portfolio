@@ -4,8 +4,9 @@
  * Desktop: 12-col grid — info sticks in cols 1-5 while the image (cols 8-12,
  * 576/420) scrolls past with a slow parallax (120%-tall image drifts -10%).
  * Mobile: image first, info below.
- * Typography/surfaces follow our own system: cream + mono meta, Instrument
- * Sans titles, glass border/shadow on the image frame.
+ * Typography/surfaces follow the sterling system: bone + lower-case mono meta,
+ * blackletter titles with a chromatic split on hover, an ink panel with a
+ * hairline keyline.
  */
 import { useRef, useState, useEffect, type ReactNode } from 'react'
 import { motion, useScroll, useTransform, useMotionValue, animate, useReducedMotion } from 'framer-motion'
@@ -15,7 +16,7 @@ import type { Work } from '../../data/projectsData'
 function WrenchIcon() {
   return (
     <svg
-      className="w-10 h-10 text-white/15"
+      className="w-10 h-10 text-cream/15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -40,11 +41,11 @@ export function CircleLink({ href, label, children }: { href: string; label: str
       aria-label={label}
       className="group/link inline-flex items-center gap-4 w-fit"
     >
-      <span className="relative block w-11 h-11 md:w-12 md:h-12 rounded-full border border-cream/35 transition-colors duration-300 group-hover/link:border-cream/80">
-        <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-cream transition-transform duration-300 group-hover/link:scale-[1.8]" />
+      <span className="relative block w-11 h-11 md:w-12 md:h-12 border border-cream/35 transition-colors duration-300 group-hover/link:border-cream/80">
+        <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-cream transition-transform duration-300 group-hover/link:scale-[1.8] group-hover/link:rotate-45" />
       </span>
       <span
-        className="font-mono uppercase tracking-[0.2em] text-cream/80 transition-opacity duration-300 group-hover/link:opacity-50"
+        className="font-mono lowercase text-cream/80 ca-hover transition-opacity duration-300"
         style={{ fontSize: 'var(--text-label)' }}
       >
         {children}
@@ -56,7 +57,7 @@ export function CircleLink({ href, label, children }: { href: string; label: str
 function MetaLabel({ children }: { children: ReactNode }) {
   return (
     <span
-      className="block font-mono uppercase tracking-[0.25em] text-cream/40 mb-2"
+      className="block font-mono lowercase text-cream/45 mb-2"
       style={{ fontSize: 'var(--text-meta)' }}
     >
       {children}
@@ -102,7 +103,7 @@ function TechIconBadge({ name }: { name: string }) {
   if (iconFile) {
     return (
       <div
-        className="tech-badge flex items-center justify-center w-8 h-8 rounded border border-white/10 bg-white/5 p-1.5 shrink-0"
+        className="tech-badge flex items-center justify-center w-8 h-8 border border-cream/15 bg-cream/5 p-1.5 shrink-0"
         data-sfx
         data-cursor-label={name}
       >
@@ -114,7 +115,7 @@ function TechIconBadge({ name }: { name: string }) {
   // Fallback placeholder: 2-letter abbreviation
   return (
     <div
-      className="tech-badge flex items-center justify-center w-8 h-8 rounded border border-white/10 bg-white/5 shrink-0"
+      className="tech-badge flex items-center justify-center w-8 h-8 border border-cream/15 bg-cream/5 shrink-0"
       data-sfx
       data-cursor-label={name}
     >
@@ -163,18 +164,16 @@ export default function ProjectCard({ work }: { work: Work }) {
       ref={itemRef}
       className="grid grid-cols-1 gap-y-8 lg:grid-cols-12 lg:gap-x-8 p-6 md:p-10"
       style={{
-        borderRadius: '22px',
-        border: '1px solid rgba(255,255,255,0.18)',
-        background: 'rgba(18,22,46,0.40)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        boxShadow: '0 8px 30px rgba(8,12,40,0.18)',
+        borderRadius: 'var(--panel-radius)',
+        border: '1px solid var(--panel-line)',
+        background: 'var(--panel-bg-hover)',
+        boxShadow: '0 24px 60px var(--shadow-print)',
       }}
     >
       {/* ── Image — first on mobile, right column on desktop ── */}
       <div className="lg:col-start-8 lg:col-end-13 lg:row-start-1">
         <div
-          className="relative overflow-hidden aspect-576/420 rounded-[16px]"
+          className="relative overflow-hidden aspect-576/420 border border-cream/15"
           data-sfx
           onMouseEnter={() => { if (hoverSrc) { setIsHovered(true); setHasHovered(true) } }}
           onMouseLeave={() => setIsHovered(false)}
@@ -221,8 +220,8 @@ export default function ProjectCard({ work }: { work: Work }) {
 
 
         <h3
-          className="font-heading font-semibold uppercase text-cream tracking-tight leading-tight mt-3 mb-4"
-          style={{ fontSize: 'clamp(1.75rem, 3.2vw, 3rem)' }}
+          className="font-display text-cream leading-none mt-3 mb-5 ca-hover"
+          style={{ fontSize: 'clamp(2.4rem, 4.6vw, 4.5rem)' }}
         >
           {work.title}
         </h3>

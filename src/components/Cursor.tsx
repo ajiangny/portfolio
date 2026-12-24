@@ -113,15 +113,15 @@ export default function Cursor() {
             style={{ x, y, width: 0, height: 0 }}
           >
           <motion.div
-            className="absolute top-0 whitespace-nowrap rounded-full font-sans font-bold"
+            className="absolute top-0 whitespace-nowrap font-mono lowercase"
             style={{
               [left ? 'right' : 'left']: 0,
               transformOrigin: left ? 'top right' : 'top left',
-              background: 'var(--color-cream)',
-              color: '#080c28',
-              padding: '7px 14px',
+              background: 'var(--chrome)',
+              color: 'var(--color-ink)',
+              border: '1px solid var(--color-ink)',
+              padding: '7px 12px',
               fontSize: 12,
-              letterSpacing: '0.04em',
             }}
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}

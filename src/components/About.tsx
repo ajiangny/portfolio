@@ -39,7 +39,7 @@ import GridMontage from './about/GridMontage'
 import AboutBento from './about/AboutBento'
 
 // Fixed corner radius for the flying profile card (matches the bento tiles).
-const RADIUS = 22
+const RADIUS = 2
 
 interface Box { left: number; top: number; w: number; h: number }
 
@@ -58,11 +58,11 @@ const lerpRect = (a: Box, b: Box, t: number): Box => ({
 // one continuous element. Size-based props (radius, shadow offset/blur) are
 // counter-scaled by the live transform scale so the *rendered* value is exact
 // at both ends of the flight.
-const CELL_RADIUS = 10 // GridMontage centre cell (round(10 × scale 1))
+const CELL_RADIUS = 2 // GridMontage centre cell
 const CELL_BORDER_A = 0.40
-const TILE_BORDER_A = 0.18
-const CELL_SHADOW = { y: 18, blur: 50, r: 16, g: 20, b: 38, a: 0.34 }
-const TILE_SHADOW = { y: 8, blur: 30, r: 8, g: 12, b: 40, a: 0.18 }
+const TILE_BORDER_A = 0.16
+const CELL_SHADOW = { y: 18, blur: 50, r: 0, g: 0, b: 0, a: 0.34 }
+const TILE_SHADOW = { y: 0, blur: 0, r: 0, g: 0, b: 0, a: 0 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function About() {
@@ -93,7 +93,7 @@ export default function About() {
   // Shell motion values — morph the flying card's radius/border/shadow from the
   // gallery-cell look to the bento-tile look across the flight (see CELL_*/TILE_*).
   const aboutRadius = useMotionValue(RADIUS)
-  const aboutBorderColor = useMotionValue(`rgba(255,255,255,${TILE_BORDER_A})`)
+  const aboutBorderColor = useMotionValue(`rgb(var(--bone-rgb) / ${TILE_BORDER_A})`)
   const aboutShadow = useMotionValue(
     `0 ${TILE_SHADOW.y}px ${TILE_SHADOW.blur}px rgba(${TILE_SHADOW.r},${TILE_SHADOW.g},${TILE_SHADOW.b},${TILE_SHADOW.a})`,
   )
@@ -221,7 +221,7 @@ export default function About() {
     // Morph the shell cell-look → tile-look along the same eased flight. The box
     // is real-sized now, so these are direct (no counter-scaling).
     aboutRadius.set(lerp(CELL_RADIUS, RADIUS, t))
-    aboutBorderColor.set(`rgba(255,255,255,${lerp(CELL_BORDER_A, TILE_BORDER_A, t).toFixed(3)})`)
+    aboutBorderColor.set(`rgb(var(--bone-rgb) / ${lerp(CELL_BORDER_A, TILE_BORDER_A, t).toFixed(3)})`)
     const sy = lerp(CELL_SHADOW.y, TILE_SHADOW.y, t).toFixed(1)
     const sb = lerp(CELL_SHADOW.blur, TILE_SHADOW.blur, t).toFixed(1)
     const sr = Math.round(lerp(CELL_SHADOW.r, TILE_SHADOW.r, t))
@@ -256,7 +256,7 @@ export default function About() {
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--color-cream)',
               opacity: panelOpacity,
               zIndex: 0,
               pointerEvents: 'none',
@@ -301,8 +301,8 @@ export default function About() {
               borderWidth: 1,
               borderColor: aboutBorderColor,
               boxShadow: aboutShadow,
-              background: 'rgba(18, 22, 46, 0.40)',
-              transition: settled ? 'border-radius 0.35s cubic-bezier(0.2, 0, 0, 1), background 0.35s ease, border-color 0.35s ease' : 'none',
+              background: 'var(--panel-bg)',
+              transition: settled ? 'background 0.35s ease, border-color 0.35s ease' : 'none',
               zIndex: settled ? 5 : 3,
               pointerEvents: settled ? 'auto' : 'none',
             }}

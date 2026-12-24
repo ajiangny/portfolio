@@ -246,11 +246,11 @@ function TypewriterBio({ paragraphs, isActive, skip }: TypewriterBioProps) {
           className="font-mono"
           style={{ fontSize: 'var(--text-body)', lineHeight: 1.65 }}
         >
-          <span style={{ color: 'rgba(255,255,255,0.75)' }}>{revealed}</span>
+          <span style={{ color: 'rgb(var(--bone-rgb) / 0.75)' }}>{revealed}</span>
           {ghost && (
             <span
               ref={isFrontier ? frontierRef : undefined}
-              style={{ color: 'rgba(255,255,255,0.15)' }}
+              style={{ color: 'rgb(var(--bone-rgb) / 0.15)' }}
             >
               {ghost}
             </span>
@@ -290,12 +290,12 @@ function Assemble({ progress, start, area, children }: AssembleProps) {
 }
 
 const LABEL: CSSProperties = {
-  fontFamily: "'DM Sans', sans-serif",
-  fontWeight: 700,
+  fontFamily: 'var(--font-mono)',
+  fontWeight: 400,
   fontSize: 'var(--text-label)',
-  letterSpacing: '0.22em',
-  textTransform: 'uppercase',
-  color: 'rgba(255,255,255,0.45)',
+  letterSpacing: '0.02em',
+  textTransform: 'lowercase',
+  color: 'rgb(var(--bone-rgb) / 0.5)',
 }
 
 export interface AboutBentoProps {
@@ -318,7 +318,7 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
   const profileBorderColor = useTransform(
     progress,
     [0.51, 0.53],
-    ['rgba(255,255,255,0)', 'rgba(255,255,255,0.18)'],
+    ['rgb(var(--bone-rgb) / 0)', 'rgb(var(--bone-rgb) / 0.16)'],
   )
 
   // Disable pointer + keyboard on the tiles until they've assembled, so hidden
@@ -420,7 +420,7 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
             <p
               className="text-cream"
               style={{
-                fontFamily: "'DM Sans', sans-serif",
+                fontFamily: 'var(--font-sans)',
                 fontSize: isMobile ? 'clamp(1rem, 5vw, 1.5rem)' : 'clamp(2rem, 3.4vw, 7rem)',
                 lineHeight: 1.04,
                 letterSpacing: '-0.01em',
@@ -430,10 +430,11 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
                 <span key={idx}>
                   <span
                     style={{
-                      fontWeight: s.weight,
-                      fontStyle: s.italic ? 'italic' : 'normal',
-                      fontFamily: s.italic ? 'Georgia, "Times New Roman", serif' : undefined,
-                      color: s.weight >= 700 ? 'var(--color-cream)' : 'rgba(255,255,255,0.82)',
+                      // The "artistic" half is set in the blackletter display face.
+                      fontFamily: s.italic ? 'var(--font-display)' : undefined,
+                      fontWeight: s.italic ? 400 : s.weight,
+                      fontSize: s.italic ? '1.18em' : undefined,
+                      color: s.weight >= 700 ? 'var(--color-cream)' : 'rgb(var(--bone-rgb) / 0.82)',
                     }}
                   >
                     {s.t}

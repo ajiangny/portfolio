@@ -95,10 +95,14 @@ void main() {
 }
 `
 
-// Final picture: a vertical base gradient (base0 top -> base1 bottom) mixed
-// toward the ink accent by the (clamped) dye density. Velocity adds a subtle
-// refraction wobble. Dye density is carried in the red channel. A monochrome
-// film-grain is added last, on top of everything.
+// Final picture, "dithered chrome": the field (a vertical base gradient mixed
+// toward the ink by dye density, plus bright caustic veins where the dye
+// folds) is sampled three times — red pushed one way, blue the other — so
+// every edge in the liquid splits into a red/cyan fringe (chromatic
+// aberration). The split is always slightly on, swells near the cursor and
+// with the fluid's own speed. Each channel is then quantised with an 8×8
+// Bayer matrix on a chunky pixel grid, which turns the smooth liquid into a
+// grainy, print-like dither. A monochrome grain is added last.
 export const COMPOSITE = /* glsl */ `
 precision highp float;
 uniform sampler2D uDye;
@@ -111,57 +115,97 @@ uniform float uDyeMax;
 uniform float uRefraction;
 uniform float uTime;
 uniform float uGrain;
+uniform vec2 uRes;          // framebuffer size in px
+uniform vec2 uMouse;        // pointer in uv, x < 0 when absent
+uniform float uAberration;  // resting split, in uv
+uniform float uAberrationHot; // extra split near the cursor / in fast flow
+uniform float uDitherPx;    // dither cell size in framebuffer px (0 = off)
+uniform float uLevels;      // tones per channel after dithering
 varying vec2 vUv;
 
-// Cheap, well-distributed per-pixel hash (no sin-banding on weak GPUs).
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 345.45));
   p += dot(p, p + 34.345);
   return fract(p.x * p.y);
 }
 
-void main() {
-  vec2 vel = texture2D(uVelocity, vUv).xy;
-  // Clamp so a strong swipe can't smear dye in from the edges (vel can be large).
-  vec2 uv = clamp(vUv + vel * uRefraction, 0.0, 1.0);
+// Recursive ordered-dither matrix (0..1), no lookup texture needed.
+float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
+float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
+
+vec3 field(vec2 uv) {
+  uv = clamp(uv, 0.0, 1.0);
   float density = clamp(texture2D(uDye, uv).x * uDyeIntensity, 0.0, uDyeMax);
   vec3 base = mix(uBase1, uBase0, uv.y);
+  vec3 color = mix(base, uInk, pow(density, 0.85) * 0.85);
 
-  // Coloured body: blend the base toward the section's ink across density.
-  // The pow(<1) lifts faint ambient so it reads as soft swells of coloured
-  // liquid (cyan pools on Hero) rather than vanishing. Capped below 1 so pools
-  // stay a saturated mid-cyan — the thin veins below carry the bright highlight,
-  // keeping the look deep-water rather than washed-out pale.
-  float body = pow(density, 0.85) * 0.82;
-  vec3 color = mix(base, uInk, body);
-
-  // The bright highlight colour is the section's OWN ink brightened toward
-  // white — so each section keeps its hue (light sections don't flash pure
-  // white) while the cyan Hero ink glows near-white at its crests.
-  vec3 crestColor = min(uInk * 1.5 + 0.06, vec3(1.0));
-
-  // Caustic veins: light refracting through water shows up as thin bright
-  // ridges where the dye field *folds* (its gradient is steep), not as filled
-  // blobs. Sample the dye gradient with a small fixed uv offset (a screen-space
-  // edge; exactness doesn't matter) and light the folds.
+  // Bright folds: the crest is the ink pushed toward the base's opposite end,
+  // so dark ink on a light ground gets dark veins and vice versa.
   float e = 0.0016;
   float gx = texture2D(uDye, uv + vec2(e, 0.0)).x - texture2D(uDye, uv - vec2(e, 0.0)).x;
   float gy = texture2D(uDye, uv + vec2(0.0, e)).x - texture2D(uDye, uv - vec2(0.0, e)).x;
   float fold = length(vec2(gx, gy)) * uDyeIntensity;
   float veins = smoothstep(0.012, 0.10, fold);
-  color = mix(color, crestColor, veins * 0.6);
+  float baseLum = dot(base, vec3(0.299, 0.587, 0.114));
+  vec3 crest = baseLum > 0.5 ? uInk * 0.35 : min(uInk * 1.35 + 0.08, vec3(1.0));
+  color = mix(color, crest, veins * 0.65);
+  color = mix(color, crest, smoothstep(0.7, 1.0, density) * 0.7);
+  return color;
+}
 
-  // Strong cursor cores still bloom to a bright crest on top of the veins.
-  float crest = smoothstep(0.7, 1.0, density);
-  color = mix(color, crestColor, crest * 0.8);
+void main() {
+  // Snap to the dither cell so the whole picture reads as chunky pixels.
+  vec2 frag = gl_FragCoord.xy;
+  vec2 cell = uDitherPx > 0.0 ? (floor(frag / uDitherPx) + 0.5) * uDitherPx : frag;
+  vec2 uv0 = cell / uRes;
 
-  // Film grain: monochrome luminance noise re-seeded each frame so it shimmers
-  // like real grain. gl_FragCoord keeps it ~1px at the framebuffer's native res.
+  vec2 vel = texture2D(uVelocity, uv0).xy;
+  vec2 uv = uv0 + vel * uRefraction;
+
+  // Split direction: away from the cursor when it is on screen, otherwise
+  // away from the centre. Strength = resting + (cursor proximity + flow speed).
+  vec2 aspect = vec2(uRes.x / uRes.y, 1.0);
+  vec2 origin = uMouse.x < 0.0 ? vec2(0.5) : uMouse;
+  vec2 d = (uv0 - origin) * aspect;
+  float dist = length(d);
+  vec2 dir = dist > 0.0001 ? d / dist : vec2(1.0, 0.0);
+  float near = uMouse.x < 0.0 ? 0.0 : exp(-dist * dist / 0.035);
+  float speed = clamp(length(vel) * 0.02, 0.0, 1.0);
+  float amt = uAberration + uAberrationHot * max(near, speed);
+  // Same apparent length on any screen shape: measured against the
+  // shorter side (height on landscape, width on portrait).
+  vec2 off = dir * amt * vec2(1.0, aspect.x) / max(aspect.x, 1.0);
+
+  vec3 color = vec3(field(uv + off).r, field(uv).g, field(uv - off).b);
+
   if (uGrain > 0.0) {
-    float g = hash21(gl_FragCoord.xy + fract(uTime) * 137.0) - 0.5;
+    float g = hash21(cell + fract(uTime) * 137.0) - 0.5;
     color += g * uGrain;
   }
 
-  gl_FragColor = vec4(color, 1.0);
+  if (uDitherPx > 0.0) {
+    // Quantise inside the palette's own range (darkest to lightest of base,
+    // ink and crest) so flat ground stays clean and only the liquid dithers.
+    vec3 crestD = uInk * 0.35;
+    vec3 crestL = min(uInk * 1.35 + 0.08, vec3(1.0));
+    vec3 lo = min(min(uBase0, uBase1), min(uInk, crestD));
+    vec3 hi = max(max(uBase0, uBase1), max(uInk, crestL));
+    vec3 lightBase = max(uBase0, uBase1);
+    float lightGround = step(0.5, dot(lightBase, vec3(0.299, 0.587, 0.114)));
+    // Light ground: the ground is the top of the range; dark ground: bottom.
+    lo = mix(lo, min(lo, crestD), lightGround);
+    hi = mix(max(hi, crestL), lightBase, lightGround);
+    vec3 span = max(hi - lo, vec3(0.04));
+    vec3 x = clamp((color - lo) / span, 0.0, 1.0);
+    // Dead zone at the ground's end so a faint wash leaves the ground clean.
+    x = mix(clamp((x - 0.07) / 0.93, 0.0, 1.0), clamp(x / 0.93, 0.0, 1.0), lightGround);
+    float t = bayer8(frag / uDitherPx) - 0.5;
+    float n = max(uLevels - 1.0, 1.0);
+    x = clamp(floor(x * n + 0.5 + t) / n, 0.0, 1.0);
+    color = lo + x * span;
+  }
+
+  gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }
 `

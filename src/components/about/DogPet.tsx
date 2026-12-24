@@ -303,7 +303,7 @@ export default function DogPet({
       <style>{`@keyframes dog-sprite{to{transform:translateX(-100%)}}`}</style>
       <div
         ref={layerRef}
-        className="pointer-events-none absolute inset-0"
+        className="dog-pet pointer-events-none absolute inset-0"
         style={{ zIndex: 1, overflow: spawnDrop ? 'visible' : 'hidden' }}
       >
         {/* Spawn-drop (Contact only): once, the first time the section scrolls

@@ -20,12 +20,15 @@ export interface SectionPalette {
   energy: number
 }
 
+// Monochrome "sterling" palettes: bone-white sections with graphite ink, and
+// black sections with silver ink. Colour only enters through the chromatic
+// aberration fringes (and a project's own accent on the Projects ink).
 export const SECTION_PALETTES: Record<string, SectionPalette> = {
-  hero: { base: [rgb(22, 104, 222), rgb(14, 42, 140)], ink: rgb(64, 172, 250), energy: 1.0 },
-  about: { base: [rgb(70, 112, 178), rgb(70, 83, 89)], ink: rgb(188, 203, 220), energy: 0.28 },
-  projects: { base: [rgb(250, 248, 244), rgb(234, 228, 217)], ink: rgb(43, 82, 180), energy: 0.16 },
-  gallery: { base: [rgb(20, 30, 64), rgb(0, 0, 0)], ink: rgb(90, 130, 235), energy: 0.34 },
-  contact: { base: [rgb(40, 40, 46), rgb(0, 0, 0)], ink: rgb(240, 228, 205), energy: 0.34 },
+  hero: { base: [rgb(240, 238, 233), rgb(234, 232, 227)], ink: rgb(70, 70, 76), energy: 1.0 },
+  about: { base: [rgb(30, 30, 33), rgb(10, 10, 11)], ink: rgb(150, 152, 160), energy: 0.32 },
+  projects: { base: [rgb(240, 238, 233), rgb(234, 232, 227)], ink: rgb(120, 120, 126), energy: 0.18 },
+  gallery: { base: [rgb(16, 16, 18), rgb(4, 4, 5)], ink: rgb(120, 122, 130), energy: 0.34 },
+  contact: { base: [rgb(238, 236, 231), rgb(230, 228, 223)], ink: rgb(70, 70, 76), energy: 0.5 },
 }
 
 // Stable-fluids sim tuning.
@@ -65,6 +68,12 @@ export const SIM = {
 export const GRADIENT = {
   SEAM_FADE: 0.85,
   MOBILE_SCALE: 0.5,
+  MOBILE_DYE_SCALE: 0.4,  // ink strength on phones (coarser grid piles dye up faster)
   FRAME_MS_MOBILE: 10,
-  GRAIN: 0.06,   // film-grain intensity added in the composite (0 = off)
+  GRAIN: 0.03,   // film-grain intensity added in the composite (0 = off)
+  // --- Dithered chrome look (composite) ---
+  DITHER_CSS_PX: 2,      // ordered-dither cell in CSS px (0 = smooth, no dither)
+  DITHER_LEVELS: 4,      // tones per colour channel after dithering (2 = pure 1-bit)
+  ABERRATION: 0.009,     // resting red/cyan split, in uv (always on, centre-out)
+  ABERRATION_HOT: 0.03,  // extra split around the moving cursor and in fast flow
 }

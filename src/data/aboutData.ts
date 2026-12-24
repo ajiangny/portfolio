@@ -48,7 +48,7 @@ export const TAGLINE_SEGMENTS: TaglineSegment[] = [
   { t: 'with', weight: 400 },
   { t: 'an', weight: 400, break: true },
   { t: 'Artistic', weight: 300, italic: true },
-  { t: 'eye.', weight: 400 },
+  { t: 'eye.', weight: 300, italic: true },
 ];
 
 // ── About description tile ───────────────────────────────────────────────────

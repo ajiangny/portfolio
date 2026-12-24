@@ -137,7 +137,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
             zIndex: 9500, // over the header and menu, under the cursor
             display: 'grid',
             placeItems: 'center',
-            background: 'rgba(10, 14, 36, 0.45)',
+            background: 'rgb(var(--ink-rgb) / 0.6)',
             backdropFilter: 'blur(14px)',
             WebkitBackdropFilter: 'blur(14px)',
             padding: 20,
@@ -153,25 +153,25 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
             style={{
               maxWidth: 540,
               width: '100%',
-              color: '#fff',
+              color: 'var(--color-cream)',
               padding: 'clamp(22px, 4vw, 36px)',
-              borderRadius: 28,
+              borderRadius: 'var(--panel-radius)',
               display: 'flex',
               flexDirection: 'column',
               gap: 18,
             }}
           >
             <span
-              className="font-mono uppercase"
-              style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-label)', letterSpacing: '0.2em', color: 'rgba(255,255,255,0.75)' }}
+              className="font-mono lowercase"
+              style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-label)', letterSpacing: '0.2em', color: 'rgb(var(--bone-rgb) / 0.75)' }}
             >
               <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: '#1ed760', boxShadow: '0 0 10px #1ed760' }} />
               Spotify
             </span>
-            <h2 id="spotify-prompt-title" className="font-sans font-bold" style={{ fontSize: 'clamp(1.5rem, 3.4vw, 2.1rem)', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+            <h2 id="spotify-prompt-title" className="font-display" style={{ fontSize: 'clamp(2rem, 4.4vw, 2.8rem)', lineHeight: 1, letterSpacing: '-0.02em' }}>
               {view.title}
             </h2>
-            <p className="font-mono" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.7, color: 'rgba(255,255,255,0.75)' }}>
+            <p className="font-mono" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.7, color: 'rgb(var(--bone-rgb) / 0.75)' }}>
               {view.body}
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
@@ -187,7 +187,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
                     alignItems: 'flex-start',
                     gap: 5,
                     padding: '12px 20px',
-                    borderRadius: 18,
+                    borderRadius: 'var(--panel-radius)',
                     fontSize: 14,
                     fontWeight: 700,
                     letterSpacing: '0.01em',

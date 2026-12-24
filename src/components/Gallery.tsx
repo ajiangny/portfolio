@@ -453,7 +453,7 @@ export default function Gallery() {
             draggable={false}
           />
           <div className="gallery-piece-overlay">
-            <span className="font-mono text-cream/90 text-label uppercase tracking-[0.2em]">
+            <span className="font-mono text-cream/90 text-label lowercase">
               {art.medium}
             </span>
           </div>

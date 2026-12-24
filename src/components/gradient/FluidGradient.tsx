@@ -34,6 +34,7 @@ export default function FluidGradient() {
     const scene = new FluidScene(canvas)
     if (!scene.supported) { scene.dispose(); return } // CSS cream fallback
     scene.setSimRes(isMobile ? SIM.RES_MOBILE : SIM.RES)
+    scene.setDyeScale(isMobile ? GRADIENT.MOBILE_DYE_SCALE : 1)
 
     let w = 0
     let h = 0
@@ -81,7 +82,7 @@ export default function FluidGradient() {
     }
 
     // Projects colour coding: the Projects ink eases toward the accent of the
-    // card in view (style/accent.ts), and back to cobalt when there is none.
+    // card in view (style/accent.ts), and back to graphite when there is none.
     const PROJECTS = SECTION_PALETTES.projects
     let projInk = PROJECTS.ink
 

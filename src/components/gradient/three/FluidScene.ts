@@ -2,7 +2,7 @@
 // Owns the THREE.WebGLRenderer, the Simulation, and the composite pass that
 // draws the final picture. `supported` is false when WebGL2 or float color
 // buffers are unavailable — the caller then leaves the CSS cream fallback.
-import { WebGLRenderer, LinearFilter, Vector3 } from 'three'
+import { WebGLRenderer, LinearFilter, Vector2, Vector3 } from 'three'
 import { Simulation, type PointerState } from './Simulation'
 import { ShaderPass } from './ShaderPass'
 import { VERT, COMPOSITE } from './shaders'
@@ -64,6 +64,12 @@ export class FluidScene {
         uRefraction: { value: SIM.REFRACTION },
         uTime: { value: 0 },
         uGrain: { value: GRADIENT.GRAIN },
+        uRes: { value: new Vector2(1, 1) },
+        uMouse: { value: new Vector2(-1, -1) },
+        uAberration: { value: GRADIENT.ABERRATION },
+        uAberrationHot: { value: GRADIENT.ABERRATION_HOT },
+        uDitherPx: { value: 0 },
+        uLevels: { value: GRADIENT.DITHER_LEVELS },
       },
     })
     this.supported = true
@@ -71,10 +77,22 @@ export class FluidScene {
 
   setSimRes(res: number) { this.simRes = res }
 
+  // Phones run a coarser grid whose ambient dye piles up faster; scale the
+  // ink down there so the wordmark keeps a clean ground.
+  setDyeScale(k: number) {
+    if (!this.supported) return
+    this.composite.uniforms.uDyeIntensity.value = SIM.DYE_INTENSITY * k
+    this.composite.uniforms.uDyeMax.value = Math.min(SIM.DYE_MAX, 0.55 + 0.45 * k)
+  }
+
   resize(w: number, h: number, dpr: number) {
     if (!this.supported || !this.renderer) return
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(w, h, false)
+    const u = this.composite.uniforms
+    u.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr))
+    // Dither cell: DITHER_CSS_PX css pixels, never below one framebuffer pixel.
+    u.uDitherPx.value = GRADIENT.DITHER_CSS_PX > 0 ? Math.max(1, Math.round(GRADIENT.DITHER_CSS_PX * dpr)) : 0
     const aspect = w / h
     const sh = this.simRes
     const sw = Math.max(2, Math.round(this.simRes * aspect))
@@ -94,6 +112,11 @@ export class FluidScene {
     if (!this.supported) return
     this.sim.step({ pointer, ambient, time, iters, energy: palette.energy ?? 1 })
     this._applyPalette(palette)
+    // The aberration follows the pointer while it is moving, then eases back
+    // to the centre-out resting split.
+    const m = this.composite.uniforms.uMouse.value
+    if (pointer && pointer.down && pointer.x >= 0) m.set(pointer.x, pointer.y)
+    else m.set(-1, -1)
     this.composite.uniforms.uTime.value = time // re-seeds the grain each frame
     this.composite.render(null)
   }

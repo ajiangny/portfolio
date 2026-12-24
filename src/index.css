@@ -11,9 +11,11 @@
 @import "tailwindcss";
 
 /* ── Custom Font ─────────────────────────────────── */
+/* Blackletter display face (UnifrakturMaguntia, SIL OFL). The hero/contact
+   wordmark is outlined from the same file by scripts/build-wordmark.mjs. */
 @font-face {
-  font-family: 'Nevera';
-  src: url('/font/Nevera-Regular.otf') format('opentype');
+  font-family: 'Unifraktur';
+  src: url('/font/UnifrakturMaguntia-Regular.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -21,10 +23,9 @@
 
 /* ── Design Tokens ───────────────────────────────── */
 @theme {
-  --font-display: 'Nevera', 'Abril Fatface', serif;
+  --font-display: 'Unifraktur', 'Pirata One', serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --font-sans: 'DM Sans', sans-serif;
-  --font-heading: 'Instrument Sans', sans-serif;
 
   /* ── Type scale — single source of truth ──────────
      Tailwind v4 turns each --text-* key into a `text-*` utility AND
@@ -35,50 +36,82 @@
        section → Projects display heading
        title   → card / modal titles
        body    → paragraphs (14px)
-       label   → 11px nav / field / section labels
-       meta    → 10px counters, footer, scroll hint */
+       label   → 12px nav / field / section labels
+       meta    → 11px counters, footer, scroll hint */
   --text-hero: clamp(3rem, 13vw, 13rem);
   --text-hero--line-height: 0.9;
-  --text-section: clamp(2.25rem, 7.5vw, 6rem);
-  --text-section--line-height: 0.95;
-  --text-title: clamp(1.125rem, 2vw, 1.5rem);
-  --text-title--line-height: 1.15;
+  --text-section: clamp(2.75rem, 9vw, 8rem);
+  --text-section--line-height: 0.9;
+  --text-title: clamp(1.5rem, 2.6vw, 2.25rem);
+  --text-title--line-height: 1.05;
   /* Fluid body: ~12px on phones → 14px on tablet+ (keeps the dense mobile
      About panel from overflowing while unifying the paragraph size). */
   --text-body: clamp(0.75rem, 2.6vw, 0.875rem);
   --text-body--line-height: 1.7;
-  --text-label: 0.6875rem;
+  --text-label: 0.75rem;
   --text-label--line-height: 1;
-  --text-meta: 0.625rem;
+  --text-meta: 0.6875rem;
   --text-meta--line-height: 1;
 
-  --color-cream: #FFFFFF;
-  --color-cream-dark: #F0F0F0;
-  --color-cream-light: #FFFFFF;
-  --color-cobalt: #1B3A8C;
-  --color-cobalt-rgb: 27, 58, 140;
-  --color-cobalt-dark: #122A6B;
-  --color-cobalt-light: #2B52B4;
-  --color-cobalt-pale: #DDE4F5;
-  --color-ink: #1a1a1a;
-  --color-text: #3d3d3d;
-  --color-text-light: #6b6b6b;
-  --color-border: #1a1a1a;
+  /* ── Sterling palette ─────────────────────────────
+     Bone + ink + silver. "cream" keeps its old name (it is the light text /
+     light ground everywhere) but is now a warm bone, never pure white. */
+  --color-cream: #EEECE7;
+  --color-cream-dark: #DCD9D2;
+  --color-cream-light: #F6F5F1;
+  --color-ink: #0E0E10;
+  --color-ink-soft: #1C1C1F;
+  --color-text: #2A2A2D;
+  --color-text-light: #6E6E73;
+  --color-border: #0E0E10;
+  --color-silver: #B9BBC1;
+  --color-silver-light: #E4E5E9;
+  --color-silver-dark: #7C7F86;
+  /* Old blue names now point at ink/silver so legacy call sites stay mono. */
+  --color-cobalt: #0E0E10;
+  --color-cobalt-rgb: 14, 14, 16;
+  --color-cobalt-dark: #0E0E10;
+  --color-cobalt-light: #3A3A3F;
+  --color-cobalt-pale: #DCD9D2;
 
-  /* Site accent. Defaults to the Hero cobalt; the Projects section swaps it
-     per card (style/accent.ts sets it on <html>). --color-slab is the dark
-     glass tint, --color-riot-deep the accent's deeper tone. (Names kept from
-     the Oct–Dec Persona style so existing call sites keep working.) */
-  --color-riot: #1668DE;
-  --color-riot-deep: #0E2A8C;
-  --color-slab: #12162E;
+  /* Site accent. Defaults to silver; the Projects section swaps it per card
+     (style/accent.ts sets it on <html>). --color-slab is the panel ink. */
+  --color-riot: #B9BBC1;
+  --color-riot-deep: #3A3A3F;
+  --color-slab: #0E0E10;
+
+  /* Chromatic-aberration pair (background shader fringes, hover splits). */
+  --color-ca-red: #FF2A3D;
+  --color-ca-cyan: #00E1FF;
+}
+
+:root {
+  /* rgb triplets for alpha use: rgb(var(--ca-red-rgb) / 0.6) */
+  --ca-red-rgb: 255 42 61;
+  --ca-cyan-rgb: 0 225 255;
+  --bone-rgb: 238 236 231;
+  --ink-rgb: 14 14 16;
+
+  /* Chrome: a polished-metal ramp for fills, rules and the selection bar. */
+  --chrome: linear-gradient(180deg, #F4F4F6 0%, #C9CBD1 38%, #8E9198 50%, #E2E3E7 62%, #9A9DA4 100%);
+  --chrome-edge: linear-gradient(90deg, rgb(var(--bone-rgb) / 0) 0%, rgb(var(--bone-rgb) / 0.55) 50%, rgb(var(--bone-rgb) / 0) 100%);
+
+  /* Panels (bento tiles, menu cards, project cards, prompts): near-opaque ink
+     with a hairline silver keyline and sharp corners. */
+  --panel-bg: rgb(var(--ink-rgb) / 0.86);
+  --panel-bg-hover: rgb(var(--ink-rgb) / 0.95);
+  --panel-line: rgb(var(--bone-rgb) / 0.16);
+  --panel-line-hover: rgb(var(--bone-rgb) / 0.42);
+  --panel-radius: 2px;
+  --shadow-print: rgb(0 0 0 / 0.35);
+  --shadow-print-deep: rgb(0 0 0 / 0.55);
 }
 
 /* Registered so a change of --color-riot animates instead of snapping. */
 @property --color-riot {
   syntax: '<color>';
   inherits: true;
-  initial-value: #1668DE;
+  initial-value: #B9BBC1;
 }
 html { transition: --color-riot 0.45s ease; }
 
@@ -111,6 +144,7 @@ body {
 }
 
 /* Hide the page scrollbar site-wide (scrolling still works) */
+html, body { overflow-x: clip; }
 html {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -120,8 +154,8 @@ html::-webkit-scrollbar {
 }
 
 ::selection {
-  background: var(--color-cobalt);
-  color: var(--color-cream);
+  background: var(--color-ca-red);
+  color: var(--color-cream-light);
 }
 
 /* ── Custom cursor (Cursor.jsx) — hide the native cursor while active ── */
@@ -145,7 +179,7 @@ html::-webkit-scrollbar {
    its rect for the photo handoff. */
 .about-bento {
   display: grid;
-  width: min(calc(100vw - 80px), 2200px);
+  width: min(calc(100% - 80px), 2200px);
   height: calc(100vh - 136px);
   gap: 16px;
   /* 4 columns so the bottom row can break the top row's column lines:
@@ -175,22 +209,18 @@ html::-webkit-scrollbar {
    reads as one system with the global nav. */
 .ab-tile {
   position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(18, 22, 46, 0.40);
-  border-radius: 22px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-bg);
+  border-radius: var(--panel-radius);
   overflow: hidden;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 8px 30px rgba(8, 12, 40, 0.18);
-  transition: border-radius 0.35s cubic-bezier(0.2, 0, 0, 1), background 0.35s ease, border-color 0.35s ease;
+  transition: background 0.35s ease, border-color 0.35s ease;
 }
 
 /* Interactive tiles sharpen corners and darken on hover (desktop pointer only). */
 @media (hover: hover) {
   .ab-tile-hover:hover {
-    border-radius: 0px !important;
-    background: rgba(18, 22, 46, 0.68);
-    border-color: rgba(255, 255, 255, 0.12);
+    background: var(--panel-bg-hover);
+    border-color: var(--panel-line-hover);
   }
 }
 
@@ -218,7 +248,7 @@ html::-webkit-scrollbar {
   overflow: hidden;
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background 0.25s ease, border-color 0.25s ease;
@@ -247,8 +277,8 @@ html::-webkit-scrollbar {
 
 @media (hover: hover) {
   .ab-mcell:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.22);
+    background: rgb(var(--bone-rgb) / 0.08);
+    border-color: var(--panel-line-hover);
   }
   .ab-mcell:hover .ab-mi-rest { opacity: 0; }
   .ab-mcell:hover .ab-mi-color { opacity: 1; }
@@ -271,7 +301,7 @@ html::-webkit-scrollbar {
   justify-content: center;
   width: 2.75rem; height: 2.75rem;
   padding: 0.375rem;
-  border-radius: 0.75rem;
+  border-radius: var(--panel-radius);
   border: 1px solid transparent;
   background: transparent;
   transition: transform 300ms ease, border-color 300ms ease, background-color 300ms ease;
@@ -295,8 +325,8 @@ html::-webkit-scrollbar {
 @media (hover: hover) {
   .icon-btn:hover {
     transform: translateY(-4px);
-    border-color: rgba(255, 255, 255, 0.22);
-    background: rgba(255, 255, 255, 0.09);
+    border-color: var(--panel-line-hover);
+    background: rgb(var(--bone-rgb) / 0.08);
   }
   .icon-btn:hover .icon-btn-img-rest  { opacity: 0; }
   .icon-btn:hover .icon-btn-img-color { opacity: 1; }
@@ -331,7 +361,7 @@ html::-webkit-scrollbar {
    Rows use fixed px heights so content never clips regardless of device height. */
 @media (max-width: 767px) {
   .about-bento {
-    width: calc(100vw - 28px);
+    width: calc(100% - 28px);
     height: auto;
     gap: 10px;
     grid-template-columns: 0.82fr 1fr;
@@ -352,7 +382,7 @@ html::-webkit-scrollbar {
     grid-template-rows: repeat(3, minmax(0, 1fr));
     gap: 5px;
   }
-  .ab-mcell { border-radius: 11px; }
+
   .ab-micon { width: 82%; }
 
   /* On mobile the 10px gap is tight — the downward box-shadow from each tile
@@ -378,8 +408,8 @@ html::-webkit-scrollbar {
 .ab-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .ab-eq span {
   width: 2px;
-  background: #1ed760;
-  border-radius: 1px;
+  background: var(--color-silver-light);
+  border-radius: 0;
   animation: ab-eq-bounce 0.9s ease-in-out infinite;
 }
 .ab-eq span:nth-child(1) { height: 40%; animation-delay: -0.2s; }
@@ -398,14 +428,13 @@ html::-webkit-scrollbar {
 
 /* ── Keyboard focus ──────────────────────────────── */
 :focus-visible {
-  outline: 2px solid var(--color-cobalt);
+  outline: 2px solid var(--color-ink);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 /* Dark sections need a light outline to be visible */
 #gallery :focus-visible,
-#contact :focus-visible,
 #about :focus-visible,
 .gallery-lightbox-backdrop :focus-visible {
   outline-color: var(--color-cream);
@@ -477,19 +506,20 @@ html::-webkit-scrollbar {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   overflow: hidden;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
-  transition: box-shadow 0.3s ease-out, border-radius 0.3s ease-out;
+  outline: 1px solid var(--panel-line);
+  box-shadow: 0 10px 30px var(--shadow-print);
+  transition: box-shadow 0.3s ease-out;
 }
 
 .gallery-piece:hover .gallery-piece-frame {
-  border-radius: 0;
-  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
+  outline-color: var(--panel-line-hover);
+  box-shadow: -3px 0 0 rgb(var(--ca-red-rgb) / 0.75), 3px 0 0 rgb(var(--ca-cyan-rgb) / 0.75), 0 18px 50px var(--shadow-print-deep);
 }
 
 .gallery-piece.is-front .gallery-piece-frame {
-  box-shadow: 0 28px 70px rgb(0 0 0 / 0.55);
+  box-shadow: 0 28px 70px var(--shadow-print-deep);
 }
 
 .gallery-piece-img {
@@ -509,7 +539,7 @@ html::-webkit-scrollbar {
   inset: 0;
   background: linear-gradient(
     to top,
-    rgb(0 0 0 / 0.55) 0%,
+    rgb(var(--ink-rgb) / 0.6) 0%,
     transparent 55%
   );
   opacity: 0;
@@ -528,15 +558,14 @@ html::-webkit-scrollbar {
 
 /* ── "View All" floating card ────────────────────── */
 .gallery-piece-frame-viewall {
-  background: rgb(245 240 232 / 0.08);
-  border: 1px dashed rgb(245 240 232 / 0.25);
-  backdrop-filter: blur(4px);
+  background: rgb(var(--bone-rgb) / 0.06);
+  border: 1px dashed rgb(var(--bone-rgb) / 0.3);
   transition: box-shadow 0.3s ease-out, background 0.3s ease-out, border-color 0.3s ease-out;
 }
 
 .gallery-piece:hover .gallery-piece-frame-viewall {
-  background: rgb(245 240 232 / 0.14);
-  border-color: rgb(245 240 232 / 0.5);
+  background: rgb(var(--bone-rgb) / 0.12);
+  border-color: rgb(var(--bone-rgb) / 0.6);
 }
 
 .gallery-piece-viewall {
@@ -551,12 +580,9 @@ html::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-family: 'DM Sans', sans-serif;
-  font-weight: 700;
-  font-size: clamp(9px, 1vw, 11px);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.85);
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.6vw, 22px);
+  color: var(--color-cream);
   text-align: center;
   padding: 0 4px;
 }
@@ -570,9 +596,8 @@ html::-webkit-scrollbar {
   z-index: 0;
   font-family: var(--font-mono);
   font-size: var(--text-meta);
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: rgb(245 240 232 / 0.55);
+  letter-spacing: 0.02em;
+  color: rgb(var(--bone-rgb) / 0.55);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -581,8 +606,7 @@ html::-webkit-scrollbar {
 .gallery-lightbox-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.92);
-  backdrop-filter: blur(16px);
+  background: rgb(var(--ink-rgb) / 0.96);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -611,19 +635,19 @@ html::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255,255,255,0.4);
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 50%;
-  background: rgba(255,255,255,0.04);
+  color: rgb(var(--bone-rgb) / 0.4);
+  border: 1px solid rgb(var(--bone-rgb) / 0.1);
+  border-radius: var(--panel-radius);
+  background: rgb(var(--bone-rgb) / 0.04);
   cursor: pointer;
   transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
   z-index: 10;
 }
 
 .gallery-lightbox-close:hover {
-  color: rgba(255,255,255,0.9);
-  border-color: rgba(255,255,255,0.3);
-  background: rgba(255,255,255,0.1);
+  color: rgb(var(--bone-rgb) / 0.9);
+  border-color: rgb(var(--bone-rgb) / 0.3);
+  background: rgb(var(--bone-rgb) / 0.1);
 }
 
 /* Main image area */
@@ -649,8 +673,8 @@ html::-webkit-scrollbar {
   max-width: 100%;
   max-height: 60vh;
   object-fit: contain;
-  border-radius: 0.375rem;
-  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--panel-radius);
+  border: 1px solid rgb(var(--bone-rgb) / 0.08);
 }
 
 /* Navigation arrows */
@@ -663,20 +687,19 @@ html::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255,255,255,0.4);
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 50%;
-  background: rgba(0,0,0,0.3);
-  backdrop-filter: blur(8px);
+  color: rgb(var(--bone-rgb) / 0.4);
+  border: 1px solid rgb(var(--bone-rgb) / 0.08);
+  border-radius: var(--panel-radius);
+  background: rgb(var(--ink-rgb) / 0.3);
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   z-index: 5;
 }
 
 .gallery-lightbox-arrow:hover {
-  color: rgba(255,255,255,0.95);
-  border-color: rgba(255,255,255,0.25);
-  background: rgba(255,255,255,0.1);
+  color: rgb(var(--bone-rgb) / 0.95);
+  border-color: rgb(var(--bone-rgb) / 0.25);
+  background: rgb(var(--bone-rgb) / 0.1);
 }
 
 .gallery-lightbox-arrow-left {
@@ -693,7 +716,7 @@ html::-webkit-scrollbar {
   .gallery-lightbox-arrow {
     width: 2rem;
     height: 2rem;
-    background: rgba(0,0,0,0.6);
+    background: rgb(var(--ink-rgb) / 0.6);
   }
 }
 
@@ -731,7 +754,7 @@ html::-webkit-scrollbar {
   flex-shrink: 0;
   width: 3.5rem;
   height: 3.5rem;
-  border-radius: 0.375rem;
+  border-radius: var(--panel-radius);
   overflow: hidden;
   border: 2px solid transparent;
   opacity: 0.4;
@@ -747,7 +770,7 @@ html::-webkit-scrollbar {
 
 .gallery-lightbox-thumb.active {
   opacity: 1;
-  border-color: rgba(255,255,255,0.6);
+  border-color: rgb(var(--bone-rgb) / 0.6);
   transform: scale(1.08);
 }
 
@@ -766,50 +789,91 @@ html::-webkit-scrollbar {
 }
 
 /* ═══════════════════════════════════════════════════
-   Glass kit — shared by the game menu, Settings, sound prompt and loader.
-   Same material as the bento tiles and the nav pill: translucent navy,
-   16px backdrop blur, a hairline white border, soft drop shadow.
+   Chrome kit — shared by the game menu, Settings, sound prompt and loader.
+   (Class names kept from the glass era so call sites stay put.) Same
+   material as the bento tiles and the nav bar: near-opaque ink, a hairline
+   silver keyline, sharp corners, no blur.
    ═══════════════════════════════════════════════════ */
 .glass {
-  background: rgba(18, 22, 46, 0.40);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 22px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 8px 30px rgba(8, 12, 40, 0.18);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius);
 }
 .glass-strong {
-  background: rgba(18, 22, 46, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 22px;
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  box-shadow: 0 24px 60px rgba(8, 12, 40, 0.35);
+  background: var(--panel-bg-hover);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 24px 60px var(--shadow-print);
 }
 
-/* Pill button (loader sound choice, prompts, Settings toggles) */
+/* Button (loader sound choice, prompts, Settings toggles): a hairline box in
+   the mono face, lower case. The solid / pressed state is polished chrome. */
 .glass-pill {
-  padding: 10px 20px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.10);
-  color: #fff;
-  font-size: 11px;
-  letter-spacing: 0.2em;
+  min-height: 44px;
+  padding: 12px 20px;
+  border-radius: var(--panel-radius);
+  border: 1px solid rgb(var(--bone-rgb) / 0.35);
+  background: rgb(var(--ink-rgb) / 0.6);
+  color: var(--color-cream);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
   line-height: 1;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   cursor: pointer;
-  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
-.glass-pill--solid { background: rgba(255, 255, 255, 0.92); color: var(--color-cobalt-dark); border-color: transparent; }
+.glass-pill--solid,
+.glass-pill[aria-pressed='true'] {
+  background: var(--chrome);
+  color: var(--color-ink);
+  border-color: rgb(var(--bone-rgb) / 0.7);
+}
 @media (hover: hover) {
-  .glass-pill:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.45); transform: translateY(-1px); }
-  .glass-pill--solid:hover { background: #fff; }
+  .glass-pill:hover {
+    border-color: rgb(var(--bone-rgb) / 0.8);
+    box-shadow: -2px 0 0 rgb(var(--ca-red-rgb) / 0.8), 2px 0 0 rgb(var(--ca-cyan-rgb) / 0.8);
+  }
 }
 .glass-pill:active { transform: scale(0.97); }
 .glass-pill:disabled { opacity: 0.6; cursor: default; }
-.glass-pill[aria-pressed='true'] { background: rgba(255, 255, 255, 0.92); color: var(--color-cobalt-dark); border-color: transparent; }
+.glass-pill:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 3px; }
+
+/* Light-ground variant (loader on bone, Contact). */
+.on-bone .glass-pill { border-color: rgb(var(--ink-rgb) / 0.4); background: rgb(var(--bone-rgb) / 0.7); color: var(--color-ink); }
+.on-bone .glass-pill--solid,
+.on-bone .glass-pill[aria-pressed='true'] { background: var(--color-ink); color: var(--color-cream); border-color: var(--color-ink); }
+.on-bone .glass-pill:focus-visible { outline-color: var(--color-ink); }
+
+/* Chromatic split on hover for display type: red and cyan ghosts slip out
+   either side. Use on links/headings: <span class="ca-hover">. */
+.ca-hover { transition: text-shadow 0.25s ease; }
+@media (hover: hover) {
+  .ca-hover:hover,
+  .ca-hover:focus-visible {
+    text-shadow: -0.04em 0 0 rgb(var(--ca-red-rgb) / 0.85), 0.04em 0 0 rgb(var(--ca-cyan-rgb) / 0.85);
+  }
+}
+.ca-on { text-shadow: -0.035em 0 0 rgb(var(--ca-red-rgb) / 0.8), 0.035em 0 0 rgb(var(--ca-cyan-rgb) / 0.8); }
+
+/* Four-point star ornament (Hero badge, card rules). */
+.star-spin { animation: star-spin 18s linear infinite; transform-origin: 50% 50%; }
+@keyframes star-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .star-spin { animation: none; } }
+
+/* Dithered grunge overlay for photos: a fixed Bayer pattern multiplied over
+   the image. Add .dither to a wrapper with position: relative. */
+.dither::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' x='0' y='0' fill-opacity='.35'/%3E%3Crect width='1' height='1' x='2' y='2' fill-opacity='.35'/%3E%3Crect width='1' height='1' x='2' y='0' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='0' y='2' fill-opacity='.12'/%3E%3C/svg%3E");
+  background-size: 4px 4px;
+  image-rendering: pixelated;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
 
 /* ── Tech-stack flip cards (TechMosaic): each cell holds two logos back to
    back; one cell turns at a time on a timer. Reduced motion cross-fades. ── */
@@ -860,8 +924,8 @@ html::-webkit-scrollbar {
   .snd-cone { transition: none; }
 }
 
-/* ── Volume sliders (menu Settings): a frosted rail filled with white up to
-   the thumb (--fill), and a round white thumb with a soft glow. ── */
+/* ── Volume sliders (menu Settings): a hairline rail filled with bone up to
+   the thumb (--fill), and a square chrome thumb. ── */
 .riot-range {
   -webkit-appearance: none;
   appearance: none;
@@ -871,53 +935,48 @@ html::-webkit-scrollbar {
   cursor: pointer;
 }
 .riot-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(to right, rgb(255 255 255 / 0.9) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
+  height: 2px;
+  border-radius: 0;
+  background: linear-gradient(to right, rgb(var(--bone-rgb) / 0.9) var(--fill), rgb(var(--bone-rgb) / 0.2) var(--fill));
 }
 .riot-range::-moz-range-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(to right, rgb(255 255 255 / 0.9) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
+  height: 2px;
+  border-radius: 0;
+  background: linear-gradient(to right, rgb(var(--bone-rgb) / 0.9) var(--fill), rgb(var(--bone-rgb) / 0.2) var(--fill));
 }
 .riot-range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: #fff;
-  border: 0;
-  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18), 0 2px 8px rgb(8 12 40 / 0.4);
+  width: 12px;
+  height: 16px;
+  margin-top: -7px;
+  border-radius: 0;
+  background: var(--chrome);
+  border: 1px solid rgb(var(--bone-rgb) / 0.8);
 }
 .riot-range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  border: 0;
-  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18), 0 2px 8px rgb(8 12 40 / 0.4);
+  width: 12px;
+  height: 16px;
+  border-radius: 0;
+  background: var(--chrome);
+  border: 1px solid rgb(var(--bone-rgb) / 0.8);
 }
 .riot-range-lg { width: clamp(110px, 22vw, 320px); height: 18px; }
-.riot-range:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 999px; }
+.riot-range:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; border-radius: 0; }
 
 
-/* Hero "PORTFOLIO 2026" eyebrow hover (Hero.tsx) */
+/* Hero "Portfolio 2026" line hover (Hero.tsx): chromatic split. */
 .hero-eyebrow {
   display: inline-block;
   pointer-events: auto;
-  padding: 0.5em 1.1em;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  letter-spacing: 0.02em;
-  transition: letter-spacing 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease, border-color 0.4s ease, backdrop-filter 0.4s ease;
+  padding: 0.5em 0.9em;
+  transition: text-shadow 0.25s ease;
 }
 @media (hover: hover) {
   .hero-eyebrow:hover {
-    letter-spacing: 0.12em;
-    background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.24);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    text-shadow: -2px 0 0 rgb(var(--ca-red-rgb) / 0.85), 2px 0 0 rgb(var(--ca-cyan-rgb) / 0.85);
   }
 }
+
+/* The pixel dog is drawn white for the dark About tile; on Contact's bone
+   ground it walks in ink instead. */
+#contact .dog-pet { filter: invert(1); }

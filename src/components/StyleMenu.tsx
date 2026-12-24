@@ -1,11 +1,10 @@
 /**
- * StyleMenu.tsx — Full-screen "game menu" navigation (frosted glass)
+ * StyleMenu.tsx — Full-screen "game menu" navigation (sterling)
  *
  * The expanded form of the site nav: the header monogram opens it (via
- * menuSignal), as does the M key. The whole screen frosts over (the live
- * fluid background blurs through a translucent navy veil), the sections are
- * listed in big Nevera type, and a soft white glass pill glides to the
- * selected item. One of Andrew's paintings stands on the right and changes
+ * menuSignal), as does the M key. The screen goes to a dithered ink veil, the
+ * sections are listed in big blackletter type, and a chrome bar (with a
+ * red/cyan split at its edges) glides to the selected item. One of Andrew's paintings stands on the right and changes
  * with the selection (MENU_FIGURES, full colour, soft shadow).
  *
  * Keyboard-first like a game: arrows move, Enter confirms, Esc backs out.
@@ -46,10 +45,10 @@ function Highlight() {
         position: 'absolute',
         inset: '-0.08em -0.45em',
         zIndex: 0,
-        borderRadius: 999,
-        background: 'rgba(255,255,255,0.14)',
-        border: '1px solid rgba(255,255,255,0.32)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 10px 30px rgba(8,12,40,0.25)',
+        borderRadius: 'var(--panel-radius)',
+        background: 'var(--chrome)',
+        border: '1px solid rgb(var(--bone-rgb) / 0.7)',
+        boxShadow: '-4px 0 0 rgb(var(--ca-red-rgb) / 0.7), 4px 0 0 rgb(var(--ca-cyan-rgb) / 0.7)',
       }}
     />
   )
@@ -82,7 +81,7 @@ function Figure({ item, isMobile, reduce }: { item: string; isMobile: boolean; r
         {/* On phones the figure sits behind the list, so it steps back. */}
         <Cutout
           name={name}
-          style={{ filter: 'drop-shadow(0 24px 48px rgba(8,12,40,0.45))', ...(isMobile ? { opacity: 0.3 } : null) }}
+          style={{ filter: 'drop-shadow(-5px 0 0 rgb(var(--ca-red-rgb) / 0.35)) drop-shadow(5px 0 0 rgb(var(--ca-cyan-rgb) / 0.35)) drop-shadow(0 24px 48px rgb(0 0 0 / 0.5))', ...(isMobile ? { opacity: 0.3 } : null) }}
         />
       </motion.div>
     </AnimatePresence>
@@ -187,23 +186,14 @@ export default function StyleMenu() {
               position: 'fixed',
               inset: 0,
               zIndex: 9000,
-              background: 'linear-gradient(135deg, rgba(14,42,140,0.42), rgba(10,14,36,0.62))',
-              backdropFilter: 'blur(28px) saturate(1.3)',
-              WebkitBackdropFilter: 'blur(28px) saturate(1.3)',
+              background: 'rgb(var(--ink-rgb) / 0.9)',
+              backdropFilter: 'blur(6px) grayscale(1)',
+              WebkitBackdropFilter: 'blur(6px) grayscale(1)',
               overflow: 'hidden',
             }}
           >
-            {/* Two soft light blooms give the glass some depth. */}
-            <div
-              aria-hidden
-              style={{
-                position: 'absolute',
-                inset: 0,
-                background:
-                  'radial-gradient(60vw 60vh at 15% 20%, rgba(64,172,250,0.22), transparent 70%), radial-gradient(50vw 50vh at 85% 90%, rgba(22,104,222,0.28), transparent 70%)',
-                pointerEvents: 'none',
-              }}
-            />
+            {/* A fine ordered dither over the veil, like the background's. */}
+            <div aria-hidden className="dither" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.6, mixBlendMode: 'screen' }} />
 
             {/* Faint title watermark, cropped by the viewport */}
             <motion.div
@@ -218,11 +208,11 @@ export default function StyleMenu() {
                 top: '-4vw',
                 fontSize: 'clamp(5rem, 22vw, 22rem)',
                 lineHeight: 0.8,
-                color: 'rgba(255,255,255,0.035)',
+                color: 'rgb(var(--bone-rgb) / 0.05)',
                 userSelect: 'none',
               }}
             >
-              MENU
+              Menu
             </motion.div>
 
             <Figure item={ITEMS[active].id} isMobile={isMobile} reduce={!!reduce} />
@@ -285,8 +275,8 @@ export default function StyleMenu() {
                           position: 'relative',
                           zIndex: 1,
                           fontSize: '0.2em',
-                          letterSpacing: '0.12em',
-                          color: isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
+                          letterSpacing: '0.02em',
+                          color: isActive ? 'var(--color-ink)' : 'rgb(var(--bone-rgb) / 0.4)',
                           transition: 'color 0.3s ease',
                         }}
                       >
@@ -298,14 +288,13 @@ export default function StyleMenu() {
                           position: 'relative',
                           zIndex: 1,
                           display: 'inline-block',
-                          color: '#fff',
+                          color: isActive ? 'var(--color-ink)' : 'var(--color-cream)',
                           opacity: isActive ? 1 : 0.5,
                           transform: isActive ? 'translateX(0.08em)' : 'none',
-                          textShadow: isActive ? '0 4px 30px rgba(64,172,250,0.45)' : 'none',
-                          transition: 'opacity 0.3s ease, transform 0.4s cubic-bezier(0.22,1,0.36,1), text-shadow 0.3s ease',
+                          transition: 'opacity 0.3s ease, transform 0.4s cubic-bezier(0.22,1,0.36,1), color 0.2s ease',
                         }}
                       >
-                        {s.label.toUpperCase()}
+                        {s.label}
                       </span>
                     </button>
                   </motion.li>
@@ -318,7 +307,7 @@ export default function StyleMenu() {
               initial={{ y: 16, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ duration: 0.6, ease: EASE, delay: 0.3 }}
-              className="font-mono uppercase glass-strong"
+              className="font-mono lowercase glass-strong"
               style={{
                 position: 'absolute',
                 right: '4vw',
@@ -327,10 +316,8 @@ export default function StyleMenu() {
                 alignItems: 'center',
                 gap: 18,
                 padding: '8px 8px 8px 20px',
-                borderRadius: 999,
                 fontSize: 'var(--text-label)',
-                letterSpacing: '0.14em',
-                color: 'rgba(255,255,255,0.8)',
+                color: 'rgb(var(--bone-rgb) / 0.8)',
               }}
             >
               <span>↑↓ Select</span>
@@ -338,8 +325,8 @@ export default function StyleMenu() {
               <button
                 type="button"
                 onClick={() => (view === 'settings' ? setView('list') : setOpen(false))}
-                className="glass-pill glass-pill--solid font-mono uppercase"
-                style={{ padding: '7px 14px', fontSize: 'var(--text-label)' }}
+                className="glass-pill glass-pill--solid"
+                style={{ padding: '7px 14px', minHeight: 0 }}
               >
                 {view === 'settings' ? 'Esc Back' : 'Esc Close'}
               </button>

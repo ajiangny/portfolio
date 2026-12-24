@@ -172,14 +172,14 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
         </svg>
       )}
 
-      {/* Solid background — hero's dark cobalt base. Mobile renders the same
+      {/* Solid background — hero's bone base (same as the Hero palette). Mobile renders the same
           dissolve as a fragment shader (InkVeilCanvas) instead of filtering
           this div. */}
       {canvasVeil ? (
         <InkVeilCanvas
           t={t}
-          colorTop="rgb(22,104,222)"
-          colorBottom="rgb(14,42,140)"
+          colorTop="rgb(240,238,233)"
+          colorBottom="rgb(222,220,215)"
           seed={12}
         />
       ) : (
@@ -187,7 +187,7 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
           style={{
             position: 'absolute',
             inset: -48,         // bleed past edges like PageTransition
-            background: 'linear-gradient(to bottom, rgb(22,104,222), rgb(14,42,140))',
+            background: 'linear-gradient(to bottom, rgb(240,238,233), rgb(222,220,215))',
             filter: veilFilter,
           }}
         />
@@ -225,9 +225,7 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
                 ease: 'easeInOut',
               }
           }
-          style={{
-            filter: 'drop-shadow(0 4px 24px rgba(8,12,40,0.35))',
-          }}
+          style={{ filter: 'invert(1)' }}
         />
       </motion.div>
 
@@ -235,10 +233,11 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
         <motion.div
           role="group"
           aria-label="Sound"
+          className="on-bone"
           style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, opacity: logoOpacity }}
         >
-          <span className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: '0.24em', color: 'rgba(255,255,255,0.7)' }}>
-            {loaded && !chosen ? 'Ready when you are' : 'Loading'}
+          <span className="font-mono" style={{ fontSize: 'var(--text-label)', color: 'var(--color-text)' }}>
+            {loaded && !chosen ? 'ready when you are' : 'loading'}
           </span>
           <div style={{ display: 'flex', gap: 12 }}>
             {[
@@ -250,7 +249,7 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
                 type="button"
                 onClick={() => choose(b.on)}
                 disabled={chosen}
-                className={`glass-pill font-mono uppercase${b.on ? ' glass-pill--solid' : ''}`}
+                className={`glass-pill${b.on ? ' glass-pill--solid' : ''}`}
               >
                 {b.label}
               </button>

@@ -501,8 +501,8 @@ export default function SpotifyCard() {
           style={{ filter: reduceMotion ? 'none' : coverFilter }}
         />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(140deg, rgba(30,215,96,0.26), rgba(255,255,255,0.06) 60%, rgba(255,255,255,0.03))' }}>
-          <svg viewBox="0 0 24 24" className="h-[44%] w-[44%]" fill="none" stroke="rgba(255,255,255,0.78)" strokeWidth="1.6" aria-hidden="true">
+        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(140deg, rgb(var(--bone-rgb) / 0.14), rgb(var(--bone-rgb) / 0.06) 60%, rgb(var(--bone-rgb) / 0.03))' }}>
+          <svg viewBox="0 0 24 24" className="h-[44%] w-[44%]" fill="none" stroke="rgb(var(--bone-rgb) / 0.78)" strokeWidth="1.6" aria-hidden="true">
             <path d="M9 18V5l12-2v13" strokeLinecap="round" strokeLinejoin="round" />
             <circle cx="6" cy="18" r="3" />
             <circle cx="18" cy="16" r="3" />
@@ -554,7 +554,7 @@ export default function SpotifyCard() {
           position: 'relative',
           height: trackExpanded ? '5px' : '4px',
           borderRadius: '4px',
-          background: 'rgba(255,255,255,0.16)',
+          background: 'rgb(var(--bone-rgb) / 0.16)',
           overflow: 'visible',
           transition: 'height 0.15s ease',
         }}>
@@ -565,7 +565,7 @@ export default function SpotifyCard() {
               insetBlock: 0,
               left: 0,
               width: `${hoverPct * 100}%`,
-              background: 'rgba(255,255,255,0.28)',
+              background: 'rgb(var(--bone-rgb) / 0.28)',
               borderRadius: '4px',
             }} />
           )}
@@ -589,10 +589,10 @@ export default function SpotifyCard() {
             marginLeft: trackExpanded ? '-6.5px' : '-5px',
             transform: 'translateY(-50%)',
             borderRadius: '50%',
-            background: '#ffffff',
+            background: 'var(--color-cream)',
             boxShadow: isDragging
-              ? '0 0 0 3px rgba(30,215,96,0.35), 0 1px 4px rgba(8,12,40,0.45)'
-              : '0 1px 4px rgba(8,12,40,0.45)',
+              ? '0 0 0 3px rgba(30,215,96,0.35), 0 1px 4px rgb(0 0 0 / 0.45)'
+              : '0 1px 4px rgb(0 0 0 / 0.45)',
             transition: isDragging
               ? 'none'
               : 'left 0.25s ease-out, width 0.15s ease, height 0.15s ease, margin-left 0.15s ease, box-shadow 0.15s ease',
@@ -667,7 +667,7 @@ export default function SpotifyCard() {
   const headerLabel = (
     <p
       className="shrink-0"
-      style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 700, fontSize: 'var(--text-label)', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)' }}
+      style={{ fontFamily: 'var(--font-mono)', fontWeight: 400, fontSize: 'var(--text-label)', letterSpacing: '0.02em', textTransform: 'lowercase', color: 'rgb(var(--bone-rgb) / 0.45)' }}
     >
       My Playlist
     </p>
@@ -730,7 +730,7 @@ export default function SpotifyCard() {
   // overflow that let a tall cell stretch the square over the text.
   const coverWithCaption = (coverWidth: string, captionSize: string, gap = '6px') => (
     <div className="flex shrink-0 flex-col items-center" style={{ width: coverWidth, gap }}>
-      <div className="relative w-full overflow-hidden rounded-2xl" style={{ aspectRatio: '1 / 1', boxShadow: '0 10px 26px rgba(8,12,40,0.42)' }}>
+      <div className="relative w-full overflow-hidden border border-cream/15" style={{ aspectRatio: '1 / 1' }}>
         {coverInner}
       </div>
       <p className="w-full truncate text-center font-mono text-cream/55" style={{ fontSize: captionSize }} title={playlistName}>

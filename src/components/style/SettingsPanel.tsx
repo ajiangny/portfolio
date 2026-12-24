@@ -90,7 +90,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
       onClick={onClick}
       aria-pressed={lit}
       aria-labelledby={labelledBy}
-      className="glass-pill font-mono uppercase"
+      className="glass-pill"
       style={{ position: 'relative', zIndex: 1, flex: '0 0 auto', whiteSpace: 'nowrap' }}
     >
       {text}
@@ -112,7 +112,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
         translate: '0 -50%',
         width: 'min(620px, 84vw)',
         padding: 'clamp(1.25rem, 3vw, 2.25rem)',
-        borderRadius: 28,
+        borderRadius: 'var(--panel-radius)',
         display: 'flex',
         flexDirection: 'column',
         gap: 'clamp(0.4rem, 1.2vh, 0.8rem)',
@@ -120,7 +120,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
     >
       <div
         className="font-display"
-        style={{ color: '#fff', fontSize: 'clamp(2rem, 4.6vw, 3.8rem)', lineHeight: 1, marginBottom: '0.8rem' }}
+        style={{ color: 'var(--color-cream)', fontSize: 'clamp(2rem, 4.6vw, 3.8rem)', lineHeight: 1, marginBottom: '0.8rem' }}
       >
         SETTINGS
       </div>
@@ -146,16 +146,16 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
                   position: 'absolute',
                   inset: 0,
                   zIndex: 0,
-                  borderRadius: 16,
-                  background: 'rgba(255,255,255,0.10)',
-                  border: '1px solid rgba(255,255,255,0.22)',
+                  borderRadius: 'var(--panel-radius)',
+                  background: 'rgb(var(--bone-rgb) / 0.10)',
+                  border: '1px solid rgb(var(--bone-rgb) / 0.22)',
                 }}
               />
             )}
             <span
               id={`settings-${row}`}
-              className="font-sans font-bold uppercase"
-              style={{ position: 'relative', zIndex: 1, color: '#fff', opacity: isActive ? 1 : 0.7, fontSize: 'var(--text-label)', letterSpacing: '0.2em', transition: 'opacity 0.3s ease' }}
+              className="font-mono lowercase"
+              style={{ position: 'relative', zIndex: 1, color: 'var(--color-cream)', opacity: isActive ? 1 : 0.7, fontSize: 'var(--text-label)', letterSpacing: '0.2em', transition: 'opacity 0.3s ease' }}
             >
               {LABEL[row]}
             </span>
@@ -165,7 +165,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
             ) : row === 'spotify' ? (
               <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 14, flexDirection: 'row-reverse' }}>
                 {chip(linked, connecting ? 'Logging in…' : linked ? 'Premium' : 'Previews', toggleSpotify, 'settings-spotify')}
-                <span className="font-mono" style={{ color: 'rgba(255,255,255,0.7)', fontSize: 'var(--text-meta)', lineHeight: 1.4, maxWidth: '18em', textAlign: 'right' }}>
+                <span className="font-mono" style={{ color: 'rgb(var(--bone-rgb) / 0.7)', fontSize: 'var(--text-meta)', lineHeight: 1.4, maxWidth: '18em', textAlign: 'right' }}>
                   {connecting
                     ? 'Finish in the Spotify window'
                     : linked
@@ -192,7 +192,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
                   aria-valuetext={`${Math.round(value(row) * 100)}%`}
                   style={{ '--fill': `${value(row) * 100}%` } as React.CSSProperties}
                 />
-                <span className="font-mono" style={{ color: 'rgba(255,255,255,0.8)', fontSize: 'var(--text-label)', width: '3ch', textAlign: 'right' }}>
+                <span className="font-mono" style={{ color: 'rgb(var(--bone-rgb) / 0.8)', fontSize: 'var(--text-label)', width: '3ch', textAlign: 'right' }}>
                   {Math.round(value(row) * 100)}
                 </span>
               </span>
@@ -204,7 +204,7 @@ export default function SettingsPanel({ onBack }: { onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className="glass-pill font-mono uppercase"
+        className="glass-pill"
         style={{ alignSelf: 'flex-start', marginTop: '0.8rem' }}
       >
         ← Back

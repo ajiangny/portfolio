@@ -39,8 +39,8 @@ export default function StatusTicker() {
           <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
         </span>
         <span
-          className="font-sans font-bold uppercase text-cream/45"
-          style={{ fontSize: 'var(--text-label)', letterSpacing: '0.22em' }}
+          className="font-mono lowercase text-cream/50"
+          style={{ fontSize: 'var(--text-label)', letterSpacing: '0.02em' }}
         >
           Status
         </span>

@@ -49,3 +49,4 @@ CLAUDE.md
 # Test
 test
 .env*
+.hallmark/

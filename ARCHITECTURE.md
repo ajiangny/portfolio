@@ -192,15 +192,19 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 
 ---
 
-## Glass style — where each piece lives
+## Sterling style — where each piece lives
 
 | Piece | Files |
 | --- | --- |
-| Glass surfaces | `.ab-tile` (bento), `.glass` / `.glass-strong` / `.glass-pill` in `index.css`; inline glass on the `SiteHeader` pill and `ProjectCard` |
-| Palette | `@theme` tokens in `index.css`; `SECTION_PALETTES` + `GRADIENT.GRAIN` in `gradient/gradientConfig.ts` |
-| Motion | ink dissolves (`hooks/useInkFilter.tsx`, `InkDissolve.tsx`, `PageTransition.tsx`, `LoadingScreen.tsx`); soft springs for the nav and menu pills |
-| Menu figures | `data/cutoutsData.ts` (`CUTOUT_TREATMENT = 'glass'`: plain cutouts, soft CSS shadow) |
+| Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects/Contact, ink About/Gallery) |
+| Type | `--font-display` = UnifrakturMaguntia (self-hosted, `public/font/`), never upper-cased; DM Sans body; IBM Plex Mono for lower-case labels. The Hero/Contact wordmark is outlined from the same font by `node scripts/build-wordmark.mjs` → `hero/wordmarkGlyphs.ts` |
+| Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar, `ProjectCard` |
+| Chrome + split | `--chrome` metal ramp (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons, gallery prints) |
+| Ornament | `style/StarBadge.tsx` (spinning ring text + chrome four-point star, Hero); `.dither` overlay class (menu veil) |
+| Menu figures | `data/cutoutsData.ts` (`CUTOUT_TREATMENT = 'glass'`: plain cutouts) with a red/cyan drop-shadow split in `StyleMenu` |
 
+The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026
+(PR #13), before this restyle.
 The site wore a Persona 5 inspired "riot" style from Oct 18 to Dec 16, 2026
 (PR #3 onward). Its keyline / halftone cutout bakes are still in
 `public/art/cutouts/` (`-colour`, `-halftone`) if a figure ever needs them.

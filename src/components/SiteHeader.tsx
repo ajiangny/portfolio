@@ -1,10 +1,10 @@
 /**
- * SiteHeader.tsx — Global Morphing Navigation Header (frosted glass)
+ * SiteHeader.tsx — Global Morphing Navigation Header (sterling bar)
  *
  * One header for the whole site (rendered in App.tsx, fixed, z-200, below the
  * PageTransition curtain). Expanded = AJ monogram (left) + equal links
  * + sound toggle (right). Desktop shows the full bar on Hero; past it the bar
- * collapses to a monogram pill wrapped in a scroll-progress ring, which
+ * collapses to a monogram square traced by a scroll-progress keyline, which
  * re-expands after a ~1s hover. A shared-layout pill indicator tracks the
  * hovered/active link. Glass + text colours adapt to the active section's
  * background (logo inverts to black on light sections). Hovering a link
@@ -59,11 +59,13 @@ export default function SiteHeader() {
 
   // Colour system adapts to the section background; CSS transitions tween it
   // across the seam so there's no hard flip.
-  const textColor = light ? 'rgba(20,22,34,0.92)' : 'rgba(255,255,255,0.92)'
-  const glassBg = light ? 'rgba(255,255,255,0.55)' : 'rgba(18,22,46,0.40)'
-  const glassBorder = light ? 'rgba(20,22,34,0.12)' : 'rgba(255,255,255,0.18)'
-  const activeFill = light ? 'rgba(20,22,34,0.92)' : 'rgba(255,255,255,0.95)'
-  const activeText = light ? 'rgba(255,255,255,0.98)' : 'rgba(18,22,46,0.95)'
+  // Sterling bar: bone on light sections, ink on dark, hairline keyline,
+  // and a chrome slug that slides under the hovered/active link.
+  const textColor = light ? 'var(--color-ink)' : 'var(--color-cream)'
+  const glassBg = light ? 'rgb(var(--bone-rgb) / 0.82)' : 'rgb(var(--ink-rgb) / 0.82)'
+  const glassBorder = light ? 'rgb(var(--ink-rgb) / 0.22)' : 'rgb(var(--bone-rgb) / 0.2)'
+  const activeFill = light ? 'var(--color-ink)' : 'var(--chrome)'
+  const activeText = light ? 'var(--color-cream)' : 'var(--color-ink)'
 
   // Desktop: full bar only while Hero is active; past it, a logo pill that
   // re-expands once hovered for EXPAND_DELAY. Mobile is always the pill;
@@ -165,12 +167,9 @@ export default function SiteHeader() {
           style={{
             position: 'relative',
             height: BAR_H,
-            borderRadius: BAR_H / 2,
+            borderRadius: 'var(--panel-radius)',
             background: glassBg,
             border: `1px solid ${glassBorder}`,
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            boxShadow: '0 8px 30px rgba(8,12,40,0.18)',
             overflow: 'hidden',
             display: 'flex',
             alignItems: 'center',
@@ -208,7 +207,7 @@ export default function SiteHeader() {
             <motion.ul
               animate={{ opacity: expanded ? 1 : 0 }}
               transition={{ duration: 0.2 }}
-              className="font-sans font-bold uppercase"
+              className="font-mono lowercase"
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -218,7 +217,7 @@ export default function SiteHeader() {
                 justifyContent: 'space-evenly',
                 listStyle: 'none',
                 whiteSpace: 'nowrap',
-                letterSpacing: '0.16em',
+                letterSpacing: '0.02em',
                 fontSize: 'var(--text-label)',
                 pointerEvents: expanded ? 'auto' : 'none',
               }}
@@ -236,7 +235,7 @@ export default function SiteHeader() {
                         style={{
                           position: 'absolute',
                           inset: 0,
-                          borderRadius: 999,
+                          borderRadius: 'var(--panel-radius)',
                           background: activeFill,
                         }}
                       />
@@ -253,7 +252,7 @@ export default function SiteHeader() {
                         border: 'none',
                         cursor: 'pointer',
                         padding: '8px 16px',
-                        borderRadius: 999,
+                        borderRadius: 'var(--panel-radius)',
                         font: 'inherit',
                         letterSpacing: 'inherit',
                         textTransform: 'inherit',
@@ -312,16 +311,16 @@ export default function SiteHeader() {
           viewBox={`0 0 ${BAR_H} ${BAR_H}`}
           animate={{ opacity: expanded ? 0 : 1 }}
           transition={{ duration: 0.25 }}
-          style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', rotate: -90 }}
+          style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none' }}
         >
-          <motion.circle
-            cx={BAR_H / 2}
-            cy={BAR_H / 2}
-            r={BAR_H / 2 - 1.5}
+          <motion.rect
+            x={1}
+            y={1}
+            width={BAR_H - 2}
+            height={BAR_H - 2}
             fill="none"
             stroke={textColor}
-            strokeWidth={2.5}
-            strokeLinecap="round"
+            strokeWidth={2}
             style={{ pathLength: scrollYProgress, transition: 'stroke 0.5s ease' }}
           />
         </motion.svg>
