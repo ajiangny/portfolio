@@ -93,7 +93,7 @@
   --ink-rgb: 14 14 16;
 
   /* Chrome: a polished-metal ramp for fills, rules and the selection bar. */
-  --chrome: linear-gradient(180deg, #F4F4F6 0%, #C9CBD1 38%, #8E9198 50%, #E2E3E7 62%, #9A9DA4 100%);
+  --chrome: var(--color-silver-light); /* flat — Andrew dropped the shiny gradient */
   --chrome-edge: linear-gradient(90deg, rgb(var(--bone-rgb) / 0) 0%, rgb(var(--bone-rgb) / 0.55) 50%, rgb(var(--bone-rgb) / 0) 100%);
 
   /* Panels (bento tiles, menu cards, project cards, prompts): near-opaque ink

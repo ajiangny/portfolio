@@ -3,7 +3,7 @@
  *
  * The first viewport. The site-wide fluid gradient (FluidGradient, App.tsx)
  * shows through — Hero is background-transparent. Content:
- *   • A spinning star badge ("Portfolio 2026" ring, chrome four-point star).
+ *   • Andrew's logo, slowly spinning, in the open bone field.
  *   • The blackletter name stacked, "Andrew" over "Jiang" (HeroWordmark),
  *     bottom-left, in ink. It holds still; the background shader traces it
  *     and the cursor's flow ripples and red/cyan-fringes the letterforms
@@ -16,7 +16,6 @@ import { useRef } from 'react'
 import { motion, useScroll, useTransform } from 'framer-motion'
 import InkReveal from './InkDissolve'
 import HeroWordmark from './hero/HeroWordmark'
-import StarBadge from './style/StarBadge'
 
 export default function Hero() {
   const heroRef = useRef(null)
@@ -39,16 +38,23 @@ export default function Hero() {
       className="relative overflow-hidden"
       style={{ minHeight: 'calc(100vh + 2px)', backgroundColor: 'transparent' }}
     >
-      {/* Star badge: "Portfolio 2026" ring around a chrome four-point star,
-          sitting in the open bone field above the wordmark. Hover = the
-          stamp sound plus a red/cyan split (data-sfx, style/sfx.ts). */}
+      {/* Spinning logo in the open bone field above the wordmark. The SVG is
+          white, so invert(1) turns it ink. Hover = the stamp sound
+          (data-sfx, style/sfx.ts); the spin stops under reduced motion. */}
       <motion.div
         className="absolute pointer-events-none select-none"
         style={{ opacity: eyebrowOpacity, y: eyebrowY, zIndex: 2, right: 'clamp(20px, 7vw, 140px)', top: 'clamp(96px, 22vh, 260px)' }}
       >
         <InkReveal delay={0.25} duration={1.2} maxScale={30} maxBlur={8} className="text-ink">
           <span className="hero-eyebrow block" data-sfx="stamp" style={{ padding: 0 }}>
-            <StarBadge text="PORTFOLIO 2026 ✦ ANDREW JIANG ✦ " />
+            <img
+              src="/favicon/logo.svg"
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="star-spin block"
+              style={{ width: 'clamp(72px, 8vw, 132px)', height: 'auto', filter: 'invert(1)' }}
+            />
           </span>
         </InkReveal>
       </motion.div>
