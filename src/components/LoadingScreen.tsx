@@ -4,17 +4,13 @@
  * A fixed full-viewport cover that hides the page while the WebGL gradient
  * prewarms and fonts finish loading. The monogram gathers out of dither grains
  * (logoGrains.ts): most of the way while the site loads, the rest once it is
- * ready. Then one slow swell of ink from the centre (rippleVeil.ts) throws the
- * logo's grains outward and opens the page behind it. Lenis is paused while
- * visible and started on exit.
+ * ready. Then the whole cover fades into the page, which cannot be scrolled
+ * until it is gone (lockScroll).
  *
- * Reduced motion: a still logo and a plain opacity fade (the fade also covers
- * for missing WebGL).
+ * Reduced motion: a still logo and a shorter fade.
  */
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { motion, useMotionValue, animate, useReducedMotion } from 'framer-motion'
-import { useLenisContext } from '../context/LenisContext'
-import { createRippleVeil, swellFront } from './rippleVeil'
 import { createLogoGrains, type LogoGrains } from './logoGrains'
 import { getSectionColor } from '../config/sections'
 import * as sfx from '../style/sfx'
@@ -23,32 +19,55 @@ const LOGO = '/favicon/logo.svg'
 const LOGO_PX = 132
 const COLOR = getSectionColor('hero')
 
-const GATHER_S = 1.9   // for the logo to gather, if nothing holds it up
+const GATHER_S = 1.0   // for the logo to gather, if nothing holds it up
 const WAIT_AT = 0.72   // how formed it gets before the site is ready
-const HOLD_MS = 350    // the finished logo, before the ripple
-const STILL_MS = 800   // reduced motion: minimum display time
-const OPEN_S = 3       // the ripple
-const FADE_S = 0.3
+const HOLD_MS = 150    // the finished logo, before the fade
+const STILL_MS = 500   // reduced motion: minimum display time
+const FADE_S = 0.6     // the cover fading into the page
+const LOGO_FADE_S = 0.3 // the logo goes first, so it never overlaps the title
+
+const SCROLL_KEYS = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'Tab'])
+
+/** Hold the page still: no wheel, swipe or keys (Tab too: focus scrolls).
+ *  Not Lenis's own stop(): this effect runs before Lenis exists, and the
+ *  gallery starts it again when it mounts. Caught on the way down, so Lenis
+ *  never hears of it. */
+function lockScroll() {
+  const block = (e: Event) => {
+    if (e.cancelable) e.preventDefault()
+    e.stopImmediatePropagation()
+  }
+  const key = (e: KeyboardEvent) => {
+    if (SCROLL_KEYS.has(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) block(e)
+  }
+  const how = { capture: true, passive: false }
+  window.addEventListener('wheel', block, how)
+  window.addEventListener('touchmove', block, how)
+  window.addEventListener('keydown', key, how)
+  document.documentElement.classList.add('scroll-locked')
+  return () => {
+    window.removeEventListener('wheel', block, how)
+    window.removeEventListener('touchmove', block, how)
+    window.removeEventListener('keydown', key, how)
+    document.documentElement.classList.remove('scroll-locked')
+  }
+}
 
 export default function LoadingScreen({ ready }: { ready: boolean }) {
   const reduceMotion = useReducedMotion()
-  const lenisRef = useLenisContext()
   const [formed, setFormed] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const readyRef = useRef(ready)
   useEffect(() => { readyRef.current = ready }, [ready])
 
-  const veilRef = useRef<HTMLCanvasElement | null>(null)
-  const groundRef = useRef<HTMLDivElement | null>(null)
-  const grains = useRef<LogoGrains | null>(null)
   const grainsRef = useRef<HTMLCanvasElement | null>(null)
   const logoRef = useRef<HTMLImageElement | null>(null)
   const opacity = useMotionValue(1)
+  const logoOpacity = useMotionValue(1)
 
-  // Block scroll while the loader is showing.
-  useEffect(() => {
-    lenisRef?.current?.stop()
-  }, [lenisRef])
+  useLayoutEffect(() => {
+    if (!dismissed) return lockScroll()
+  }, [dismissed])
 
   // ---- The logo gathers ----
   useEffect(() => {
@@ -57,7 +76,6 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
     let stopped = false
     const run = (made: LogoGrains | null) => {
       if (stopped) return
-      grains.current = made
       if (!made) { // reduced motion, or the logo could not be read
         if (logoRef.current) logoRef.current.style.opacity = '1'
         timer = setTimeout(() => setFormed(true), STILL_MS)
@@ -85,37 +103,20 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
     return () => { stopped = true; cancelAnimationFrame(raf); clearTimeout(timer) }
   }, [reduceMotion])
 
-  // ---- The page opens ----
-  // Layout effect: the ripple's first frame (solid) replaces the plain ground
-  // before paint, so the page never flashes through.
+  // ---- It fades into the page ----
   const open = ready && formed
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!open) return
     sfx.wipe() // silent unless this visitor has sound on
-    const draw = !reduceMotion && veilRef.current ? createRippleVeil(veilRef.current) : null
-    const from = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-    const step = (t: number) => {
-      if (!draw) { opacity.set(1 - t); return }
-      draw({ reveal: true, single: true, color: COLOR, origin: from }, t)
-      if (grains.current) grains.current.disperse(t, swellFront(from, t))
-      else if (logoRef.current) logoRef.current.style.opacity = String(Math.max(0, 1 - t * 3))
-    }
-    step(0)
-    if (draw) {
-      if (groundRef.current) groundRef.current.style.visibility = 'hidden'
-      if (grains.current && logoRef.current) logoRef.current.style.opacity = '0' // the grains are the logo now
-    }
-    const controls = animate(0, 1, {
-      duration: draw ? OPEN_S : FADE_S,
-      ease: [0.35, 0, 0.6, 1],
-      onUpdate: step,
-      onComplete: () => {
-        setDismissed(true)
-        lenisRef?.current?.start()
-      },
+    const logo = animate(logoOpacity, 0, { duration: LOGO_FADE_S, ease: 'easeOut' })
+    const cover = animate(opacity, 0, {
+      duration: reduceMotion ? 0.3 : FADE_S,
+      delay: LOGO_FADE_S * 0.7,
+      ease: 'easeInOut',
+      onComplete: () => setDismissed(true),
     })
-    return () => controls.stop()
-  }, [open, opacity, reduceMotion, lenisRef])
+    return () => { logo.stop(); cover.stop() }
+  }, [open, opacity, logoOpacity, reduceMotion])
 
   if (dismissed) return null
 
@@ -129,23 +130,22 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
         inset: 0,
         zIndex: 10000, // under the cursor (Cursor.tsx, z-10050)
         overflow: 'hidden',
+        background: COLOR,
         opacity,
       }}
     >
-      {/* Solid ground (the hero's bone) until the ripple canvas takes over. */}
-      <div ref={groundRef} style={{ position: 'absolute', inset: 0, background: COLOR }} />
-      <canvas ref={veilRef} aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, imageRendering: 'pixelated' }} />
-
-      <canvas ref={grainsRef} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, imageRendering: 'pixelated' }} />
-      <img
-        ref={logoRef}
-        src={LOGO}
-        alt=""
-        draggable={false}
-        width={LOGO_PX}
-        height={LOGO_PX}
-        style={{ position: 'absolute', left: '50%', top: '50%', translate: '-50% -50%', filter: 'invert(1)', opacity: 0 }}
-      />
+      <motion.div style={{ position: 'absolute', inset: 0, opacity: logoOpacity }}>
+        <canvas ref={grainsRef} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, imageRendering: 'pixelated' }} />
+        <img
+          ref={logoRef}
+          src={LOGO}
+          alt=""
+          draggable={false}
+          width={LOGO_PX}
+          height={LOGO_PX}
+          style={{ position: 'absolute', left: '50%', top: '50%', translate: '-50% -50%', filter: 'invert(1)', opacity: 0 }}
+        />
+      </motion.div>
     </motion.div>
   )
 }

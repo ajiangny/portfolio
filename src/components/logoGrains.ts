@@ -2,24 +2,17 @@
 //
 // The logo is read into 2px cells, the background's dither size. Each cell is
 // a grain that starts out scattered and swirls home when its turn comes, in
-// ordered-dither order, so the mark fills in the way the dither does. To leave,
-// the ripple's crest hits the grains and throws them outward.
+// ordered-dither order, so the mark fills in the way the dither does.
 import { GRADIENT } from './gradient/gradientConfig'
 
 const SCATTER = [0.5, 1.9] // how far out grains start, in logo sizes
-const BITS = 9             // grains each cell breaks into when the ripple hits it
 const TRAVEL = 0.5         // share of the whole a single grain spends moving
 
-// A thrown grain: its speed (1 = rides the crest, more = sprays ahead of it),
-// how far it veers sideways, and how long it lasts.
-interface Bit { speed: number; drift: number; life: number }
-interface Grain { x: number; y: number; angle: number; far: number; turn: number; bits: Bit[] }
+interface Grain { x: number; y: number; angle: number; far: number; turn: number }
 
 export interface LogoGrains {
   /** Draw at form 0 (scattered, unseen) to 1 (gathered). */
   draw: (form: number) => void
-  /** Scatter the gathered logo with a ripple from the centre (swellFront). */
-  disperse: (t: number, front: number) => void
 }
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -48,11 +41,6 @@ export async function createLogoGrains(canvas: HTMLCanvasElement, src: string, s
         angle: Math.random() * Math.PI * 2,
         far: size * (SCATTER[0] + Math.random() * (SCATTER[1] - SCATTER[0])),
         turn: (BAYER[(y % 4) * 4 + (x % 4)] / 16) * 0.6 + Math.random() * 0.4,
-        bits: Array.from({ length: BITS }, () => ({
-          speed: 0.4 + Math.random() * 1.35,
-          drift: (Math.random() - 0.5) * 1.3,
-          life: Math.random(),
-        })),
       })
     }
   }
@@ -85,22 +73,6 @@ export async function createLogoGrains(canvas: HTMLCanvasElement, src: string, s
         const away = k >= 1 ? 0 : (1 - k) ** 2.4
         const a = g.angle + away * 1.8
         dot(g.x + Math.cos(a) * g.far * away, g.y + Math.sin(a) * g.far * away)
-      }
-    },
-    disperse(t, front) {
-      clear()
-      const gone = Math.max(0, (t - 0.35) / 0.6) // grains thin out as they spread
-      for (const g of grains) {
-        const d = Math.hypot(g.x, g.y)
-        const home = Math.atan2(g.y, g.x)
-        // It stays put until the crest arrives, then is thrown outward.
-        const pushed = Math.max(0, front - d)
-        for (const b of g.bits) {
-          if (b.life < gone) continue
-          const a = home + b.drift * Math.min(1, pushed / (size * 2))
-          const r = d + pushed * b.speed
-          dot(Math.cos(a) * r, Math.sin(a) * r)
-        }
       }
     },
   }

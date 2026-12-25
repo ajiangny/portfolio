@@ -137,6 +137,8 @@ body {
 
 /* Hide the page scrollbar site-wide (scrolling still works) */
 html, body { overflow-x: clip; }
+/* The loading screen holds the page still (LoadingScreen.tsx). */
+html.scroll-locked { overflow: hidden; touch-action: none; }
 html {
   scrollbar-width: none;
   -ms-overflow-style: none;

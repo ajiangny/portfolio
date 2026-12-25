@@ -32,7 +32,7 @@ Section and card reveals share one effect: an **ink dissolve**. An SVG filter �
 feeding a displacement map (max→0) plus a gaussian blur (max→0) — resolves as
 a `t` value runs 0→1, while opacity leads in the first ~12% of the settle.
 Content reads as ink settling onto the page. The loading screen and the page
-transition use a dithered ripple instead (below).
+transition have their own effects (below).
 
 ### Primitives
 
@@ -70,18 +70,15 @@ Perf note: SVG filters rasterize on the CPU. The per-cell dissolves in
 `GridMontage` are the heaviest spot — if low-end devices drop frames there,
 lower `octaves`/`maxScale` first, then consider sharing one filter per ring.
 
-### The dithered ripple
-
-`src/components/rippleVeil.ts` draws a ripple on a WebGL canvas, one pixel per
-dither cell. Two full-screen covers use it:
+### The full-screen covers
 
 - **Loading screen** (`LoadingScreen.tsx`) — covers the page while fonts load
   and the fluid gradient prewarms (`FluidScene.prewarm()`, batched-async so
   this can animate between chunks). The logo gathers out of dither grains
-  (`logoGrains.ts`), then one slow swell of ink from the centre throws them
-  outward and opens the page. Below-fold sections (About/Projects/Gallery/Contact)
-  don't mount until loading is done, so their layout cost doesn't compete with
-  the prewarm for main-thread time.
-- **Page transition** (`PageTransition` + `TransitionProvider`) — a ripple from
-  the click covers the page, the Lenis jump happens under full cover, then a
-  second ripple opens the new section.
+  (`logoGrains.ts`), then the cover fades into the page. Below-fold sections
+  (About/Projects/Gallery/Contact) don't mount until loading is done, so their
+  layout cost doesn't compete with the prewarm for main-thread time.
+- **Page transition** (`PageTransition` + `TransitionProvider`) — a dithered
+  ripple from the click (`rippleVeil.ts`, WebGL, one pixel per dither cell)
+  covers the page, the Lenis jump happens under full cover, then a second
+  ripple opens the new section.
