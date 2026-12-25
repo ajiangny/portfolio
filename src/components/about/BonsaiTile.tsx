@@ -129,7 +129,7 @@ export default function BonsaiTile({ build, isMobile }: { build: MotionValue<num
 
   return (
     <div className="ab-tile ab-tile-hover bonsai">
-      <p className="ab-tagline-text bonsai-tagline">{TAGLINE}</p>
+      <p className="ab-tagline-text bonsai-tagline" data-warp="type">{TAGLINE}</p>
 
       <div className="bonsai-body" ref={bodyRef}>
         <div className="bonsai-aside" ref={asideRef}>
@@ -137,7 +137,7 @@ export default function BonsaiTile({ build, isMobile }: { build: MotionValue<num
             {total.toLocaleString('en-US')} GitHub contributions in {year}: bonsai level {levelOf(total)} of {LEVEL_FROM.length}.
           </p>
           <div aria-hidden="true">
-            <span className="bonsai-count" ref={countRef} />
+            <span className="bonsai-count" data-warp="type" ref={countRef} />
             <span className="bonsai-caption">
               {month === null ? <>contributions<br />in {year}</> : <>in {MONTHS[month]}<br />level {level} tree</>}
             </span>
@@ -152,7 +152,7 @@ export default function BonsaiTile({ build, isMobile }: { build: MotionValue<num
         </div>
 
         <div className="bonsai-stage" style={{ width: size }}>
-          <canvas ref={canvasRef} style={{ width: size, height: size, marginTop: (-size * HEADROOM) / TREE_PX }} aria-hidden="true" />
+          <canvas ref={canvasRef} data-warp="dots" style={{ width: size, height: size, marginTop: (-size * HEADROOM) / TREE_PX }} aria-hidden="true" />
           <div className="bonsai-months" ref={monthsRef} role="group" aria-label={`Months of ${year}`} onPointerLeave={() => setMonth(null)}>
             {MONTHS.map((name, i) => (
               <button

@@ -4,7 +4,7 @@
  * Premium listeners log in with PKCE (src/components/about/spotifyAuth.ts),
  * which needs the Client ID but never the secret, so only the ID leaves the
  * server. Reusing SPOTIFY_CLIENT_ID means no extra env var. Without it the
- * player keeps to the public embed (previews for logged-out visitors).
+ * player keeps to the preview clips, or the embed for a spotify.com login.
  */
 import type { ApiRequest, ApiResponse } from './_types'
 

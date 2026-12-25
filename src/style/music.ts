@@ -6,21 +6,46 @@
  * aside (duck), and fades back in when Spotify stops, so the two never play
  * over each other. Every start, stop and loop seam is a gain ramp through
  * Web Audio (an <audio>'s own volume is read-only on iOS), so nothing cuts
- * in or out abruptly. Its loudness is the Music slider in the nav's Settings
- * (setMusicVolume, remembered), separate from the Effects slider (sfx).
+ * in or out abruptly. It also fades out while the tab is in the background.
+ *
+ * Holds the one music volume, remembered, for this track and the Spotify player
+ * alike: the slider in the nav's Settings and the one on the player are the same.
+ * (Effects have theirs in sfx.)
  */
-import { isSoundOn, onSoundChange } from './sfx'
+import { isSoundOn, onSoundChange, setSound } from './sfx'
 
 const SRC = '/audio/bgm.mp3'
-const LEVEL = 0.35      // at full volume; the track is mastered loud, sit it under the SFX
-const VOLUME_KEY = 'riot-music-volume'
-let volume = 0.8
-try {
-  const v = parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
-  if (v >= 0 && v <= 1) volume = v
-} catch { /* storage blocked */ }
-const volumeListeners = new Set<(v: number) => void>()
-const level = () => LEVEL * volume
+// Gains at full volume. The track measures about 1 dB louder than the typical
+// preview clip, so with these the two play equally loud.
+const LEVEL = 0.54
+export const CLIP_LEVEL = 0.6
+
+/** A volume that is remembered and can be followed. */
+function createVolume(key: string) {
+  let value = 0.8
+  try {
+    const v = parseFloat(localStorage.getItem(key) ?? '')
+    if (v >= 0 && v <= 1) value = v
+  } catch { /* storage blocked */ }
+  const listeners = new Set<(v: number) => void>()
+  return {
+    get: () => value,
+    set(v: number) {
+      value = Math.max(0, Math.min(1, v))
+      try { localStorage.setItem(key, String(value)) } catch { /* ignore */ }
+      listeners.forEach((fn) => fn(value))
+    },
+    subscribe(fn: (v: number) => void) {
+      listeners.add(fn)
+      return () => { listeners.delete(fn) }
+    },
+  }
+}
+export const musicVolume = createVolume('riot-music-volume')
+
+/** Slider position to gain: squared, so each step sounds about as big as the last. */
+export const loudness = (v: number) => v * v
+const level = () => LEVEL * loudness(musicVolume.get())
 const FADE_IN = 1.6     // s
 const FADE_OUT = 0.9    // s
 const SEAM = 2.5        // s faded out before the end and back in after the loop
@@ -29,7 +54,9 @@ let el: HTMLAudioElement | null = null
 let ctx: AudioContext | null = null
 let gain: GainNode | null = null
 let stopTimer: number | undefined
-let ducked = false
+let ducked = false // the Spotify player is playing
+let held = false   // only the player turned the sound on, so only it plays
+let away = false   // the tab is in the background
 
 function setup() {
   if (el) return true
@@ -68,7 +95,8 @@ function ramp(to: number, secs: number) {
   gain.gain.linearRampToValueAtTime(to, t + secs)
 }
 
-const wanted = () => isSoundOn() && !ducked
+const wanted = () => isSoundOn() && !ducked && !held && !away
+const follow = () => { if (wanted()) fadeIn(); else fadeOut() }
 
 /** Bring the music in (or keep it); safe to call repeatedly. */
 function fadeIn() {
@@ -106,31 +134,29 @@ function armRetry() {
   window.addEventListener('keydown', go, true)
 }
 
-export function getMusicVolume() { return volume }
-
-export function setMusicVolume(v: number) {
-  volume = Math.max(0, Math.min(1, v))
-  try { localStorage.setItem(VOLUME_KEY, String(volume)) } catch { /* ignore */ }
-  // Drags glide to the new level instead of stepping.
-  if (wanted() && el && !el.paused && !seamOut) ramp(level(), 0.12)
-  volumeListeners.forEach((fn) => fn(volume))
-}
-
-export function onMusicVolumeChange(fn: (v: number) => void) {
-  volumeListeners.add(fn)
-  return () => { volumeListeners.delete(fn) }
-}
-
 /** Step aside while another player (Spotify) is playing. */
 export function duck(on: boolean) {
   if (ducked === on) return
   ducked = on
-  if (wanted()) fadeIn()
-  else fadeOut()
+  follow()
+}
+
+/** Pressing play on the player with the sound off turns it on, but only for the player. */
+export function soundForPlayer() {
+  if (isSoundOn()) return
+  held = true
+  setSound(true, true)
 }
 
 /** Start following the sound switch; call once at app start. */
 export function installMusic() {
   if (isSoundOn()) fadeIn()
-  return onSoundChange((on) => { if (on && !ducked) fadeIn(); else fadeOut() })
+  const offSound = onSoundChange((on) => { if (!on) held = false; follow() })
+  const offVolume = musicVolume.subscribe(() => {
+    // Drags glide to the new level instead of stepping.
+    if (wanted() && el && !el.paused && !seamOut) ramp(level(), 0.12)
+  })
+  const onVisibility = () => { away = document.hidden; follow() }
+  document.addEventListener('visibilitychange', onVisibility)
+  return () => { offSound(); offVolume(); document.removeEventListener('visibilitychange', onVisibility) }
 }

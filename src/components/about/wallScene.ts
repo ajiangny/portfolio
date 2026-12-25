@@ -4,7 +4,8 @@
 // lit where the picture's 1-bit dither is lit, flying home out of the ink (and
 // on to the outlines of the About tiles when it leaves). Then as the picture itself, which fills
 // in cell by cell over the landed grains. Both bend with the cursor's trail,
-// and the picture splits into red and cyan along it.
+// and the picture splits into red and cyan along it. The outlines of the About
+// tiles bend the same way.
 import { GRADIENT } from '../gradient/gradientConfig'
 
 export const TRAIL_MAX = 16
@@ -14,6 +15,7 @@ const WARP = {
   LIMIT: 46,      // px the picture can be pulled at most
   SPLIT: 0.5,     // red/cyan split, as a share of the pull
   DITHER: 0.9,    // how readily the bent part breaks into dither cells
+  LINE: 0.6,      // how far the tiles' outlines follow, as a share of the pull
 }
 
 const COMMON = `#version 300 es
@@ -156,15 +158,19 @@ uniform float uDpr;
 uniform float uFill;    // 0 grains only .. 1 the whole picture
 uniform float uAlpha;
 uniform vec3 uShadow;   // y offset, blur, alpha
+uniform float uDots;    // 1: the picture is dither dots itself, and they stay on its grid
+uniform float uLoose;   // above 0: stays put, but up to this share of it goes out in dither dots
+uniform float uCoarse;  // 1: breaks into dither where it bends hardest
+uniform float uEdge;    // 1: a hairline of ink around the print
 in vec2 vLocal;
 out vec4 o;
 
 float inside(vec2 l) {
   vec2 d = uSize * 0.5 - abs(l);
-  return clamp(min(d.x, d.y) + 0.5, 0.0, 1.0);
+  return clamp(min(d.x, d.y) * uDpr + 0.5, 0.0, 1.0);
 }
 // Premultiplied sample, empty beyond the picture's edge.
-vec4 pic(vec2 l) { float a = inside(l); return vec4(texture(uPic, toUv(l), -0.5).rgb * a, a); }
+vec4 pic(vec2 l) { return texture(uPic, toUv(l), -0.5) * inside(l); }
 
 void main() {
   vec2 at = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
@@ -174,11 +180,25 @@ void main() {
   vec2 d = pull(at);
   float bend = length(d) / ${WARP.LIMIT.toFixed(1)};
   // Where it bends hardest it breaks into the page's dither: one tone per cell.
-  float coarse = step(t, (bend - 0.12) * ${WARP.DITHER.toFixed(2)});
+  float coarse = step(t, (bend - 0.12) * ${WARP.DITHER.toFixed(2)}) * uCoarse;
   vec2 l = vLocal - d + ((cell + 0.5) * uCell - at) * coarse;
+  if (uDots > 0.5) {
+    vec2 mid = (floor((vLocal + uSize * 0.5) / uCell) + 0.5) * uCell - uSize * 0.5;
+    d = pull(at + mid - vLocal);
+    l = mid - d;
+    coarse = 0.0;
+  }
+
+  float gone = 0.0;
+  if (uLoose > 0.0) {
+    gone = step(t, smoothstep(0.02, 0.5, bend) * uLoose);
+    d = vec2(0.0);
+    l = vLocal;
+  }
 
   vec2 s = d * ${WARP.SPLIT.toFixed(2)};
   vec4 r = pic(l - s), g = pic(l), b = pic(l + s);
+  if (uCoarse < 0.5) g = b; // red against cyan, as the dots themselves split
   vec3 col = vec3(r.r, g.g, b.b);
   float a = max(g.a, max(r.a, b.a));
   float n = 4.0;
@@ -186,13 +206,13 @@ void main() {
   // Past the picture's edge only the fringes' light shows, never black.
   a = max(g.a, min(a, max(col.r, col.b)));
 
-  // A hairline of ink around the print.
   vec2 e = uSize * 0.5 - abs(l);
-  col *= 1.0 - 0.25 * (1.0 - step(1.0, min(e.x, e.y))) * g.a;
+  col *= 1.0 - 0.25 * (1.0 - step(1.0, min(e.x, e.y))) * g.a * uEdge;
 
   // The picture fills in cell by cell, in its own grid.
   vec2 own = floor((l + uSize * 0.5) / uCell);
   float on = step(mix(bayer8(own), hash(own), 0.6) + 0.001, uFill);
+  on *= 1.0 - gone;
   col *= on; a *= on;
 
   vec2 q = abs(vLocal - vec2(0.0, uShadow.x)) - uSize * 0.5;
@@ -202,7 +222,45 @@ void main() {
 }
 `
 
+// One side of a tile's outline per instance, with room for it to bend.
+const LINE_VERT = `${COMMON}
+out vec2 vLocal;
+void main() {
+  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  vec2 hs = uSize * 0.5;
+  float pad = 50.0;
+  float in_ = min(pad, hs.y);
+  float side = gl_InstanceID % 2 == 0 ? -1.0 : 1.0;
+  vLocal = gl_InstanceID < 2
+    ? vec2(c.x * (hs.x + pad), side * (hs.y + mix(-in_, pad, c.y * 0.5 + 0.5)))
+    : vec2(side * (hs.x + mix(-pad, pad, c.x * 0.5 + 0.5)), c.y * (hs.y - in_));
+  gl_Position = toClip(vec3(uCentre + vLocal, 1.0));
+}
+`
+const LINE_FRAG = `${COMMON}
+uniform float uDpr;
+uniform float uAlpha;
+in vec2 vLocal;
+out vec4 o;
+float line(vec2 l) {
+  vec2 q = abs(l) - uSize * 0.5 + 0.5;
+  float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+  return clamp((0.5 - abs(sd)) * uDpr + 0.5, 0.0, 1.0);
+}
+void main() {
+  vec2 d = pull(uCentre + vLocal) * ${WARP.LINE.toFixed(2)};
+  vec2 l = vLocal - d;
+  vec2 s = d * ${WARP.SPLIT.toFixed(2)};
+  float red = line(l - s), cyan = line(l + s);
+  float k = mix(uAlpha, 1.0, smoothstep(0.0, 9.0, length(d))); // brighter where it moves
+  o = vec4(vec3(0.933, 0.925, 0.906) * vec3(red, cyan, cyan), max(red, cyan)) * k;
+}
+`
+
 export interface Frame { x: number; y: number; w: number; h: number; hold: number } // left, top
+
+/** A tile's outline: centre, size and the strength of its line at rest. */
+export interface Outline { x: number; y: number; w: number; h: number; alpha: number }
 
 export interface Picture {
   texture: WebGLTexture
@@ -219,6 +277,11 @@ export interface Picture {
    *  from another place (centre and size). */
   route: { kind: 'ink' } | { kind: 'frames'; frames: [Frame, Frame] } | { kind: 'place'; x: number; y: number; w: number; h: number }
   shadow: { y: number; blur: number; a: number }
+  /** Part of the page, not a print: `dots` for one already in dither dots,
+   *  `whole` for one that never breaks into them. */
+  onPage?: 'whole' | 'dots'
+  /** Doesn't bend: up to this share of it goes out in dither dots instead. */
+  loose?: number
 }
 
 export interface Trail { data: Float32Array; count: number }
@@ -226,8 +289,10 @@ export interface Trail { data: Float32Array; count: number }
 export interface WallScene {
   resize: (w: number, h: number, dpr: number) => void
   upload: (bitmap: ImageBitmap) => WebGLTexture | null
+  /** The same for a canvas; pass the texture back to refresh it. `sharp`: whole pixels only. */
+  uploadCanvas: (canvas: HTMLCanvasElement, texture: WebGLTexture | null, sharp: boolean) => WebGLTexture | null
   /** Pictures back to front. */
-  draw: (pictures: Picture[], trail: Trail, time: number) => void
+  draw: (pictures: Picture[], outlines: Outline[], trail: Trail, time: number) => void
   dispose: () => void
 }
 
@@ -264,9 +329,10 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
   if (!gl || gl.isContextLost()) return null
   const grains = program(gl, GRAIN_VERT, GRAIN_FRAG)
   const pics = program(gl, PIC_VERT, PIC_FRAG)
-  if (!grains || !pics) return null
+  const lines = program(gl, LINE_VERT, LINE_FRAG)
+  if (!grains || !pics || !lines) return null
   const vao = gl.createVertexArray() // no attributes: points come from gl_VertexID
-  const textures: WebGLTexture[] = []
+  const textures = new Set<WebGLTexture>()
   const cell = Math.max(1, GRADIENT.DITHER_CSS_PX)
   let W = 1
   let H = 1
@@ -288,10 +354,26 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      textures.push(tex)
+      textures.add(tex)
       return tex
     },
-    draw(pictures, trail, time) {
+    uploadCanvas(source, texture, sharp) {
+      const tex = texture ?? gl.createTexture()
+      if (!tex) return null
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+      if (!texture) {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, sharp ? gl.NEAREST : gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, sharp ? gl.NEAREST : gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        textures.add(tex)
+      }
+      return tex
+    },
+    draw(pictures, outlines, trail, time) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
@@ -344,14 +426,32 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           gl.uniform1f(pics.at('uPad'), 80)
           gl.uniform1f(pics.at('uFill'), p.fill)
           gl.uniform3f(pics.at('uShadow'), p.shadow.y, p.shadow.blur, p.shadow.a)
+          gl.uniform1f(pics.at('uDots'), p.onPage === 'dots' ? 1 : 0)
+          gl.uniform1f(pics.at('uLoose'), p.loose ?? 0)
+          gl.uniform1f(pics.at('uCoarse'), p.onPage ? 0 : 1)
+          gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : 1)
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         }
+      }
+
+      if (!outlines.length) return
+      gl.useProgram(lines.prog)
+      gl.uniform2f(lines.at('uRes'), W, H)
+      gl.uniform1f(lines.at('uDpr'), D)
+      gl.uniform1i(lines.at('uTrailN'), trail.count)
+      if (trail.count) gl.uniform4fv(lines.at('uTrail'), trail.data, 0, trail.count * 4)
+      for (const f of outlines) {
+        gl.uniform2f(lines.at('uCentre'), f.x, f.y)
+        gl.uniform2f(lines.at('uSize'), f.w, f.h)
+        gl.uniform1f(lines.at('uAlpha'), f.alpha)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4)
       }
     },
     dispose() {
       textures.forEach((t) => gl.deleteTexture(t))
       gl.deleteProgram(grains.prog)
       gl.deleteProgram(pics.prog)
+      gl.deleteProgram(lines.prog)
       gl.deleteVertexArray(vao)
     },
   }

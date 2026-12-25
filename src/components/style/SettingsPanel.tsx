@@ -1,22 +1,21 @@
 /**
  * SettingsPanel.tsx — the nav's Settings rows (SiteHeader)
  *
- * Sound (on/off), Music (the background track's volume, style/music.ts, and
- * Spotify's when the Premium player is on), Effects (UI sounds, style/sfx.ts)
- * and Spotify (log in with Premium for full songs on the Web Playback SDK, or
- * log out back to the previews). Both volumes are remembered. The Spotify row
- * only shows when the server has a Spotify Client ID.
+ * Sound switches everything on or off. Under it, one volume for all music (the
+ * site's own and the Spotify player, whose slider is the same one) and one for
+ * the effects; both are remembered. Full songs logs in with Spotify Premium, or out
+ * back to the previews; it only shows when the server has a Spotify Client ID.
  * Just the rows: SiteHeader supplies the panel round them.
  */
 import { useEffect, useState, type CSSProperties } from 'react'
 import * as sfx from '../../style/sfx'
-import { getMusicVolume, onMusicVolumeChange, setMusicVolume } from '../../style/music'
+import { musicVolume } from '../../style/music'
 import { getClientId, isLinked, login, onLinkChange, unlink } from '../about/spotifyAuth'
 import { rememberSpotifyChoice } from '../about/spotifyChoice'
 
 export default function SettingsPanel() {
   const [on, setOn] = useState(sfx.isSoundOn)
-  const [music, setMusic] = useState(getMusicVolume)
+  const [music, setMusic] = useState(musicVolume.get)
   const [effects, setEffects] = useState(sfx.getVolume)
   const [hasSpotify, setHasSpotify] = useState(false)
   const [linked, setLinked] = useState(isLinked)
@@ -24,7 +23,7 @@ export default function SettingsPanel() {
   useEffect(() => { void getClientId().then((id) => setHasSpotify(!!id)) }, [])
   useEffect(() => onLinkChange(setLinked), [])
   useEffect(() => sfx.onSoundChange(setOn), [])
-  useEffect(() => onMusicVolumeChange(setMusic), [])
+  useEffect(() => musicVolume.subscribe(setMusic), [])
   useEffect(() => sfx.onVolumeChange(setEffects), [])
 
   // Turning sound off plays the falling slash first, as the last sound you
@@ -79,22 +78,22 @@ export default function SettingsPanel() {
           {on ? 'On' : 'Off'}
         </button>
       </div>
-      {slider('settings-music', 'Music', music, setMusicVolume)}
+      {slider('settings-music', 'Music', music, musicVolume.set)}
       {slider('settings-effects', 'Effects', effects, sfx.setVolume, () => sfx.tick(Math.round(sfx.getVolume() * 7)))}
       {hasSpotify && (
         <>
           <div className="settings-row">
-            <span id="settings-spotify">Spotify</span>
-            <button type="button" className="glass-pill" aria-pressed={linked} aria-labelledby="settings-spotify" aria-describedby="settings-spotify-note" onClick={toggleSpotify}>
-              {connecting ? 'Logging in…' : linked ? 'Premium' : 'Previews'}
+            <span id="settings-spotify">Full songs</span>
+            <button type="button" className="glass-pill" aria-labelledby="settings-spotify settings-spotify-do" id="settings-spotify-do" aria-describedby="settings-spotify-note" onClick={toggleSpotify}>
+              {connecting ? 'Logging in…' : linked ? 'Log out' : 'Log in'}
             </button>
           </div>
           <p id="settings-spotify-note" className="settings-note">
             {connecting
               ? 'Finish in the Spotify window.'
               : linked
-                ? 'Full songs, volume on Music. Press to log out.'
-                : 'Log in with Premium for full songs and volume.'}
+                ? 'Playing in full with your Spotify Premium.'
+                : 'Spotify Premium plays songs in full, not just 30 seconds.'}
           </p>
         </>
       )}

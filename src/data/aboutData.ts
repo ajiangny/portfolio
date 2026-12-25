@@ -38,8 +38,8 @@ export const TAGLINE = 'Hi there! My name is Andrew';
 // ── About description tile ───────────────────────────────────────────────────
 export const BIO_PARAGRAPHS = [
   `I'm a computer science student at Queens College in New York, looking for software engineering internships.`,
-  `I came to code from art, and the two keep overlapping. I've built a tool that matches any image to public-domain paintings, and a Unity game on my own. The artwork in the gallery is mine too.`,
-  `When I'm not writing code, you can usually find me grinding Teamfight Tactics, filling up my sketchbook, or experimenting in the kitchen.`,
+  `I'm President of Code For All, a coding community of over 2,000 on campus. We run HackKnight, a hackathon for 200+ people, and I lead development of the platform behind it. I'm always building something else too: lately a Unity roguelike with a small team, and a tool that matches any image to public-domain paintings.`,
+  `Outside of code, I'm sketching, cooking, or grinding Teamfight Tactics.`,
 ];
 
 // ── Resume button (tagline tile) ─────────────────────────────────────────────
@@ -99,8 +99,12 @@ export interface StatusItem {
 
 export const STATUS_ITEMS: StatusItem[] = [
   { label: 'Current Status', value: 'Seeking internships' },
-  { label: 'Current Status', value: 'Playing Teamfight Tactics' },
+  { label: 'Current Status', value: 'President of Code For All' },
+  { label: 'Current Status', value: 'CUNY Tech Prep Fellow' },
+  { label: 'Current Status', value: 'Working on Burrow & Blade' },
+  { label: 'Current Status', value: "Maintaining HackKnight's site" },
   { label: 'Current Status', value: 'Studying system design' },
+  { label: 'Current Status', value: 'Playing Teamfight Tactics' },
   { label: 'Current Status', value: 'Sketching in my notebook' },
 ];
 

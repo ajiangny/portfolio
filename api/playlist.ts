@@ -7,8 +7,8 @@
  * open.spotify.com/embed/playlist/{id}. No token, no auth.
  *
  * Per-track cover art is NOT in this payload — the player fetches it lazily per
- * song from /api/track. This route returns id/uri/title/artist/duration so the
- * card can drive real prev/next + auto-advance.
+ * song from /api/track. This route returns id/uri/title/artist/duration and the
+ * 30-second preview clip, so the card can drive real prev/next + auto-advance.
  *
  * Note: this reads an undocumented public page shape; if Spotify changes the
  * embed markup it could break, so the response degrades gracefully (empty
@@ -23,6 +23,7 @@ interface EmbedTrack {
   title?: string
   subtitle?: string
   duration?: number
+  audioPreview?: { url?: string } | null
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -58,6 +59,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         title: t.title ?? '',
         artist: t.subtitle ?? '',
         duration: t.duration ?? 0,
+        preview: t.audioPreview?.url ?? null,
       }))
 
     const payload = {

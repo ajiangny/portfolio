@@ -1,7 +1,7 @@
 // clockFace.ts — the clock tile's time, on a canvas
 //
 // Laid out like a wall clock: hours and minutes, then AM/PM over the seconds.
-// Crisp at rest; what changes goes over in the site's dither: the background's
+// Behind it, faintly, every segment unlit, as on a digital clock. Crisp at rest; what changes goes over in the site's dither: the background's
 // 8×8 Bayer matrix on its 2px grid, red and cyan parting half-way.
 
 import { bayer, BONE, DOT } from '../style/dither'
@@ -43,6 +43,10 @@ function fieldsOf(f: Face): Field[] {
     digit(f.second[0], FACE_W - small - GAP * SMALL, 100 - 100 * SMALL, SMALL), digit(f.second[1], FACE_W, 100 - 100 * SMALL, SMALL),
   ]
 }
+
+/** Every digit's segments and the colon; AM/PM has none. */
+const GHOST = fieldsOf({ hour: '88', minute: '88', second: '88', half: '', colon: true })
+const GHOST_ALPHA = 0.1
 
 const PATHS = new Map<string, Path2D>()
 function pathOf(c: string) {
@@ -114,6 +118,9 @@ export function createClockFace(canvas: HTMLCanvasElement): ClockFace {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, w, h)
     ctx.fillStyle = BONE
+    ctx.globalAlpha = GHOST_ALPHA
+    for (const f of GHOST) paint(ctx, f, scale, 0, 0)
+    ctx.globalAlpha = 1
     to.forEach((f, i) => { if (k === 1 || from[i].text === f.text) paint(ctx, f, scale, 0, 0) })
     if (k === 1) { from = []; changing = []; built = 0; return }
 

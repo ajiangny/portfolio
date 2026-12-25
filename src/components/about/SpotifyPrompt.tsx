@@ -1,15 +1,14 @@
 /**
  * SpotifyPrompt.tsx — "full songs or previews?" before the first Spotify play
  *
- * Logged-out visitors only get 30-second previews from Spotify's embed, and
- * the embed has no volume control. So the first time a visitor presses play
- * we ask, on a frosted glass card: log in with Spotify Premium (a popup, spotifyAuth.ts;
- * the page then plays through the Web Playback SDK, full songs on the Music
- * slider) or skip to previews that follow the device volume. The answer is
- * remembered, so it's asked once per browser.
+ * Without a login Spotify only gives 30-second previews. So the first time a
+ * visitor presses play we ask, on a frosted glass card: log in with Spotify
+ * Premium (a popup, spotifyAuth.ts; full songs through the Web Playback SDK) or
+ * skip to the previews. The answer is remembered, so it's asked once per browser.
  *
  * Without a Client ID on the server it falls back to the old flow: Spotify's
- * login opens in a tab and "I'm logged in" reloads the embed.
+ * login opens in a tab and "I'm logged in" switches to Spotify's embed, which
+ * has no volume control.
  *
  * `notice` reopens it to explain a fallback (the account isn't Premium, or
  * Spotify refused it) before previews play.
@@ -57,7 +56,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
   const login = () => {
     sfx.confirm()
     if (!sdk) {
-      remember('login')
+      remember('embed')
       window.open(LOGIN_URL, '_blank', 'noopener')
       setStep('waiting')
       return
@@ -87,10 +86,10 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     ask: {
       title: 'Want the full songs?',
       body: sdk
-        ? "Log in with Spotify Premium to hear every track in full, with its volume on the Music slider in Settings. If you skip, you'll hear 30-second previews whose sound only follows your device volume. You can switch to Premium any time in Settings, at the top of the page."
-        : "Spotify only plays 30-second previews unless you're logged in. Log in to hear every track in full, or skip and listen to the previews. Either way, Spotify's sound only follows your device volume.",
+        ? "Log in with Spotify Premium to hear every track in full, or skip and listen to 30-second previews. You can log in any time in Settings, at the top of the page."
+        : "Spotify only plays 30-second previews unless you're logged in. Log in to hear every track in full (those follow your device volume), or skip and listen to the previews.",
       buttons: [
-        { label: sdk ? 'Log in with Premium' : 'Log in to Spotify', sub: sdk ? 'Full songs, with volume' : 'Full songs', onClick: login, primary: true },
+        { label: sdk ? 'Log in with Premium' : 'Log in to Spotify', sub: 'Full songs', onClick: login, primary: true },
         { ...previews, label: 'Skip' },
       ],
     },
@@ -101,7 +100,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     },
     failed: {
       title: "Login didn't finish",
-      body: "The Spotify window closed before the login went through, or your browser blocked it. Try again, or play the previews, whose sound follows your device volume. You can log in later from Settings, at the top of the page.",
+      body: "The Spotify window closed before the login went through, or your browser blocked it. Try again, or play the previews. You can log in later from Settings, at the top of the page.",
       buttons: [{ label: 'Try again', sub: 'opens Spotify', onClick: login, primary: true }, previews],
     },
     waiting: {
@@ -111,7 +110,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     },
     notice: {
       title: 'Playing previews instead',
-      body: `${notice ?? ''} You'll hear 30-second previews, and Spotify's sound follows your device volume.`,
+      body: `${notice ?? ''} You'll hear 30-second previews.`,
       buttons: [{ ...previews, label: 'OK, play previews', primary: true }],
     },
   }

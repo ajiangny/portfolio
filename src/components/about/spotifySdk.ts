@@ -2,8 +2,7 @@
  * spotifySdk.ts — the Spotify Web Playback SDK behind the embed's interface
  *
  * For a logged-in Premium listener (spotifyAuth.ts) the page itself becomes a
- * Spotify Connect device: full songs, and a real volume control, so the nav's
- * Music slider covers Spotify too. createSdkController() returns the same
+ * Spotify Connect device: full songs, and a real volume control. createSdkController() returns the same
  * shape SpotifyCard already drives the hidden embed with (loadUri / play /
  * togglePlay / seek / listeners), plus setVolume, so the card's queue,
  * progress bar and prompt work unchanged on either backend.
@@ -12,6 +11,7 @@
  * app's allowlist, login revoked) are reported as 'error' so the card can
  * fall back to the embed.
  */
+import { loudness } from '../../style/music'
 import { getToken } from './spotifyAuth'
 
 interface SdkState { paused: boolean; position: number; duration: number }
@@ -102,7 +102,7 @@ export function createSdkController(volume: number): SdkController {
     player = new window.Spotify.Player({
       name: 'Andrew Jiang · Portfolio',
       getOAuthToken: (cb) => { void getToken().then((t) => { if (t) cb(t); else fail('auth') }) },
-      volume,
+      volume: loudness(volume),
     })
     player.addListener('ready', ((e: { device_id: string }) => {
       deviceId = e.device_id
@@ -129,7 +129,7 @@ export function createSdkController(volume: number): SdkController {
       if (!loaded) void start(); else void player?.togglePlay()
     },
     seek(seconds) { void player?.seek(seconds * 1000) },
-    setVolume(v) { void player?.setVolume(Math.max(0, Math.min(1, v))) },
+    setVolume(v) { void player?.setVolume(loudness(v)) },
     destroy() {
       destroyed = true
       window.clearInterval(poll)

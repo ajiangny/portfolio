@@ -56,11 +56,12 @@ function audio() {
 
 export function isSoundOn() { return enabled }
 
-export function setSound(on: boolean) {
+/** The site's one sound switch. `passing`: on for this visit only, and without the cue. */
+export function setSound(on: boolean, passing = false) {
   enabled = on
-  try { localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off') } catch { /* ignore */ }
+  if (!passing) try { localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off') } catch { /* ignore */ }
   listeners.forEach((fn) => fn(on))
-  if (on) confirm() // audible proof it worked (and unlocks the context)
+  if (on && !passing) confirm() // audible proof it worked (and unlocks the context)
 }
 
 /** Effects volume, 0..1 (the nav's Settings slider). */

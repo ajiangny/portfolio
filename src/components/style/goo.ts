@@ -6,8 +6,8 @@
  * one outline round them is what makes the parts melt together.
  */
 export interface Drop { x: number; y: number; r: number }
-/** `r`: corner radius; fully round without it. */
-export interface Pill { x: number; y: number; hw: number; hh: number; r?: number }
+/** `r`: corner radius; fully round without it. `band`: hollow, with a rim this thick. */
+export interface Pill { x: number; y: number; hw: number; hh: number; r?: number; band?: number }
 
 /** How far apart (px) the dot and the pill start reaching for each other. */
 export const MELT = 20
@@ -37,7 +37,8 @@ function capsule(p: Pill, x: number, y: number) {
   const r = Math.min(p.hw, p.hh, p.r ?? Infinity)
   const qx = Math.max(Math.abs(x - p.x) - p.hw + r, 0)
   const qy = Math.max(Math.abs(y - p.y) - p.hh + r, 0)
-  return Math.hypot(qx, qy) - r
+  const d = Math.hypot(qx, qy) + Math.min(Math.max(Math.abs(x - p.x) - p.hw + r, Math.abs(y - p.y) - p.hh + r), 0) - r
+  return p.band === undefined ? d : Math.max(d, -d - p.band)
 }
 
 // Marching squares: which cell edges (0 top, 1 right, 2 bottom, 3 left) the
@@ -60,7 +61,8 @@ export function gooPath(drops: Drop[], pill: Pill | null, ox = 0, oy = 0, melt =
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
 
   // Fine enough for a round dot, coarser for a long stroke (~5k samples).
-  const step = Math.max(1.5, Math.sqrt(((x1 - x0) * (y1 - y0)) / 5000))
+  // A rim has to be sampled finer than it is thick.
+  const step = Math.min(Math.max(1.5, Math.sqrt(((x1 - x0) * (y1 - y0)) / 5000)), Math.max(1, (pill?.band ?? Infinity) / 2))
   const cols = Math.ceil((x1 - x0) / step) + 1
   const rows = Math.ceil((y1 - y0) / step) + 1
   const f = new Float32Array(cols * rows)

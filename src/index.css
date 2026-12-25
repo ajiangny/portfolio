@@ -394,7 +394,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .status-line { position: relative; flex: 1; min-width: 0; height: 1.75em; font-size: var(--text-body); }
 @media (min-width: 1280px) { .status { padding: 12px 20px; } }
 /* A narrow tile: the label goes above, or the line would have to shrink. */
-@media (min-width: 768px) and (max-width: 1150px) and (orientation: landscape) {
+@media (min-width: 768px) and (max-width: 1320px) and (orientation: landscape) {
   .status { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; padding: 4px 12px; }
   .status-line { flex: none; }
 }
@@ -591,26 +591,69 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   }
 }
 
-/* ── Spotify equalizer bars (visible when playing) ── */
-.ab-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
-.ab-eq span {
-  width: 2px;
-  background: var(--color-silver-light);
-  border-radius: 0;
-  animation: ab-eq-bounce 0.9s ease-in-out infinite;
+/* ── Spotify player ────────────────────────────────────
+   A record beside the song: title, bar, controls. On hover the cursor does the
+   work (disc, ring and bead in Cursor.tsx). */
+.player {
+  container-type: size;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  height: 100%;
+  min-height: 150px; /* where the row takes its height from the tile */
+  padding: 16px 20px;
+  color: var(--color-cream);
 }
-.ab-eq span:nth-child(1) { height: 40%; animation-delay: -0.2s; }
-.ab-eq span:nth-child(2) { height: 90%; animation-delay: -0.5s; }
-.ab-eq span:nth-child(3) { height: 60%; animation-delay: -0.1s; }
-.ab-eq span:nth-child(4) { height: 100%; animation-delay: -0.7s; }
-
-@keyframes ab-eq-bounce {
-  0%, 100% { transform: scaleY(0.4); }
-  50%       { transform: scaleY(1); }
+.player-disc { flex: none; width: min(100cqh, 34cqw); aspect-ratio: 1; border-radius: 50%; cursor: pointer; user-select: none; }
+.player-disc canvas { display: block; width: 100%; height: 100%; }
+.player-side {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: 'head head' auto 'seek seek' auto 'controls volume' auto / auto 1fr;
+  align-items: center;
+  row-gap: 10px;
 }
+.player-head { grid-area: head; min-width: 0; padding-right: 36px; }
+.player-title { position: relative; height: 1.2em; font-size: clamp(1.375rem, 2.3vw, 2rem); font-weight: 700; }
+.player-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-body); line-height: 1.3; color: rgb(var(--bone-rgb) / 0.62); }
+.player-seek { grid-area: seek; }
+.player-seek p { display: flex; justify-content: space-between; font-size: 0.6875rem; line-height: 1; font-variant-numeric: tabular-nums; color: rgb(var(--bone-rgb) / 0.62); }
+.player-controls { grid-area: controls; display: flex; align-items: center; gap: 12px; margin-left: -6px; }
+.player-volume { grid-area: volume; min-width: 0; padding-left: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.player-volume .player-slider { flex: 0 1 72px; min-width: 24px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .ab-eq span { animation: none; }
+.player-slider { position: relative; height: 18px; cursor: pointer; touch-action: none; user-select: none; }
+.player-slider[aria-disabled] { cursor: default; }
+.player-track { position: absolute; inset: 8px 0 auto; height: 2px; background: rgb(var(--bone-rgb) / 0.24); }
+.player-track span { display: block; height: 100%; background: var(--color-cream); }
+.player-thumb { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--color-cream); }
+
+.player-btn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+.player-btn:disabled { cursor: default; opacity: 0.4; }
+.player-btn svg { width: 18px; height: 18px; fill: currentColor; }
+.player-btn .player-line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.player-play { width: 46px; height: 46px; margin: 0 4px; background: var(--color-cream); color: var(--color-ink); }
+.player-link { position: absolute; top: 10px; right: 10px; }
+.player-link img { width: 18px; height: 18px; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.player-link:focus-visible img { transform: scale(1.35); }
+@media (hover: hover) { .player-link:hover img { transform: scale(1.35); } }
+/* Two halves of a triangle that part into bars. */
+.player-glyph { position: relative; width: 18px; height: 18px; }
+.player-glyph i { position: absolute; inset: 0; background: currentColor; transition: clip-path 0.3s cubic-bezier(0.2, 0, 0, 1); }
+.player-glyph i:first-child { clip-path: polygon(12% 0, 56% 25%, 56% 75%, 12% 100%); }
+.player-glyph i:last-child { clip-path: polygon(55% 24.5%, 100% 50%, 100% 50%, 55% 75.5%); }
+.player-glyph[data-playing] i:first-child { clip-path: polygon(14% 4%, 40% 4%, 40% 96%, 14% 96%); }
+.player-glyph[data-playing] i:last-child { clip-path: polygon(60% 4%, 86% 4%, 86% 96%, 60% 96%); }
+@media (prefers-reduced-motion: reduce) { .player-glyph i, .player-link img { transition: none; } }
+@media (max-width: 767px) {
+  .player { min-height: 0; gap: 14px; padding: 9px 14px; }
+  .player-side { row-gap: 1px; }
+  .player-title { font-size: 1.125rem; }
+  .player-artist { font-size: 0.8125rem; }
+  .player-seek p { display: none; }
+  .player-play { width: 38px; height: 38px; }
 }
 
 /* ── Keyboard focus ──────────────────────────────── */

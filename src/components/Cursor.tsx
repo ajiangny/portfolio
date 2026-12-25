@@ -9,7 +9,10 @@
  * that shape is painted into the nav's own [data-cursor-goo] path, solid and
  * under the type. With the value "outline" (the bonsai's months) the drop opens
  * into a liquid line round the target's first child, leaving what is inside as it is;
- * with "blend" (its years) it is a solid pill that inverts the type itself. Over [data-cursor-label] targets the drop swaps to a
+ * with "blend" (its years) it is a solid pill that inverts the type itself. On the
+ * Spotify player, "disc" (buttons) is the same but round, "ring" (the record) a
+ * liquid rim round the target that the drop runs into at the edge, and "bead"
+ * (the bars) a strand from [data-cursor-thumb] to the drop, which keeps to the bar. Over [data-cursor-label] targets the drop swaps to a
  * solid cream pill revealing the label text; with data-cursor-side="left" the
  * pill opens to the left of the pointer.
  *
@@ -30,6 +33,9 @@ const TRAIL_MAX = 130    // px
 const PILL_HALF_H = 17   // px
 const PILL_INSET = 2     // px between the entry's box and its pill
 const OUTLINE = { PAD: 2, CORNER: 3, LINE: 1.5, R: 6 } // px; R: the drop inside it
+const DISC_PAD = 3       // px round a round button
+const RING = { PAD: 5, BAND: 2.25 } // px off the record; thickness
+const BEAD = { R: 6, LINE: 2.5 }    // px; LINE: half the strand's thickness
 const SEAL_PAD = 8       // px round an icon ([data-cursor-pill="round"])
 const INTERACTIVE =
   'a, button, input, textarea, select, [role="button"], [role="slider"], [data-cursor-label]'
@@ -113,6 +119,7 @@ export default function Cursor() {
     let boxed = false
     let navPath: Element | null = null
     let isDrop = false // the pill is the drop itself, not ink under the nav's type
+    let kind: string | undefined
     let outline = false // …and hollow
     const drops: Drop[] = Array.from({ length: TRAIL + 1 }, () => ({ x: x.get(), y: y.get(), r: 0 }))
     const radius = { v: 0, d: 0 }
@@ -136,7 +143,8 @@ export default function Cursor() {
       if (!shown && radius.v < 0.2) for (const d of drops) { d.x = px; d.y = py }
       shown = mode.current.radius > 0
       const hug = target?.dataset.cursorPill === 'outline' ? target.firstElementChild?.getBoundingClientRect() : undefined
-      const wantR = target && shown ? (hug ? OUTLINE.R : R_PILL) : mode.current.radius
+      const on = target?.dataset.cursorPill
+      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' ? R_REST : R_PILL) : mode.current.radius
       // Two half steps keep the springs steady at 30fps.
       for (let n = 0; n < 2; n++) {
         spring(radius, wantR, dt / 2, 550, 38)
@@ -153,6 +161,12 @@ export default function Cursor() {
         const into = Math.min(Math.max(melt.v, 0), 1)
         drops[0].x += (Math.max(cx - inX, Math.min(cx + inX, px)) - px) * into
         drops[0].y += (hug.top + hug.height / 2 - py) * into
+      }
+      const bar = on === 'bead' ? target!.getBoundingClientRect() : undefined
+      if (bar) {
+        const into = Math.min(Math.max(melt.v, 0), 1)
+        drops[0].x += (Math.max(bar.left, Math.min(bar.right, px)) - px) * into
+        drops[0].y += (bar.top + bar.height / 2 - py) * into
       }
       let room = TRAIL_MAX
       const chase = reduce ? 1 : 1 - Math.exp(-dt / TRAIL_LAG)
@@ -178,12 +192,22 @@ export default function Cursor() {
       let pill: Pill | null = null
       if (target) {
         const b = hug ?? target.getBoundingClientRect()
-        const seal = target.dataset.cursorPill === 'round' ? (target.firstElementChild?.clientWidth ?? 0) / 2 + SEAL_PAD : 0
-        const fresh = !boxed // a new pill grows in place; a live one slides over
+        const swap = kind !== on
+        kind = on
+        const seal = on === 'round' ? (target.firstElementChild?.clientWidth ?? 0) / 2 + SEAL_PAD : 0
+        const fresh = !boxed || (swap && (on === 'ring' || on === 'bead')) // a new pill grows in place; a live one slides over
         boxed = true
-        outline = target.dataset.cursorPill === 'outline'
-        isDrop = outline || target.dataset.cursorPill === 'blend'
-        const to = {
+        outline = on === 'outline'
+        isDrop = !!on && on !== 'round'
+        const round = on === 'disc' ? b.width / 2 + DISC_PAD : on === 'ring' ? b.width / 2 + RING.PAD : 0
+        const thumb = bar && target.querySelector('[data-cursor-thumb]')?.getBoundingClientRect()
+        const tx = thumb ? thumb.left + thumb.width / 2 : 0
+        const to = thumb ? {
+          x: (tx + drops[0].x) / 2,
+          y: b.top + b.height / 2,
+          hw: Math.abs(tx - drops[0].x) / 2 + BEAD.LINE,
+          hh: BEAD.LINE,
+        } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
           x: b.left + b.width / 2,
           y: b.top + b.height / 2,
           hw: outline ? b.width / 2 + OUTLINE.PAD : seal || b.width / 2 - PILL_INSET,
@@ -196,7 +220,7 @@ export default function Cursor() {
       }
       // Growing out of (and draining back into) the drop.
       const m = Math.max(melt.v, 0)
-      if (!target && m < 0.02) boxed = false
+      if (!target && m < 0.02) { boxed = false; kind = undefined }
       if (m > 0.02) {
         pill = {
           x: px + (box.x.v - px) * Math.min(m, 1),
@@ -205,6 +229,7 @@ export default function Cursor() {
           hh: box.hh.v * Math.min(m, 1.08),
           // Round while it is mostly drop, squarer as it closes on the target.
           r: outline ? OUTLINE.CORNER + (1 - Math.min(m, 1)) * 20 : undefined,
+          band: kind === 'ring' ? RING.BAND + Math.max(0, 1 - m) * box.hh.v : undefined,
         }
       }
 

@@ -30,10 +30,10 @@ Everything global is mounted once in `App.tsx`:
 | Artwork in the background | `data/sectionArt.ts`, `gradient/artCloseup.ts`, `artTone` in `three/shaders.ts` | The dither gathers into a close-up chosen per section, or for the nav entry under the pointer. The hero opens clean for `ART_FIRST_S` (or until a click), then draws from `HERO_ART` at random every `ART_HOLD_S` or on a click, spreading from it. Off with reduced motion; strength and timing are `ART_*` in `gradientConfig.ts`. |
 | Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (ProjectCard). Solid plates sit behind the opened list and the phone entries past Hero. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
 | Sound effects | `style/sfx.ts`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the nav panel and page transition. OFF until the visitor turns them on in Settings in the nav; choice persists in localStorage. Hooked in SiteHeader, PageTransition. |
-| Music + volume | `style/music.ts`, `components/about/SpotifyPrompt.tsx`, `public/audio/bgm.mp3` | Background track (128 kbps, looped with a faded seam) that follows the sound switch with Web Audio gain fades; it ducks (fades out and pauses) while the Spotify player plays and fades back after. The Spotify card never autoplays; its first play asks "log in for full songs or skip to previews" (remembered in localStorage `spotify-choice`; "I'm logged in" rebuilds the embed). Settings in the nav (`SettingsPanel`) has Sound on/off plus Music (`setMusicVolume`, `riot-music-volume`) and Effects (`sfx.setVolume`, `riot-volume`) sliders. |
-| Spotify Premium player | `components/about/spotifyAuth.ts`, `spotifySdk.ts`, `public/spotify-callback.html`, `api/spotify-client.ts` | "Log in with Premium" in SpotifyPrompt runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed), then SpotifyCard swaps the embed for the Web Playback SDK behind the same controller interface: full songs, and the Music slider sets Spotify's volume. Not Premium / not allowlisted / revoked → back to the embed with a notice. Skippers keep the embed, whose volume only follows the device; the prompt says so and points to Settings, whose Spotify row (shown when a Client ID is set) logs in ("Previews" → "Premium") or out at any time. `onLinkChange` keeps the row and the card in step. |
+| Music + volume | `style/music.ts`, `components/style/SettingsPanel.tsx`, `public/audio/bgm.mp3` | One switch, Sound, covers everything: the site's track, the Spotify player and the effects. Under it are two remembered volumes: Music (`musicVolume`: the site's track and the Spotify player alike, and the same value as the slider on the player; `LEVEL` / `CLIP_LEVEL` keep the two equally loud) and Effects (`sfx.setVolume`). The site track (128 kbps, looped with a faded seam) fades with Web Audio gain; it steps aside while the player plays (`duck`) and while the tab is hidden. Sound off pauses the player, sound on resumes it. Pressing play with the sound off turns it on for this visit, for the player only (`soundForPlayer`): the site track stays out until the visitor flips the switch. |
+| Spotify playback | `components/about/previewPlayer.ts`, `spotifySdk.ts`, `spotifyAuth.ts`, `SpotifyPrompt.tsx`, `public/spotify-callback.html`, `api/spotify-client.ts` | Three players behind one interface. Usual: the 30-second clips from `/api/playlist`, played on the page (volume, fades). "Log in with Premium" (the first play asks; also Full songs in Settings, shown when a Client ID is set) runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed) and switches to the Web Playback SDK; not Premium / not allowlisted / revoked goes back to the clips with a notice. Spotify's hidden embed is left for a login on spotify.com when there is no Client ID, and for when a clip is missing or refused; it has no volume, so the slider hides. `onLinkChange` keeps Settings and the card in step. |
 | Fluid background | `components/gradient/*` | One fixed WebGL2 canvas at `z-index:-1` behind the whole site (details below). |
-| Custom cursor | `components/Cursor.tsx` | Fine-pointer only. Blend-difference ink drop, one liquid outline traced each frame (`style/goo.ts`): swells on interactive elements, drags a trail as long as the pointer is fast, and melts into a solid pill behind the nav entries, or a round seal behind the monogram and gear (`[data-cursor-pill]`, `="round"`, painted into the nav's `[data-cursor-goo]` path); swaps to a cream label pill over `[data-cursor-label]` (opens leftward with `data-cursor-side="left"`); `[data-cursor-hint]` shows a one-time "Click me!" teaching hint. |
+| Custom cursor | `components/Cursor.tsx` | Fine-pointer only. Blend-difference ink drop, one liquid outline traced each frame (`style/goo.ts`): swells on interactive elements, drags a trail as long as the pointer is fast, and melts into a solid pill behind the nav entries, or a round seal behind the monogram and gear (`[data-cursor-pill]`, `="round"`, painted into the nav's `[data-cursor-goo]` path); on the Spotify player it is `="disc"` over buttons, `="ring"` round the record and `="bead"` on the bars; swaps to a cream label pill over `[data-cursor-label]` (opens leftward with `data-cursor-side="left"`); `[data-cursor-hint]` shows a one-time "Click me!" teaching hint. |
 | Active section | `hooks/useActiveSection.ts` | Which section holds the viewport centre + hysteresis "settled" flag — drives the header morph, mirrors the gradient's palette math. |
 
 ### The fluid gradient (`components/gradient/`)
@@ -152,7 +152,12 @@ The wall is one WebGL2 canvas (`wallScene.ts`), fixed to the screen until About
 pins; layout and timing are in `wallLayout.ts`. A mouse drags the pictures like
 wet ink with red/cyan fringes: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
 and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
-its tile; phones hand over to the tile's `<img>`. It only redraws when something changes. Reduced motion or no
+its tile; phones hand over to the tile's `<img>`. The rest of the finished page
+bends too (`pageWarp.ts`): while the cursor's trail is near, the canvas draws the
+tiles' outlines and the `data-warp` elements and hides the page's own for that
+moment. The tree (`dots`) and the record (`bend`) bend; the large lettering
+(`type`: tagline, count, clock, status, song title) stays put and loosens into
+dither dots. Small text and icons are left alone. The canvas only redraws when something changes. Reduced motion or no
 WebGL2: `GridMontage`, the same layout as plain images that fade.
 
 Bento tiles: **BonsaiTile** (GitHub contributions as a dithered tree: six
@@ -166,7 +171,8 @@ stays out of the repo; `/api/weather` for the temperature) · profile photo ·
 **TechMosaic** (packed icon grid; click a small cell to promote it to 2×2) ·
 **TypewriterBio** · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
-`/api/track`, hidden Spotify iframe controller, ink-dissolve cover swaps) ·
+`/api/track`; `vinyl.ts` draws the record, which turns while playing and can be
+dragged round to seek; `PlayerSlider.tsx` is its bars) ·
 resume button + socials. Layout is pure CSS grid (`.about-bento` in index.css) with
 desktop / portrait-tablet / mobile template variants; on mobile the
 taller-than-viewport grid pans vertically with leftover scroll.
@@ -335,9 +341,9 @@ Spotify Premium login (developer.spotify.com/dashboard, same app as
 used, and add each origin's `/spotify-callback.html` as a Redirect URI (the
 live domain, any Vercel preview you test on, and
 `http://127.0.0.1:5173/spotify-callback.html` for dev; Spotify rejects
-`localhost`, so open the dev site at 127.0.0.1). While the app is in
+`localhost`, so run `npm run dev -- --host 127.0.0.1` and open the dev site there). While the app is in
 Development Mode, only accounts added under **User Management** can log in;
-everyone else falls back to the embed.
+everyone else falls back to the preview clips.
 
 Known trade-offs (deliberate): one ~950 kB JS bundle (three + framer-motion,
 no code-splitting — fine for a single-page site, split `three` first if it ever

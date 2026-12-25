@@ -45,7 +45,7 @@ export default function StatusTicker() {
       </p>
       {/* Out of the flow: a canvas's own width would push its box, which would widen the canvas. */}
       <div className="status-line">
-        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+        <canvas ref={canvasRef} data-warp="type" className="absolute inset-0 h-full w-full" aria-hidden="true" />
       </div>
     </div>
   )

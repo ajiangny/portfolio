@@ -10,7 +10,8 @@
  *
  * Moving a mouse over the pictures drags them like wet ink, with red and cyan
  * fringes. On desktop this layer keeps drawing the photo in its tile for the
- * rest of About, so it bends there too; phones hand over to the tile's <img>.
+ * rest of About, so it bends there too, with the tiles' outlines and the page's
+ * other pictures (pageWarp.ts); phones hand over to the tile's <img>.
  *
  * The canvas stays fixed to the screen until About has pinned, which lets the
  * pictures form before the section itself has scrolled into place.
@@ -18,6 +19,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { frame, cancelFrame, type MotionValue } from 'framer-motion'
 import { layoutWall, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, type WallCell } from './wallLayout'
+import { createPageWarp } from './pageWarp'
 import { createWallScene, TRAIL_MAX, type Frame, type Picture, type Trail } from './wallScene'
 
 const NAV_PX = 80        // kept clear above the wall
@@ -34,6 +36,8 @@ const PULL = 30          // px of pull per px/ms of cursor speed
 const PULL_MAX = 44
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+const STILL: Trail = { data: new Float32Array(0), count: 0 }
 
 interface Point { x: number; y: number; px: number; py: number; at: number }
 
@@ -204,6 +208,8 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
       return out
     }
 
+    const page = createPageWarp(canvas.parentElement!, scene)
+
     let lastV = NaN
     let lastBuild = NaN
     let moving = true
@@ -234,7 +240,9 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
       const frames = v > 0.1 && (b < 1 || v < BUILD.AT) ? framesNow() : []
       const pictures = cells.flatMap((c, i) => (c.isProfile ? photosOf(c, v, now) : pictureOf(c, i, v, now, frames) ?? []))
       moving = loaded.size < new Set(images).size || pictures.some((p) => p.fill < 1 && !(p.route.kind === 'frames' && p.form <= 0))
-      scene.draw(pictures, trail, (now - start) / 1000)
+      // The page bends once it has finished building.
+      const bent = page.update(live.current.keepPhoto && b >= 1 ? trail : STILL, canvasTop)
+      scene.draw([...pictures, ...bent.pictures], bent.outlines, trail, (now - start) / 1000)
     }
     // After Framer has moved the tiles for this frame.
     frame.postRender(render, true)
@@ -244,6 +252,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
       cancelFrame(render)
       window.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('webglcontextlost', onLost)
+      page.dispose()
       scene.dispose()
     }
   }, [images, profileIndex, raw, build, tileRef, onUnavailable])

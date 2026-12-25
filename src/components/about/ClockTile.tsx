@@ -69,7 +69,7 @@ export default function ClockTile() {
       <p className="sr-only">
         {`${ny.hour}:${ny.minute} ${ny.half}`}
       </p>
-      <canvas ref={canvasRef} className="clock-face" style={{ aspectRatio: FACE_RATIO }} aria-hidden="true" />
+      <canvas ref={canvasRef} className="clock-face" data-warp="type" style={{ aspectRatio: FACE_RATIO }} aria-hidden="true" />
       <div className="clock-day">
         <p>{date}</p>
         <p>New York{temp !== null && <>{' '}<span>{temp}°F</span></>}</p>
