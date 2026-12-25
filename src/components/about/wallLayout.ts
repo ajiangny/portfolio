@@ -48,7 +48,7 @@ export const BUILD = {
   UNDO: 0.355,     // scrolling back past this takes the tiles away again
   S: 1.3,          // seconds for all of them
   UNDO_S: 0.4,
-  STEP: 0.1,       // of the whole, between one tile and the next
+  STEP: 0.083,       // of the whole, between one tile and the next
   SPAN: 0.5,       // of the whole, for one tile
 }
 

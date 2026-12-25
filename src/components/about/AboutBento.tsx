@@ -1,13 +1,13 @@
 /**
- * AboutBento.tsx — About Section settled state (7-tile bento)
+ * AboutBento.tsx — About Section settled state (8-tile bento)
  *
  * Replaces the old text cascade. After the journey portrait flies in and lands
  * (About.tsx, progress ≈ 0.52), the profile tile crossfades the real photo over
- * the fading overlay (same rect → seamless) and the other six tiles assemble
+ * the fading overlay (same rect → seamless) and the other seven tiles assemble
  * around it with a staggered scroll-driven spring (opacity + rise + scale).
  *
  * Tiles (reference layout):
- *   contribution bonsai (+ tagline)  ·  profile photo  ·  tech stack & hobbies (tall)
+ *   contribution bonsai (+ tagline)  ·  profile photo  ·  New York clock over tech stack
  *   about description   ·  status / spotify (stacked)  ·  resume + socials
  *
  * The profile cell forwards `profileTileRef` so About.tsx can measure its rect
@@ -27,6 +27,7 @@ import { BUILD, PHOTO, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
 import BonsaiTile from './BonsaiTile'
+import ClockTile from './ClockTile'
 import * as sfx from '../../style/sfx'
 import {
   BIO_PARAGRAPHS, RESUME_URL, TECH_STACK, SOCIALS,
@@ -410,32 +411,37 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
           </div>
         </motion.div>
 
+        {/* ── New York clock + calendar ────────────────────────────────────── */}
+        <Assemble build={build} turn={1} area="ab-clock">
+          <ClockTile />
+        </Assemble>
+
         {/* ── Tech stack — mini-bento mosaic ───────────────────────────────── */}
-        <Assemble build={build} turn={1} area="ab-tech">
+        <Assemble build={build} turn={2} area="ab-tech">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col p-4 md:p-5">
             <TechMosaic isMobile={isMobile} />
           </div>
         </Assemble>
 
         {/* ── About description ────────────────────────────────────────────── */}
-        <Assemble build={build} turn={2} area="ab-about">
+        <Assemble build={build} turn={3} area="ab-about">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col gap-2.5 p-5 md:p-6">
             <TypewriterBio paragraphs={BIO_PARAGRAPHS} isActive={bioActive} skip={reduceMotion} />
           </div>
         </Assemble>
 
         {/* ── Status (rotating) ────────────────────────────────────────────── */}
-        <Assemble build={build} turn={3} area="ab-status">
+        <Assemble build={build} turn={4} area="ab-status">
           <StatusTicker />
         </Assemble>
 
         {/* ── Spotify (custom player) ──────────────────────────────────────── */}
-        <Assemble build={build} turn={4} area="ab-spotify">
+        <Assemble build={build} turn={5} area="ab-spotify">
           <SpotifyCard />
         </Assemble>
 
         {/* ── Resume + socials ──────────────────────────────────────────────────────── */}
-        <Assemble build={build} turn={5} area="ab-social">
+        <Assemble build={build} turn={6} area="ab-social">
           <div className="ab-tile ab-tile-hover ab-social-body flex h-full w-full flex-col justify-between gap-2 p-4 md:gap-3 md:p-5">
             {resumeBtn}
             <div className="flex flex-1 items-center justify-evenly">

@@ -159,7 +159,10 @@ Bento tiles: **BonsaiTile** (GitHub contributions as a dithered tree: six
 levels in `public/animation/bonsai`, read as light and shade and printed live
 in the background's 2px Bayer dither by `bonsaiTree.ts`; grows month by month when the tile arrives or a year is
 picked; numbers from `/api/contributions`) with the tagline and **DogPet**
-(sprite-sheet pixel dog, compositor `steps()` animation, click to pet) · profile photo ·
+(sprite-sheet pixel dog, compositor `steps()` animation, click to pet) · **ClockTile** (New York time and month, `newYork.ts`;
+`clockFace.ts` draws the time and dithers what changes, in Square Sans Serif 7 by Style-7,
+outlined to `clockGlyphs.ts` by `node scripts/build-clock-glyphs.mjs <font.ttf>`; the font file
+stays out of the repo; `/api/weather` for the temperature) · profile photo ·
 **TechMosaic** (packed icon grid; click a small cell to promote it to 2×2) ·
 **TypewriterBio** · **StatusTicker** (rotating status) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
@@ -198,6 +201,7 @@ viewport (`spawnDrop`). Socials come from `SOCIALS` in aboutData — one edit
 updates the bento tile and the footer.
 
 ### API (`api/`, Vercel functions)
+`/api/weather` reads New York's temperature from Open-Meteo (no key).
 `/api/contributions` reads GitHub's public contribution calendar (no token) →
 monthly totals per year since 2023.
 `/api/playlist` harvests the public Spotify embed's `__NEXT_DATA__` (no auth) →
