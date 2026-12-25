@@ -192,9 +192,10 @@ export class FluidScene {
 
   // Phones run a coarser grid whose ambient dye piles up faster; scale the
   // ink down there so the wordmark keeps a clean ground.
+  private dyeScale = 1
   setDyeScale(k: number) {
     if (!this.supported) return
-    this.composite.uniforms.uDyeIntensity.value = SIM.DYE_INTENSITY * k
+    this.dyeScale = k
     this.composite.uniforms.uDyeMax.value = Math.min(SIM.DYE_MAX, 0.55 + 0.45 * k)
   }
 
@@ -220,6 +221,7 @@ export class FluidScene {
     u.uBase0.value.set(palette.base0[0], palette.base0[1], palette.base0[2])
     u.uBase1.value.set(palette.base1[0], palette.base1[1], palette.base1[2])
     u.uInk.value.set(palette.ink[0], palette.ink[1], palette.ink[2])
+    u.uDyeIntensity.value = SIM.DYE_INTENSITY * this.dyeScale * palette.dye
   }
 
   update({ pointer, ambient, time, iters, palette }: UpdateOptions) {

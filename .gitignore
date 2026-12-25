@@ -44,6 +44,8 @@ scripts/shots/
 
 # Documentation
 docs/
+# (these are served by the site)
+!public/docs/
 CLAUDE.md
 
 # Test

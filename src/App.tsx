@@ -6,7 +6,7 @@
  *
  * Wraps everything in:
  *   • LenisContext  — smooth-scroll instance shared across sections
- *   • TransitionProvider — blur/ink-dissolve page-transition state
+ *   • TransitionProvider — page-transition state
  *   • LoadingContext — signals the loading screen when the gradient is warm
  *
  * Below-fold sections are heavy to mount (580vh About, Gallery pieces, API

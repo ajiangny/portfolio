@@ -8,9 +8,8 @@
  * computed in the SVG's user-space (viewBox 0 0 VB_W VB_H) so the push scales
  * proportionally with the wordmark at any width.
  *
- * On mount (once scrolled into view) the glyphs ink-dissolve in using the
- * shared filter (hooks/useInkFilter.tsx) — same turbulence-displacement +
- * blur settling to 0 as the rest of the site, instead of a one-off entrance.
+ * Once scrolled into view the glyphs fill in through the site's dots, whether
+ * the page draws them or the background shader does (data-form).
  *
  * Fill follows `currentColor` (colour driven from CSS); the tight viewBox means
  * width:100% spans edge-to-edge and seats the glyphs flush on the bottom.
@@ -23,7 +22,7 @@ import {
   motion, useMotionValue, useTransform, useSpring, useReducedMotion,
   useInView, animate, useScroll, useVelocity, type MotionValue,
 } from 'framer-motion'
-import useInkFilter from '../../hooks/useInkFilter'
+import { ditherTo } from '../style/ditherMask'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { LINE, STACKED, STAGGERED } from './wordmarkGlyphs'
 
@@ -145,20 +144,28 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
   const nsx = useTransform(sx, (v) => -v)
   const nsy = useTransform(sy, (v) => -v)
 
-  // Ink-dissolve entrance, fired once the wordmark scrolls into view.
+  // Dither entrance, fired once the wordmark scrolls into view.
   // Mobile: no negative margin — the wordmark seats at the very bottom of the
   // viewport (y≈807 of 844), so a -100px inset zone (y<744) can never contain
   // it at scroll 0 and the name stayed invisible until the first scroll.
   const isMobile = useMediaQuery('(max-width: 767px)')
   const inView = useInView(svgRef, { once: true, margin: isMobile ? '0px' : '-100px' })
   const t = useMotionValue(0)
-  const { defs: inkDefs, filter: inkFilter } = useInkFilter(t, { maxScale: 50, maxBlur: 10, octaves: 3 })
   useEffect(() => {
     if (!inView) return
-    const controls = animate(t, 1, { duration: reduce ? 0.3 : 1.6, ease: [0.215, 0.61, 0.355, 1] })
+    const controls = animate(t, 1, { duration: reduce ? 0.3 : 1.1, ease: 'linear' })
     return () => controls.stop()
   }, [inView, reduce, t])
-  const inkOpacity = useTransform(t, [0, reduce ? 1 : 0.12], [0, 1])
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const draw = (v: number) => {
+      ditherTo(svg, v, !!reduce)
+      svg.querySelector<SVGGElement>('[data-gl-text]')!.dataset.form = String(reduce ? 1 : v)
+    }
+    draw(t.get())
+    return t.on('change', draw)
+  }, [t, reduce])
 
   // Map the cursor into SVG user-space (uniform scale, since preserveAspectRatio meet).
   const onMove = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -191,8 +198,6 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
       onPointerMove={reduce ? undefined : onMove}
       onPointerLeave={reduce ? undefined : onLeave}
     >
-      {inkDefs}
-
       {/* Transparent hit area so pointermove fires across the whole wordmark
           box (not only over the painted glyphs). */}
       <rect x="0" y="0" width={VB_W} height={VB_H} fill="transparent" />
@@ -201,7 +206,7 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
           cyan, pushed apart and multiplied. When the shader draws the type
           (html[data-gl-text="on"]) these hide and the DOM letters go
           transparent; the springs still move them and the shader follows. */}
-      <motion.g style={{ opacity: inkOpacity, filter: reduce ? 'none' : inkFilter }}>
+      <g>
         <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: nsx, y: nsy, color: 'var(--color-ca-red)', mixBlendMode: 'multiply' }} />
         <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: sx, y: sy, color: 'var(--color-ca-cyan)', mixBlendMode: 'multiply' }} />
         {/* data-gl-text: the background shader traces these paths and draws
@@ -216,7 +221,7 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
             ))
           )}
         </g>
-      </motion.g>
+      </g>
     </svg>
   )
 }

@@ -6,8 +6,7 @@ scroll, **Three.js** for the WebGL fluid background. No router — the whole sit
 is five sections stacked in one scroll ([src/App.tsx](src/App.tsx)).
 
 For the visual style (frosted glass over the fluid background) and the
-ink-dissolve motion language, see [README.md](README.md) and § "Glass style"
-below — README stays the reference for `useInkFilter` / `InkDissolve` tuning.
+motion language, see [README.md](README.md) and § "Glass style" below.
 
 ```
 Hero → About → Projects → Gallery → Contact
@@ -28,7 +27,7 @@ Everything global is mounted once in `App.tsx`:
 | Title morph | `WORDS` in `hero/wordmarkGlyphs.ts`, `updateWords()` in `FluidGradient.tsx`, `inkType` in `three/shaders.ts` | Over the hero, hovering a nav entry thins the name into ink and dither cells that gather into that section's name; leaving brings the name back. The DOM title stays "Andrew Jiang". `MORPH_S` in `gradientConfig.ts`. |
 | Pulse | `pulseAt` in `three/shaders.ts`, `pulse()` in `FluidGradient.tsx` | A ripple that bends and fringes the wordmark, liquid and artwork: in full from a click on empty ground, faintly from the centre when the artwork changes over the hero by itself. `PULSE_*` in `gradientConfig.ts`. |
 | Artwork in the background | `data/sectionArt.ts`, `gradient/artCloseup.ts`, `artTone` in `three/shaders.ts` | The dither gathers into a close-up chosen per section, or for the nav entry under the pointer. The hero opens clean for `ART_FIRST_S` (or until a click), then draws from `HERO_ART` at random every `ART_HOLD_S` or on a click, spreading from it. Off with reduced motion; strength and timing are `ART_*` in `gradientConfig.ts`. |
-| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (ProjectCard). Nothing sits behind the type on desktop (a halo of the ground's tone, stronger over `data-nav-tone` content); phone entries get small solid plates past Hero. The entry the cursor's pill is under carries `data-inked` (`Cursor.tsx`), which turns its type over. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
+| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (project pictures). Nothing sits behind the type on desktop (a halo of the ground's tone, stronger over `data-nav-tone` content); phone entries get small solid plates past Hero. The entry the cursor's pill is under carries `data-inked` (`Cursor.tsx`), which turns its type over. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
 | Sound effects | `style/sfx.ts`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the nav panel and page transition. OFF until the visitor turns them on in Settings in the nav; choice persists in localStorage. Hooked in SiteHeader, PageTransition. |
 | Music + volume | `style/music.ts`, `components/style/SettingsPanel.tsx`, `public/audio/bgm.mp3` | One switch, Sound, covers everything: the site's track, the Spotify player and the effects. Under it are two remembered volumes: Music (`musicVolume`, 25% until the visitor changes it: the site's track and the Spotify player alike, and the same value as the slider on the player; `LEVEL` / `CLIP_LEVEL` keep the two equally loud) and Effects (`sfx.setVolume`). The site track (128 kbps, looped with a faded seam) fades with Web Audio gain; it steps aside while the player plays (`duck`) and while the tab is hidden. Sound off pauses the player, sound on resumes it. Pressing play with the sound off turns it on for this visit, for the player only (`soundForPlayer`): the site track stays out until the visitor flips the switch. |
 | Spotify playback | `components/about/previewPlayer.ts`, `spotifySdk.ts`, `spotifyAuth.ts`, `SpotifyPrompt.tsx`, `public/spotify-callback.html`, `api/spotify-client.ts` | Three players behind one interface. Usual: the 30-second clips from `/api/playlist`, played on the page (volume, fades). "Log in with Premium" (the first play asks; also Full songs in Settings, shown when a Client ID is set) runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed) and switches to the Web Playback SDK; not Premium / not allowlisted / revoked goes back to the clips with a notice. Spotify's hidden embed is left for a login on spotify.com when there is no Client ID, and for when a clip is missing or refused; it has no volume, so the slider hides. `onLinkChange` keeps Settings and the card in step. |
@@ -87,12 +86,11 @@ Serif (400 only, so never bold it) · `--font-sans` Instrument Sans (400-700) ·
 only as outlines.
 
 **Colours**: cream (#FFF), cobalt family (#1B3A8C…), ink. Sections are mostly
-transparent — the gradient IS the background colour system. `--color-riot`
-(name kept from the Persona era) is the site accent that Projects swaps per
-card; `--color-slab` is the dark glass tint.
+transparent — the gradient IS the background colour system. `--color-slab` is
+the dark glass tint.
 
 **The glass material** — the one surface recipe the whole UI shares (bento
-tiles `.ab-tile`, project cards, nav panel, Settings, Spotify
+tiles `.ab-tile`, nav panel, Settings, Spotify
 prompt; `.glass` / `.glass-strong` / `.glass-pill` in index.css):
 
 ```css
@@ -123,10 +121,10 @@ assembled, sr-only Gallery heading, aria labels on all icon-only controls,
 ## 3. Sections
 
 ### Hero (`Hero.tsx`, `hero/HeroWordmark.tsx`)
-100vh, transparent. "PORTFOLIO 2026" eyebrow (one-shot InkReveal) + the
+100vh, transparent. "PORTFOLIO 2026" eyebrow (one-shot) + the
 "ANDREW JIANG" wordmark: an inlined SVG (one `<path>` per letter, exported from
 the design file — no font dependency) with per-glyph mouse repulsion in SVG
-user space and an ink-dissolve entrance. The same component is reused in
+user space and an dither entrance. The same component is reused in
 Contact. To change the wordmark you must re-export the letter paths into
 `LETTERS` (viewBox 1440×151).
 
@@ -217,16 +215,18 @@ z's, notes and hearts.
 **Tiles soaking in**: `Assemble` masks each tile with `inkMask.ts`, one small seamless
 set of ink-blot images with a dithered edge, stepped by `build`; no mask at rest.
 
-### Projects (`Projects.tsx`, `projects/ProjectCard.tsx`)
-Normal-flow section (no pinning). "Selected Projects" heading + one glass card
-per entry of `works` (`data/projectsData.ts`), each wrapped in an `InkReveal`.
-Card: 12-col grid — sticky info column (title/subtitle/year/role/stack badges/
-CTA link) + parallax image (120%-tall, drifts −10%). Optional `hoverThumbnail`
-crossfades through the ink filter on hover.
-Colour coding: each `works` entry's `accent` takes over from cobalt while its card
-crosses the middle of the screen (`style/accent.ts` sets `--color-riot` on
-`<html>`, animated via `@property`, and FluidGradient eases the Projects fluid
-ink toward it); leaving the section restores cobalt.
+### Projects (`Projects.tsx`, `projects/`)
+Normal flow, on calm bone (`dye: 0` in its palette: no liquid, only the faint
+sketch). One row per entry of `works` (`data/projectsData.ts`): name, kind, year.
+- **Hover** (mouse): the other rows dim, the name dissolves into italic
+  (`about/ditherLine.ts` on a canvas over the real text) and `WorkPreview.tsx`
+  draws the picture beside the cursor with the About wall's scene, in ink dots.
+  `previewPlace.ts` keeps it on screen and off the name.
+- **Open** (press, Enter): `WorkRow.tsx` unfolds in place, one at a time.
+  `hold()` in `Projects.tsx` scrolls along so the pressed row stays put, or comes
+  up just enough to show what opened. Escape closes.
+- **Touch**: each row ends in a small two-tone picture that gets its colours in
+  the middle of the screen.
 
 ### Gallery (`Gallery.tsx`, `gallery/GalleryLightbox.tsx`, `data/galleryData.ts`)
 "Drifting print-desk": a **240vh** scroll-pinned section whose visible stage is
@@ -241,7 +241,7 @@ a native horizontal scroller. The last spot is the "View All" card (flips to
 "Coming Soon").
 
 ### Contact (`Contact.tsx`)
-Min-100vh, transparent. Mail / tagline / socials row (InkReveals) above the
+Min-100vh, transparent. Mail / tagline / socials row (DitherReveal) above the
 reused `HeroWordmark`, where the dogs form and roam its one floor. Socials come from `SOCIALS` in aboutData — one edit
 updates the bento tile and the footer.
 
@@ -263,7 +263,7 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 | --- | --- |
 | Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects/Contact, ink About/Gallery) |
 | Type | `--font-display` = Grenze (headings, menu, project titles); Instrument Sans body; IBM Plex Mono only for running times and counters. The Hero/Contact wordmark is Gutenberg Textura, outlined by `node scripts/build-wordmark.mjs <path to GutenbergTextura.ttf>` → `hero/wordmarkGlyphs.ts`. Its licence allows personal and commercial use but not publishing the font file: **never add it to this repo**. In the shader the wordmark is ink on light grounds and bone on dark ones, changing over through the dither (`typeColor` in `COMPOSITE`) |
-| Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar, `ProjectCard` |
+| Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar |
 | Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons, gallery prints) |
 | Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
 | Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
@@ -281,25 +281,14 @@ full-screen menu that showed those figures was removed on Dec 25, 2026.
 ## 4. How to update things (recipes)
 
 ### Add / edit a project
-1. Drop a thumbnail in `public/thumbnail/` — `.webp`, **≤1152px wide** (2× the
-   576×420 display frame; the frame crops to `aspect-576/420`, image renders
-   120% tall for parallax). Downscale with
-   `node scripts/optimize-art.mjs convert public/thumbnail/<in> public/thumbnail/<out>.webp 1152`.
-   `hoverThumbnail` (e.g. a gif) only downloads on first hover, so it can be
-   heavier — but keep it sane.
+1. Put its pictures in `public/thumbnail/`, about 2:1 and at most 1600px wide:
+   `cwebp -q 86 -resize 1600 0 in.png -o public/thumbnail/out.webp`.
 2. Add an object to `works` in [src/data/projectsData.ts](src/data/projectsData.ts):
-   `title`, `subtitle`, `tech: []`, `year`, `role`, `github`/`live` (CTA shows
-   "Launch Website" if `live`, else "View Code" if `github`), `thumbnail`,
-   optional `hoverThumbnail` (e.g. a gif) for the hover crossfade, optional
-   `accent` (hex; dark enough for cream text) for the colour coding.
-3. Stack badges: if a `tech` label has no entry in `TECH_ICON_MAP`
-   ([ProjectCard.tsx](src/components/projects/ProjectCard.tsx)), it renders as a
-   2-letter chip. To give it an icon, add the svg to `public/icons/default/`
-   and map the label → filename there. Prefer a one-colour [Simple Icons](https://simpleicons.org)
-   path in the brand colour; for marks Simple Icons doesn't carry (Adobe,
-   Flet), copy the blocky lettered box of `photoshop.svg`. Badges hop and tilt
-   on hover and tick via `data-sfx` (whatever the cursor melts into ticks by itself: `HOVER_SFX` in `sfx.ts`).
-4. Order in the array = order on the page. Keep the GitHub CTA card last.
+   `title`, `kind`, `role`, `text`, `tech`, `pictures` (the first is the preview),
+   and optionally `year`, `motion` (a gif or silent mp4 that replaces the first
+   picture once open), `live: { href, label }` and `code`.
+3. A `tech` name gets a logo if `TECH_LOGOS` (same file) maps it to one in
+   [src/data/logos.ts](src/data/logos.ts); otherwise it is just text.
 
 ### Add artwork to the Gallery
 1. Export as `.webp` into `public/art/`, **downscaled** — oversized sources lag

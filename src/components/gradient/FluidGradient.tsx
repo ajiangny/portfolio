@@ -23,7 +23,8 @@ import { pulseSignal } from './pulseSignal'
 import { artCloseup } from './artCloseup'
 import { WORDS } from '../hero/wordmarkGlyphs'
 import { HERO_ART, SECTION_ART, type ArtFrame } from '../../data/sectionArt'
-import { accentSignal } from '../../style/accent'
+import { DOT } from '../style/dither'
+import { ditherCell } from '../style/ditherMask'
 import { useLoadingContext } from '../../context/LoadingContext'
 
 const ORDER = SECTIONS.map((s) => s.id)
@@ -52,7 +53,7 @@ export default function FluidGradient() {
 
     // Hero nav hover preview: eased crossfade toward the hovered section's
     // palette while Hero holds the viewport centre. `hoverDestId` persists
-    // through the fade-out so leaving a blob eases back to Hero, not snaps, and
+    // through the fade-out so leaving an entry eases back to Hero, not snaps, and
     // `hoverPal` eases between destinations as the pointer slides along the nav.
     let hoverStrength = 0
     let hoverDestId: string | null = null
@@ -126,6 +127,20 @@ export default function FluidGradient() {
           tctx.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k)
           tctx.fill(c.p)
         }
+        // Coming in (HeroWordmark.tsx): only the dots lit so far.
+        const form = Number(g.dataset.form ?? 1)
+        if (form < 1) {
+          const dots = tctx.createPattern(ditherCell(form), 'repeat')
+          if (dots) {
+            tctx.setTransform(k * DOT, 0, 0, k * DOT, 0, 0)
+            tctx.globalAlpha = 1
+            tctx.imageSmoothingEnabled = false
+            tctx.globalCompositeOperation = 'destination-in'
+            tctx.fillStyle = dots
+            tctx.fillRect(0, 0, w, h)
+            tctx.globalCompositeOperation = 'source-over'
+          }
+        }
         drew = true
       }
       if (drew || textWasDrawn) scene.markTextDirty()
@@ -157,14 +172,7 @@ export default function FluidGradient() {
       }
     }
 
-    // Projects colour coding: the Projects ink eases toward the accent of the
-    // card in view (style/accent.ts), and back to graphite when there is none.
-    const PROJECTS = SECTION_PALETTES.projects
-    let projInk = PROJECTS.ink
-
     function paletteNow() {
-      projInk = lerp3(projInk, accentSignal.rgb ?? PROJECTS.ink, 0.08)
-      const palettes = { ...SECTION_PALETTES, projects: { ...PROJECTS, ink: projInk } }
       const centerY = h / 2
       const rects = ORDER.map((id) => {
         const el = document.getElementById(id)
@@ -172,7 +180,7 @@ export default function FluidGradient() {
         const r = el.getBoundingClientRect()
         return { top: r.top, bottom: r.bottom, height: r.height }
       })
-      const pal = selectPalette(rects, centerY, ORDER, palettes, GRADIENT.SEAM_FADE)
+      const pal = selectPalette(rects, centerY, ORDER, SECTION_PALETTES, GRADIENT.SEAM_FADE)
 
       // Hover preview only while Hero (section 0) holds the centre, so it can't
       // bleed into other sections. hoverSignal.section is the destination
@@ -199,6 +207,7 @@ export default function FluidGradient() {
         base0: lerp3(pal.base0, hoverPal.base0, hoverStrength),
         base1: lerp3(pal.base1, hoverPal.base1, hoverStrength),
         ink: lerp3(pal.ink, hoverPal.ink, hoverStrength),
+        dye: pal.dye,
         energy: pal.energy, // hover only fires on Hero, so keep Hero's stir
       }
     }

@@ -72,6 +72,7 @@ uniform vec2 uHold;     // how much of each frame's outline is still grains
 uniform float uTime;
 uniform float uDpr;
 uniform float uAlpha;
+uniform float uInk;     // 1: ink dots for the dark parts, for a light page
 const float TRAVEL = 0.6; // share of the whole one grain spends moving
 out float vAlpha;
 
@@ -94,7 +95,7 @@ void main() {
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
   gl_PointSize = 0.0;
   vAlpha = 0.0;
-  if (lum <= bayer8(g) + 0.02) return;
+  if (uInk > 0.5 ? lum >= bayer8(g) : lum <= bayer8(g) + 0.02) return;
 
   float a = hash(g + 3.7);
   float b = hash(g.yx + 91.3);
@@ -140,8 +141,9 @@ void main() {
 const GRAIN_FRAG = `#version 300 es
 precision highp float;
 in float vAlpha;
+uniform float uInk;
 out vec4 o;
-void main() { o = vec4(vec3(0.933, 0.925, 0.906) * vAlpha, vAlpha); }
+void main() { o = vec4(mix(vec3(0.933, 0.925, 0.906), vec3(0.055, 0.055, 0.063), uInk) * vAlpha, vAlpha); }
 `
 
 const PIC_VERT = `${COMMON}
@@ -160,7 +162,7 @@ uniform float uAlpha;
 uniform vec3 uShadow;   // y offset, blur, alpha
 uniform float uDots;    // 1: the picture is dither dots itself, and they stay on its grid
 uniform float uCoarse;  // 1: breaks into dither where it bends hardest
-uniform float uEdge;    // 1: a hairline of ink around the print
+uniform float uEdge;    // how dark the hairline round the print is
 in vec2 vLocal;
 out vec4 o;
 
@@ -199,7 +201,7 @@ void main() {
   a = max(g.a, min(a, max(col.r, col.b)));
 
   vec2 e = uSize * 0.5 - abs(l);
-  col *= 1.0 - 0.25 * (1.0 - step(1.0, min(e.x, e.y))) * g.a * uEdge;
+  col *= 1.0 - (1.0 - step(1.0, min(e.x, e.y))) * g.a * uEdge;
 
   // The picture fills in cell by cell, in its own grid.
   vec2 own = floor((l + uSize * 0.5) / uCell);
@@ -271,6 +273,8 @@ export interface Picture {
   /** Part of the page, not a print: `dots` for one already in dither dots,
    *  `whole` for one that never breaks into them. */
   onPage?: 'whole' | 'dots'
+  /** On a light page: its grains are ink, and so is the line round it. */
+  ink?: boolean
 }
 
 export interface Trail { data: Float32Array; count: number }
@@ -278,8 +282,8 @@ export interface Trail { data: Float32Array; count: number }
 export interface WallScene {
   resize: (w: number, h: number, dpr: number) => void
   upload: (bitmap: ImageBitmap) => WebGLTexture | null
-  /** The same for a canvas; pass the texture back to refresh it. `sharp`: whole pixels only. */
-  uploadCanvas: (canvas: HTMLCanvasElement, texture: WebGLTexture | null, sharp: boolean) => WebGLTexture | null
+  /** The same for a canvas or a playing video; pass the texture back to refresh it. `sharp`: whole pixels only. */
+  uploadCanvas: (canvas: HTMLCanvasElement | HTMLVideoElement, texture: WebGLTexture | null, sharp: boolean) => WebGLTexture | null
   /** Pictures back to front. */
   draw: (pictures: Picture[], outlines: Outline[], trail: Trail, time: number) => void
   dispose: () => void
@@ -406,6 +410,7 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           } else if (r.kind === 'place') {
             gl.uniform4f(grains.at('uOther'), r.x, r.y, r.w, r.h)
           }
+          gl.uniform1f(grains.at('uInk'), p.ink ? 1 : 0)
           gl.uniform1f(grains.at('uTime'), time)
           gl.drawArrays(gl.POINTS, 0, gw * gh)
         }
@@ -417,7 +422,7 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           gl.uniform3f(pics.at('uShadow'), p.shadow.y, p.shadow.blur, p.shadow.a)
           gl.uniform1f(pics.at('uDots'), p.onPage === 'dots' ? 1 : 0)
           gl.uniform1f(pics.at('uCoarse'), p.onPage ? 0 : 1)
-          gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : 1)
+          gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : p.ink ? 0.92 : 0.25)
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         }
       }

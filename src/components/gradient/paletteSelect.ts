@@ -15,6 +15,8 @@ export interface SelectedPalette {
   base1: Vec3
   ink: Vec3
   energy: number
+  /** How much of the liquid shows, 0..1. */
+  dye: number
 }
 
 /**
@@ -53,5 +55,6 @@ export function selectPalette(
     base1: lerp3(cur.base[1], nxt.base[1], mix),
     ink: lerp3(cur.ink, nxt.ink, mix),
     energy: curE + (nxtE - curE) * mix,
+    dye: (cur.dye ?? 1) + ((nxt.dye ?? 1) - (cur.dye ?? 1)) * mix,
   }
 }

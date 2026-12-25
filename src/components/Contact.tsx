@@ -4,13 +4,13 @@
  * Minimal close to the site: one row (mail / socials, each on a
  * single line — stacked on mobile) sitting just above the Hero wordmark,
  * reused full-bleed at the bottom with its same elastic per-letter repulsion
- * and ink-dissolve entrance, just its quiet echo here. Chanel and Coco form
+ * and dither entrance. Chanel and Coco form
  * and roam the floor in front of it. Background-transparent — the site-wide fluid gradient shows
  * through.
  */
 import { useCallback, useRef } from 'react'
 import { useInView } from 'framer-motion'
-import InkReveal from './InkDissolve'
+import DitherReveal from './style/DitherReveal'
 import HeroWordmark from './hero/HeroWordmark'
 import { LINE } from './hero/wordmarkGlyphs'
 import Dogs, { type Cue } from './about/Dogs'
@@ -37,15 +37,15 @@ export default function Contact() {
       {/* ── Bottom stack — mail / socials row, then signature wordmark ── */}
       <div className="relative mt-auto" style={{ zIndex: 2 }}>
         <div className="flex flex-col items-center gap-2 lg:flex-row lg:items-start lg:justify-between lg:gap-6 pb-6 md:pb-8 px-6 text-center lg:text-left">
-          <InkReveal margin="0px" delay={0.05} duration={1.2} maxScale={30} maxBlur={8} className="font-sans text-ink/70 text-label lg:whitespace-nowrap">
+          <DitherReveal className="font-sans text-ink/70 text-label lg:whitespace-nowrap">
             Mail to{' '}
             <a href={`mailto:${CONTACT_EMAIL}`} className="text-ink underline underline-offset-2 hover:text-ink/60 ca-hover transition-colors">
               {CONTACT_EMAIL}
             </a>
             {' '}for collaboration
-          </InkReveal>
+          </DitherReveal>
 
-          <InkReveal margin="0px" delay={0.1} duration={1.2} maxScale={30} maxBlur={8} className="font-sans text-ink/70 text-label lg:whitespace-nowrap lg:text-right">
+          <DitherReveal delay={0.1} className="font-sans text-ink/70 text-label lg:whitespace-nowrap lg:text-right">
             Connect on{' '}
             {SOCIALS.map((s, i) => (
               <span key={s.label}>
@@ -55,7 +55,7 @@ export default function Contact() {
                 {i < SOCIALS.length - 2 ? ', ' : i === SOCIALS.length - 2 ? ', or ' : ''}
               </span>
             ))}
-          </InkReveal>
+          </DitherReveal>
         </div>
 
         {/* Wordmark — same component as Hero, full interactivity kept. Height is

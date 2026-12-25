@@ -2,6 +2,7 @@
 
 export const DOT = 2          // css px, as GRADIENT.DITHER_CSS_PX
 export const BONE = '#eeece7' // --color-cream
+export const INK = '#0e0e10'
 
 /** The background's 8×8 Bayer matrix: a dot's threshold, 0..1. */
 export function bayer(x: number, y: number) {

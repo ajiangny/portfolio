@@ -18,15 +18,17 @@ export interface SectionPalette {
   base: [Vec3, Vec3]
   ink: Vec3
   energy: number
+  /** How much of the liquid shows, 0..1 (default 1). The artwork stays. */
+  dye?: number
 }
 
 // Monochrome "sterling" palettes: bone-white sections with graphite ink, and
 // black sections with silver ink. Colour only enters through the chromatic
-// aberration fringes (and a project's own accent on the Projects ink).
+// aberration fringes. Projects is a still, clean ground for its list.
 export const SECTION_PALETTES: Record<string, SectionPalette> = {
   hero: { base: [rgb(240, 238, 233), rgb(234, 232, 227)], ink: rgb(70, 70, 76), energy: 1.0 },
   about: { base: [rgb(30, 30, 33), rgb(10, 10, 11)], ink: rgb(150, 152, 160), energy: 0.32 },
-  projects: { base: [rgb(240, 238, 233), rgb(234, 232, 227)], ink: rgb(120, 120, 126), energy: 0.18 },
+  projects: { base: [rgb(240, 238, 233), rgb(234, 232, 227)], ink: rgb(120, 120, 126), energy: 0.18, dye: 0 },
   gallery: { base: [rgb(16, 16, 18), rgb(4, 4, 5)], ink: rgb(120, 122, 130), energy: 0.34 },
   contact: { base: [rgb(238, 236, 231), rgb(230, 228, 223)], ink: rgb(70, 70, 76), energy: 0.5 },
 }

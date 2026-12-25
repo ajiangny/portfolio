@@ -45,8 +45,8 @@ export const SECTION_ART: Record<string, ArtFrame> = {
   // The one lit eye. It and the gallery's bust sit
   // clear of the name, for when the nav previews them over the hero.
   about: { src: '/art/art1.webp', focus: [0.6, 0.37], at: [0.3, 0.77], zoom: 0.6 },
-  // A pen sketch at full speed; its lines stay legible round the cards.
-  projects: { src: '/art/art15.webp', focus: [0.5, 0.52], at: [0.5, 0.5], zoom: 1 },
+  // A pen sketch at full speed, faint enough to read a list over.
+  projects: { src: '/art/art15.webp', focus: [0.5, 0.52], at: [0.5, 0.5], zoom: 1, strength: 0.4 },
   // A white bust on black, like a piece in a dark room.
   gallery: { src: '/art/art7.webp', focus: [0.6, 0.42], at: [0.84, 0.32], zoom: 0.72 },
   // Company round a campfire.

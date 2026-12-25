@@ -28,7 +28,7 @@ import {
   AnimatePresence, useReducedMotion, type MotionValue,
 } from 'framer-motion'
 import useScrollTimeline from '../hooks/useScrollTimeline'
-import useInkFilter from '../hooks/useInkFilter'
+import DitherReveal from './style/DitherReveal'
 import { useLenisContext } from '../context/LenisContext'
 import useMediaQuery from '../hooks/useMediaQuery'
 import GalleryLightbox from './gallery/GalleryLightbox'
@@ -370,13 +370,9 @@ export default function Gallery() {
   const layerEntryO = useTransform(gapProgress, [0, 0.05], [0, 1])
   const layerOpacity = useTransform([layerEntryO, layerExitO], ([inO, outO]: number[]) => inO * outO)
 
-  // Section reveal/exit = ink dissolve (shared filter): settled (t=1) only
-  // between entry and exit, so the stage dissolves IN through resolving ink
-  // on the way from Projects and dissolves back OUT the same way on the way
-  // to Contact, instead of just fading.
-  const reduceMotion = useReducedMotion()
-  const inkT = useTransform([revealRaw, layerExitO], ([r, o]: number[]) => r * o)
-  const { defs: inkDefs, filter: inkFilter } = useInkFilter(inkT, { maxScale: 60, maxBlur: 8, octaves: 2 })
+  // The stage fills in through the site's dots on the way from Projects, and
+  // goes the same way towards Contact.
+  const stageT = useTransform([revealRaw, layerExitO], ([r, o]: number[]) => r * o)
   // The stage layer is position:fixed and always mounted, so when invisible
   // it must also be visibility:hidden — pointer-events:none alone is undone
   // by interactive children (draggable pieces re-enable pointer events,
@@ -501,9 +497,9 @@ export default function Gallery() {
       >
         <motion.div
           className="gallery-stage-viewport"
-          style={{ pointerEvents: stagePointerEvents, filter: reduceMotion ? 'none' : inkFilter }}
+          style={{ pointerEvents: stagePointerEvents }}
         >
-          {inkDefs}
+        <DitherReveal t={stageT} className="absolute inset-0">
           {isMobile ? (
             <div className="gallery-stage-scroller">
               <div
@@ -529,6 +525,7 @@ export default function Gallery() {
           <motion.p className="gallery-hint" style={{ opacity: hintOpacity }}>
             {isMobile ? 'Drag the prints, or swipe to see more' : 'Drag the prints around'}
           </motion.p>
+        </DitherReveal>
         </motion.div>
       </motion.div>
 

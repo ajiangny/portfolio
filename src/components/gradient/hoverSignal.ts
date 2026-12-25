@@ -1,4 +1,4 @@
-// hoverSignal.ts — tiny shared channel for the Hero nav-blob hover preview.
+// hoverSignal.ts — tiny shared channel for the nav's hover preview over the Hero.
 //
 // Hero writes the hovered destination's SECTIONS index (1=About … 4=Contact,
 // or -1 when nothing is hovered); FluidGradient reads it each frame and, while

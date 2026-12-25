@@ -28,41 +28,17 @@ functions, with the same two env vars set in the dashboard.
 
 ## Motion: the ink dissolve system
 
-Section and card reveals share one effect: an **ink dissolve**. An SVG filter — fractal-noise turbulence
-feeding a displacement map (max→0) plus a gaussian blur (max→0) — resolves as
-a `t` value runs 0→1, while opacity leads in the first ~12% of the settle.
-Content reads as ink settling onto the page. The loading screen and the page
-transition have their own effects (below).
+Things appear through the site's **dither**: the 8×8 Bayer matrix on a 2px grid,
+filling in one more dot of each cell at a time.
 
-### Primitives
+| File | Use |
+| --- | --- |
+| `src/components/style/DitherReveal.tsx` | Wrapper: drive it with `t` or `on`, or let it run once on scroll-into-view. Projects, Gallery's stage, Contact. |
+| `src/components/style/ditherMask.ts` | The masks behind it, for any element (the wordmark). |
+| `src/components/about/ditherLine.ts` | A line of text that dissolves into another. |
+| `src/components/about/inkMask.ts` | The About tiles, soaking in. |
 
-| File                             | Mode     | Use                                                                                                                                                                              |
-| -------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/hooks/useInkFilter.tsx`     | scrubbed | Returns `{ defs, filter }`; drive `t` (a Framer `MotionValue`, 0 hidden → 1 settled) from scroll progress. Render `defs` anywhere near the element, put `filter` on its `style`. |
-| `src/components/InkDissolve.tsx` | one-shot | `<InkReveal>` wrapper; fires once on scroll-into-view. Props: `duration`, `delay`, `margin`, `maxScale`, `maxBlur`, `octaves`.                                                   |
-
-Both scrubbed primitives drop the filter to `none` outside `(0,1)` — settled
-elements regain descendant `backdrop-filter` (glass tiles) and pure-compositor
-rendering; hidden elements cost nothing. Reduced motion gets a plain fade, no
-filter, on every one of them.
-
-Tuning rule of thumb: full sections use the defaults (`maxScale` 70, `maxBlur`
-10, 4 octaves); smaller elements scale down (bento tiles
-50/8/3, hero eyebrow 30/8) so type stays legible and filters stay cheap.
-
-### Where it's applied
-
-- **Hero** — `PORTFOLIO 2026` eyebrow, one-shot on load.
-- **About bento** (`AboutBento`) — tiles ink-dissolve into place, staggered,
-  scrubbed by section progress.
-- **Spotify tile** — transport buttons use blur+fade (the ink treatment at
-  icon scale, where turbulence reads as noise).
-- **Projects / Contact** — `<InkReveal>` around the section content.
-- **Gallery** — ONE stage-wide filter scrubbed by the seam progress; the
-  staggered pieces drift in through resolving ink.
-
-Perf note: SVG filters rasterize on the CPU. If low-end devices drop frames,
-lower `octaves`/`maxScale` first.
+There is no mask at rest. Reduced motion gets a plain fade.
 
 The About art wall forms from dither grains in WebGL instead; see
 [ARCHITECTURE.md](ARCHITECTURE.md).

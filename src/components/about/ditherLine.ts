@@ -9,10 +9,8 @@ import { bayer, BONE, DOT } from '../style/dither'
 const SWEEP = 0.55 // of the change, between the line's start and its end
 const SPLIT = 0.5  // dots red and cyan part by, half-way; more would pull thin letters apart
 
-const [R, G, B] = [1, 3, 5].map((i) => parseInt(BONE.slice(i, i + 2), 16))
-
 export interface DitherLine {
-  show(text: string, still: boolean): void
+  show(text: string, still: boolean, italic?: boolean): void
   destroy(): void
 }
 
@@ -20,27 +18,33 @@ interface Options {
   align?: 'left' | 'center'
   /** How long a change takes. */
   ms?: number
+  /** On a light page, INK. */
+  color?: string
 }
 
-export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms = 1000 }: Options = {}): DitherLine {
+export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms = 1000, color = BONE }: Options = {}): DitherLine {
   const ctx = canvas.getContext('2d')
   const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const [R, G, B] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+  const light = R + G + B > 380
   let from = ''
   let to = ''
+  let fromItalic = false
+  let toItalic = false
   let start = 0
   let raf = 0
   let changing = false
   let sheet: { w: number; h: number; a: Uint8ClampedArray; b: Uint8ClampedArray; image: ImageData; starts: number; ends: number } | null = null
 
   /** Set the text in the canvas's own CSS font, smaller only if it wouldn't fit. */
-  const write = (c: CanvasRenderingContext2D, text: string, w: number, h: number, dpr: number) => {
+  const write = (c: CanvasRenderingContext2D, text: string, italic: boolean, w: number, h: number, dpr: number) => {
     const css = getComputedStyle(canvas)
-    const set = (px: number) => { c.font = `${css.fontWeight} ${px}px ${css.fontFamily}` }
+    const set = (px: number) => { c.font = `${italic ? 'italic ' : ''}${css.fontWeight} ${px}px ${css.fontFamily}` }
     const px = parseFloat(css.fontSize) * dpr
     set(px)
     const wide = c.measureText(text).width
     if (wide > w) set((px * w) / wide)
-    c.fillStyle = BONE
+    c.fillStyle = color
     c.textBaseline = 'middle'
     const ink = Math.min(wide, w)
     const x = align === 'center' ? Math.round((w - ink) / 2) : 0
@@ -52,10 +56,10 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
     if (!ctx || !pen) return null
     let starts = w
     let ends = 1
-    const cover = (text: string) => {
+    const cover = (text: string, italic: boolean) => {
       pen.canvas.width = w
       pen.canvas.height = h
-      const [x0, x1] = write(pen, text, w, h, dpr)
+      const [x0, x1] = write(pen, text, italic, w, h, dpr)
       starts = Math.min(starts, x0)
       ends = Math.max(ends, x1)
       const { data } = pen.getImageData(0, 0, w, h)
@@ -63,8 +67,8 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
       for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 3]
       return out
     }
-    const a = cover(from)
-    const b = cover(to)
+    const a = cover(from, fromItalic)
+    const b = cover(to, toItalic)
     return { w, h, a, b, starts, ends, image: ctx.createImageData(w, h) }
   }
 
@@ -83,7 +87,7 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
       // Through the same canvas the change is read from, or the letters' weight would jump.
       pen.canvas.width = w
       pen.canvas.height = h
-      write(pen, to, w, h, dpr)
+      write(pen, to, toItalic, w, h, dpr)
       ctx.clearRect(0, 0, w, h)
       ctx.drawImage(pen.canvas, 0, 0)
       return
@@ -108,9 +112,10 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
           const alpha = Math.max(red, cyan)
           if (!alpha) continue
           const o = (y * w + x) * 4
-          data[o] = (R * red) / alpha
-          data[o + 1] = (G * cyan) / alpha
-          data[o + 2] = (B * cyan) / alpha
+          // Bone keeps each channel where its own copy is; ink takes it away there.
+          data[o] = light ? (R * red) / alpha : 255 - ((255 - R) * cyan) / alpha
+          data[o + 1] = light ? (G * cyan) / alpha : 255 - ((255 - G) * red) / alpha
+          data[o + 2] = light ? (B * cyan) / alpha : 255 - ((255 - B) * red) / alpha
           data[o + 3] = alpha
         }
       }
@@ -128,11 +133,13 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
   document.fonts.ready.then(redraw)
 
   return {
-    show(text, still) {
-      if (text === to) return
+    show(text, still, italic = false) {
+      if (text === to && italic === toItalic) return
       cancelAnimationFrame(raf)
       from = to
+      fromItalic = toItalic
       to = text
+      toItalic = italic
       changing = !still && !!from
       sheet = null
       start = performance.now()
