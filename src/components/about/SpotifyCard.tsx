@@ -440,7 +440,7 @@ export default function SpotifyCard() {
         <div ref={hiddenRef} style={{ position: 'absolute', width: '1px', height: '1px' }} />
       </div>
 
-      <div className="ab-tile ab-tile-hover player" role="group" aria-label="Spotify player">
+      <div className="ab-tile ab-tile-hover player" data-now={playing ? songTitle : ''} role="group" aria-label="Spotify player">
         {/* The buttons and bar beside it do the same for keyboards. */}
         <div
           className="player-disc"

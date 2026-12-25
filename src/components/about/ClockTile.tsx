@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { createClockFace, FACE_RATIO } from './clockFace'
 import { newYorkAt, weeksOf } from './newYork'
+import { readWeather } from './weather'
 
 const WEATHER_MS = 30 * 60_000
 
@@ -21,12 +22,7 @@ export default function ClockTile() {
   useEffect(() => {
     let gone = false
     const read = () => {
-      fetch('/api/weather')
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then(({ f }: { f?: unknown }) => {
-          if (!gone && typeof f === 'number') setTemp(f)
-        })
-        .catch(() => {})
+      void readWeather().then((w) => { if (!gone && w) setTemp(w.f) })
     }
     read()
     const id = window.setInterval(() => { if (!document.hidden) read() }, WEATHER_MS)
@@ -65,7 +61,7 @@ export default function ClockTile() {
   const date = new Date(Date.UTC(ny.year, ny.month, ny.day))
     .toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })
   return (
-    <div className="ab-tile ab-tile-hover clock">
+    <div className="ab-tile ab-tile-hover clock" data-now={date.split(',')[0]}>
       <p className="sr-only">
         {`${ny.hour}:${ny.minute} ${ny.half}`}
       </p>

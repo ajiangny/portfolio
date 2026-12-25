@@ -123,7 +123,7 @@ export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
   const level = levelOf(month === null ? total : totals[month])
 
   return (
-    <div className="ab-tile ab-tile-hover bonsai">
+    <div className="ab-tile ab-tile-hover bonsai" data-now={`${year} ${total}`}>
       <div className="bonsai-head">
         <div>
           <p className="ab-tagline-text bonsai-tagline" data-warp="type">{TAGLINE}</p>

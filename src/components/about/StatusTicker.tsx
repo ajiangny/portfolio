@@ -23,13 +23,17 @@ export default function StatusTicker() {
     const line = createDitherLine(canvas)
     let i = 0
     let seen = false
-    line.show(STATUS_ITEMS[0].value, true)
+    const show = (at: number, now: boolean) => {
+      line.show(STATUS_ITEMS[at].value, now)
+      canvas.closest<HTMLElement>('.status')!.dataset.now = STATUS_ITEMS[at].value // for the dogs (dogPlaces.ts)
+    }
+    show(0, true)
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting })
     io.observe(canvas)
     const id = window.setInterval(() => {
       if (still || pausedRef.current || !seen || document.hidden) return
       i = (i + 1) % STATUS_ITEMS.length
-      line.show(STATUS_ITEMS[i].value, false)
+      show(i, false)
     }, ROTATE_MS)
     return () => { window.clearInterval(id); io.disconnect(); line.destroy() }
   }, [still])

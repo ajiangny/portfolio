@@ -9,7 +9,8 @@
  * that shape is painted into the nav's own [data-cursor-goo] path, solid and
  * under the type. With the value "outline" (the bonsai's months) the drop opens
  * into a liquid line round the target's first child, leaving what is inside as it is;
- * with "blend" (its years) it is a solid pill that inverts the type itself. On the
+ * with "blend" (its years) it is a solid pill that inverts the type itself, and with
+ * "fill" (what a dog can be asked) the same, exactly the target's size. On the
  * Spotify player, "disc" (buttons) is the same but round, "ring" (the record) a
  * liquid rim round the target that the drop runs into at the edge, and "bead"
  * (the bars) a strand from [data-cursor-thumb] to the drop, which keeps to the bar. 
@@ -145,7 +146,9 @@ export default function Cursor() {
       last = now
       const px = x.get()
       const py = y.get()
-      const target = mode.current.pill?.isConnected ? mode.current.pill : null
+      // It may also go from under a pointer that is not moving (a dog's bubbles, once one is chosen).
+      const pointed = mode.current.pill
+      const target = pointed?.isConnected && pointed.checkVisibility?.({ visibilityProperty: true }) !== false ? pointed : null
 
       // A dog may walk or leap out from under a pointer that is not moving.
       const named = target ? undefined : mode.current.label?.isConnected ? mode.current.label.getBoundingClientRect() : undefined
@@ -226,7 +229,7 @@ export default function Cursor() {
           y: b.top + b.height / 2,
           hw: Math.abs(tx - drops[0].x) / 2 + BEAD.LINE,
           hh: BEAD.LINE,
-        } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
+        } : on === 'fill' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2, hh: b.height / 2 } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
           x: b.left + b.width / 2,
           y: b.top + b.height / 2,
           hw: outline ? b.width / 2 + OUTLINE.PAD : seal || b.width / 2 - PILL_INSET,

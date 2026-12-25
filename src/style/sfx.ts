@@ -54,6 +54,12 @@ function audio() {
   return ctx
 }
 
+/** Where recorded sounds (dogSounds.ts) play, under the same switch and volume. */
+export function output() {
+  const c = audio()
+  return c && master ? { ctx: c, out: master } : null
+}
+
 export function isSoundOn() { return enabled }
 
 /** The site's one sound switch. `passing`: on for this visit only, and without the cue. */

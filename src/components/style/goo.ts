@@ -49,20 +49,21 @@ const CASES: number[][] = [
 ]
 
 /** SVG path data of the merged outline, relative to (ox, oy). */
-export function gooPath(drops: Drop[], pill: Pill | null, ox = 0, oy = 0, melt = MELT): string {
+export function gooPath(drops: Drop[], pill: Pill | Pill[] | null, ox = 0, oy = 0, melt = MELT): string {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   const grow = (x: number, y: number, rx: number, ry: number) => {
     x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx)
     y0 = Math.min(y0, y - ry); y1 = Math.max(y1, y + ry)
   }
   for (const d of drops) grow(d.x, d.y, d.r, d.r)
-  if (pill) grow(pill.x, pill.y, pill.hw, pill.hh)
+  const pills = Array.isArray(pill) ? pill : pill ? [pill] : []
+  for (const p of pills) grow(p.x, p.y, p.hw, p.hh)
   const pad = MELT / 4 + 4
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
 
   // Fine enough for a round dot, coarser for a long stroke (~5k samples).
   // A rim has to be sampled finer than it is thick.
-  const step = Math.min(Math.max(1.5, Math.sqrt(((x1 - x0) * (y1 - y0)) / 5000)), Math.max(1, (pill?.band ?? Infinity) / 2))
+  const step = Math.min(Math.max(1.5, Math.sqrt(((x1 - x0) * (y1 - y0)) / 5000)), Math.max(1, (pills[0]?.band ?? Infinity) / 2))
   const cols = Math.ceil((x1 - x0) / step) + 1
   const rows = Math.ceil((y1 - y0) / step) + 1
   const f = new Float32Array(cols * rows)
@@ -70,8 +71,9 @@ export function gooPath(drops: Drop[], pill: Pill | null, ox = 0, oy = 0, melt =
     for (let i = 0; i < cols; i++) {
       const x = x0 + i * step
       const y = y0 + j * step
-      const d = trail(drops, x, y)
-      f[j * cols + i] = pill ? smin(d, capsule(pill, x, y), melt) : d
+      let d = trail(drops, x, y)
+      for (const p of pills) d = smin(d, capsule(p, x, y), melt)
+      f[j * cols + i] = d
     }
   }
 

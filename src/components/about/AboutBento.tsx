@@ -23,7 +23,7 @@ import {
   type MotionValue,
 } from 'framer-motion'
 import useMediaQuery from '../../hooks/useMediaQuery'
-import useInkFilter from '../../hooks/useInkFilter'
+import { INK_STEPS, INK_TILE, inkStep, warmInk } from './inkMask'
 import { BUILD, DOGS_OUT, PHOTO, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
@@ -32,15 +32,15 @@ import ClockTile from './ClockTile'
 import BioTile from './BioTile'
 import TechTile from './TechTile'
 import SocialTile from './SocialTile'
+import PhotoEdge from './PhotoEdge'
 import Dogs, { type Cue } from './Dogs'
 import { useTransitionContext } from '../../context/TransitionContext'
 import { BIO_PARAGRAPHS } from '../../data/aboutData'
 
 // ── Staggered assembly wrapper — transparent grid child, driven by `build` ───
-// Each tile INK-DISSOLVES into place (shared InkDissolve filter: opacity leads,
-// turbulence displacement + blur settle to 0 across the window), matching the
-// gallery cards. The filter drops to 'none' at rest, restoring the tiles'
-// glass backdrop-blur once settled.
+// Each tile soaks in as ink: drops spread through it in dither dots (inkMask.ts)
+// with a few loose red and cyan ones running ahead. No mask is left at rest,
+// which gives the tiles their glass back.
 
 interface AssembleProps {
   build: MotionValue<number>
@@ -54,13 +54,44 @@ function Assemble({ build, turn, area, children }: AssembleProps) {
   const reduce = useReducedMotion()
   const start = turn * BUILD.STEP
   const t = useTransform(build, (b) => 1 - (1 - through(b, [start, start + BUILD.SPAN])) ** 2)
-  const { defs, filter } = useInkFilter(t, { maxScale: 50, maxBlur: 8, octaves: 3 })
-  const opacity = useTransform(t, [0, 0.3], [0, 1])
+  const inkRef = useRef<HTMLDivElement | null>(null)
+  const edgeRef = useRef<HTMLDivElement | null>(null)
+  const opacity = useTransform(t, (v) => (reduce ? v : v > 0 ? 1 : 0))
+
+  useEffect(() => {
+    const ink = inkRef.current
+    const edge = edgeRef.current
+    if (!ink || !edge || reduce) return
+    warmInk()
+    // Not the same blots in every tile
+    const from = `${turn * 80}px ${turn * 112}px`
+    for (const [el, kind] of [[ink, 'mask'], [edge, 'background']] as const) {
+      el.style.setProperty(`${kind}-position`, from)
+      el.style.setProperty(`${kind}-size`, `${INK_TILE}px ${INK_TILE}px`)
+    }
+    let was = -1
+    const draw = (v: number) => {
+      const i = v >= 1 ? INK_STEPS : Math.min(INK_STEPS - 1, Math.floor(v * INK_STEPS))
+      if (i === was) return
+      was = i
+      const between = i < INK_STEPS ? inkStep(i) : undefined
+      ink.style.setProperty('mask-image', between?.ink ?? 'none')
+      edge.style.setProperty('background-image', between?.edge ?? 'none')
+    }
+    draw(t.get())
+    const off = t.on('change', draw)
+    return () => {
+      off()
+      ink.style.removeProperty('mask-image')
+      edge.style.removeProperty('background-image')
+    }
+  }, [t, turn, reduce])
+
   return (
     // data-frame: where ArtWall's grains draw this tile's outline, and when they let go
-    <motion.div className={area} data-frame={start} style={{ opacity, filter: reduce ? 'none' : filter }}>
-      {defs}
-      {children}
+    <motion.div className={`${area} relative`} data-frame={start} style={{ opacity }}>
+      <div ref={inkRef} className="ink-in">{children}</div>
+      <div ref={edgeRef} className="ink-edge" aria-hidden="true" />
     </motion.div>
   )
 }
@@ -212,9 +243,10 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
       </motion.div>
     </div>
 
-    {/* Over ArtWall (6), which draws the photo */}
+    {/* Over ArtWall (6), which draws the photo: its edge, and the dogs */}
     <div className="dog-layer" style={{ zIndex: 7 }}>
       <motion.div ref={dogLayerRef} className="dog-layer text-cream" style={{ y: panY }}>
+        <PhotoEdge src="/art/profile.webp" progress={progress} tileRef={profileTileRef} />
         <Dogs frames={dogFrames} cue={dogCue} scale={isMobile ? 1.25 : snug ? 1.5 : 2} layerRef={dogLayerRef} />
       </motion.div>
     </div>

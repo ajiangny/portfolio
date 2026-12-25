@@ -142,6 +142,10 @@ export function duck(on: boolean) {
   follow()
 }
 
+/** Is there anything to dance to? */
+export const isMusicOn = () =>
+  isSoundOn() && !away && musicVolume.get() > 0 && (ducked || (!!el && !el.paused && wanted()))
+
 /** Pressing play on the player with the sound off turns it on, but only for the player. */
 export function soundForPlayer() {
   if (isSoundOn()) return

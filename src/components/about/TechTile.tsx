@@ -61,7 +61,7 @@ export default function TechTile({ shown }: { shown: boolean }) {
   const named = over ?? last
 
   return (
-    <div className="ab-tile ab-tile-hover tech">
+    <div className="ab-tile ab-tile-hover tech" data-now={shown ? LOGOS[cells[named]].label : ''}>
       <div className="tech-grid" role="group" aria-label="Tech stack" onPointerLeave={leave}>
         {cells.map((id, i) => (
           <button

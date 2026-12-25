@@ -152,7 +152,8 @@ The wall is one WebGL2 canvas (`wallScene.ts`), fixed to the screen until About
 pins; layout and timing are in `wallLayout.ts`. A mouse drags the pictures like
 wet ink with red/cyan fringes: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
 and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
-its tile; phones hand over to the tile's `<img>`. The rest of the finished page
+its tile; phones hand over to the tile's `<img>`. The photo's edge there stays in
+grains until the cursor is on it (`PhotoEdge.tsx`, `edgeDots.ts`: a 2D canvas over this one). The rest of the finished page
 bends too (`pageWarp.ts`): while the cursor's trail is near, the canvas draws the
 tiles' outlines and the `data-warp` elements and hides the page's own for that
 moment. The tree (`dots`) and the record (`bend`) bend; the large lettering
@@ -188,6 +189,27 @@ one are stood on. A `data-floor` element in a frame (the
 bonsai's months) is ground instead of its lower edge. Frames, and the links they
 shouldn't stop in front of, are measured from the page. Sheets: `public/animation/<dog>/`, eight frames facing
 right, feet on the lowest row; sizes in `DOGS` in `Dogs.tsx`.
+Left alone they nap (sooner when the visitor is still), dance while `isMusicOn()`
+(`style/music.ts`) and play catch: `dogGame.ts` moves the ball and tells both dogs what
+to do while `playing` is set (tests in `test/dogGame.test.mjs`), `dogBall.ts` draws it as a dithered ball made of loose dots.
+A ball nobody wants crumbles after `LIE_S`.
+Clicking a dog makes it wait (`attend`, `busy`) and pulls its name apart into three
+bubbles (`dogBubble.ts`, real buttons in the dogs' layer): **Play** brings the ball
+(`summon`), **Feed** drops something to eat (`dogFood.ts` moves it, `dogDish.ts` draws
+it, art in `public/animation/dog-food.png`), **Talk** says something about right now
+(`dogThoughts.ts`: weather from `weather.ts`, hour, music, last meal). They also comment on
+what they ate, and every so often one remarks on something by itself (`remark` in
+`Dogs.tsx`) and the other may answer; half of those are about the frame it is in
+(`dogPlaces.ts`, from what the tile has in `data-now`), as is the first after being put
+down in a new one; never while the visitor is away or a game is on. The words are
+written in step with a babble voice (`dogBabble.ts`, ported from Burrow & Blade: one clip
+per letter). `style/dogSounds.ts` plays that and the barks (`public/audio/dogs/`) through
+`sfx.ts`, so only with Sound on. Tests: `test/dogTalk.test.mjs`.
+The visitor can throw the ball too, and pet a dog by rubbing it. `dogMarks.ts` draws the
+z's, notes and hearts.
+
+**Tiles soaking in**: `Assemble` masks each tile with `inkMask.ts`, one small seamless
+set of ink-blot images with a dithered edge, stepped by `build`; no mask at rest.
 
 ### Projects (`Projects.tsx`, `projects/ProjectCard.tsx`)
 Normal-flow section (no pinning). "Selected Projects" heading + one glass card

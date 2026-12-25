@@ -322,9 +322,15 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .bonsai-ink[data-ink='3'] { background: repeating-conic-gradient(var(--color-cream) 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
 .bonsai-ink[data-ink='4'] { background: var(--color-cream); }
 
+/* ── Tiles soaking in (Assemble in AboutBento.tsx, inkMask.ts) ── */
+.ink-in { height: 100%; image-rendering: pixelated; }
+.ink-in > * { image-rendering: auto; }
+.ink-edge { position: absolute; inset: 0; pointer-events: none; image-rendering: pixelated; }
+
 /* ── Chanel and Coco (Dogs.tsx) ────────────────────────
    Each button is just the body, so the empty space round it stays clickable. */
 .dog-layer { position: absolute; inset: 0; pointer-events: none; }
+.photo-edge { position: absolute; image-rendering: pixelated; max-width: none; }
 .dog {
   position: absolute;
   left: 0;
@@ -350,6 +356,53 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .dog [data-sheet] i { display: block; height: 100%; background-size: 100% 100%; image-rendering: pixelated; }
 .holding-dog, .holding-dog * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .holding-dog.has-custom-cursor, .holding-dog.has-custom-cursor * { cursor: none; }
+.dog-ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+}
+/* Its middle is at the element's corner, with room round it to grab. */
+.dog-ball::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; }
+.dog-ball canvas { position: absolute; pointer-events: none; transform: translate(-50%, -50%); image-rendering: pixelated; max-width: none; }
+.dog-food { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.dog-food canvas { position: absolute; transform: translate(-50%, -50%); image-rendering: pixelated; max-width: none; }
+/* What a dog can be asked, and what it says (dogBubble.ts): it hangs from the dog's head. */
+.dog-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--color-ink);
+  font: 500 13px/18px var(--font-sans);
+}
+.dog-bubble svg { position: absolute; overflow: visible; }
+.dog-bubble path { fill: var(--color-cream); stroke: var(--color-ink); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.dog-bubble p { position: absolute; width: max-content; max-width: 200px; text-align: center; text-wrap: balance; opacity: 0; }
+.dog-bubble p span + span { opacity: 0; }
+.dog-bubble button {
+  position: absolute;
+  visibility: hidden;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.dog-bubble button::before { content: ''; position: absolute; inset: -8px -3px; } /* room for a finger */
+.dog-bubble[data-mode='menu'] button:not([hidden]) { visibility: visible; pointer-events: auto; }
+.dog-bubble button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -5px; }
+@media (hover: hover) { html:not(.has-custom-cursor) .dog-bubble button:hover { background: var(--color-ink); color: var(--color-cream); } }
 @keyframes dog-sheet { to { transform: translateX(-100%); } }
 
 @media (max-width: 767px) {
