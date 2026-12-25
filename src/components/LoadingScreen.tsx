@@ -236,8 +236,8 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
           className="on-bone"
           style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, opacity: logoOpacity }}
         >
-          <span className="font-mono" style={{ fontSize: 'var(--text-label)', color: 'var(--color-text)' }}>
-            {loaded && !chosen ? 'ready when you are' : 'loading'}
+          <span className="font-sans" style={{ fontSize: 'var(--text-label)', color: 'var(--color-text)' }}>
+            {loaded && !chosen ? 'Ready when you are' : 'Loading'}
           </span>
           <div style={{ display: 'flex', gap: 12 }}>
             {[

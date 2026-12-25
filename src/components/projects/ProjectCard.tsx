@@ -4,8 +4,8 @@
  * Desktop: 12-col grid — info sticks in cols 1-5 while the image (cols 8-12,
  * 576/420) scrolls past with a slow parallax (120%-tall image drifts -10%).
  * Mobile: image first, info below.
- * Typography/surfaces follow the sterling system: bone + lower-case mono meta,
- * blackletter titles with a chromatic split on hover, an ink panel with a
+ * Typography/surfaces follow the sterling system: sans body copy,
+ * display-serif titles with a chromatic split on hover, an ink panel with a
  * hairline keyline.
  */
 import { useRef, useState, useEffect, type ReactNode } from 'react'
@@ -45,23 +45,12 @@ export function CircleLink({ href, label, children }: { href: string; label: str
         <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-cream transition-transform duration-300 group-hover/link:scale-[1.8] group-hover/link:rotate-45" />
       </span>
       <span
-        className="font-mono lowercase text-cream/80 ca-hover transition-opacity duration-300"
+        className="font-sans text-cream/80 ca-hover transition-opacity duration-300"
         style={{ fontSize: 'var(--text-label)' }}
       >
         {children}
       </span>
     </a>
-  )
-}
-
-function MetaLabel({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className="block font-mono lowercase text-cream/45 mb-2"
-      style={{ fontSize: 'var(--text-meta)' }}
-    >
-      {children}
-    </span>
   )
 }
 
@@ -119,7 +108,7 @@ function TechIconBadge({ name }: { name: string }) {
       data-sfx
       data-cursor-label={name}
     >
-      <span className="font-mono text-[11px] text-cream/60 font-bold uppercase tracking-tighter">
+      <span className="font-sans text-[11px] text-cream/60 font-bold uppercase tracking-tighter">
         {name.substring(0, 2)}
       </span>
     </div>
@@ -161,13 +150,13 @@ export default function ProjectCard({ work }: { work: Work }) {
 
   return (
     <article
+      data-nav-tone="dark" // SiteHeader turns bone while this passes under it
       ref={itemRef}
       className="grid grid-cols-1 gap-y-8 lg:grid-cols-12 lg:gap-x-8 p-6 md:p-10"
       style={{
         borderRadius: 'var(--panel-radius)',
         border: '1px solid var(--panel-line)',
         background: 'var(--panel-bg-hover)',
-        boxShadow: '0 24px 60px var(--shadow-print)',
       }}
     >
       {/* ── Image — first on mobile, right column on desktop ── */}
@@ -220,58 +209,41 @@ export default function ProjectCard({ work }: { work: Work }) {
 
 
         <h3
-          className="font-display text-cream leading-none mt-3 mb-5 ca-hover"
+          className="font-display text-cream leading-none tracking-[-0.02em] mt-3 mb-5 ca-hover"
           style={{ fontSize: 'clamp(2.4rem, 4.6vw, 4.5rem)' }}
         >
           {work.title}
         </h3>
 
         <p
-          className="font-mono text-cream/45 leading-relaxed mb-8"
+          className="font-sans text-cream/65 leading-relaxed mb-8"
           style={{ fontSize: 'var(--text-body)' }}
         >
           {work.subtitle}
         </p>
 
-        {/* Year / Role / Stack */}
-        <div className="flex gap-12 mb-6">
-          {work.year && (
-            <div>
-              <MetaLabel>Year</MetaLabel>
-              <p className="font-mono text-cream/80" style={{ fontSize: 'var(--text-body)' }}>
-                {work.year}
-              </p>
-            </div>
-          )}
-          {work.role && (
-            <div>
-              <MetaLabel>Role</MetaLabel>
-              <p className="font-mono text-cream/80" style={{ fontSize: 'var(--text-body)' }}>
-                {work.role}
-              </p>
-            </div>
-          )}
-        </div>
+        {(work.role || work.year) && (
+          <p className="font-sans text-cream/80 mb-6" style={{ fontSize: 'var(--text-body)' }}>
+            {[work.role, work.year].filter(Boolean).join(', ')}
+          </p>
+        )}
 
         {work.tech.length > 0 && (
-          <div className="mb-10">
-            <MetaLabel>Stack</MetaLabel>
-            <div className="flex flex-wrap gap-2">
-              {work.tech.map((t) => (
-                <TechIconBadge key={t} name={t} />
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-2 mb-10">
+            {work.tech.map((t) => (
+              <TechIconBadge key={t} name={t} />
+            ))}
           </div>
         )}
 
         {work.live && (
           <CircleLink href={work.live} label={`${work.title} live site`}>
-            Launch Website
+            Visit site
           </CircleLink>
         )}
         {!work.live && work.github && (
           <CircleLink href={work.github} label={`${work.title} on GitHub`}>
-            View Code
+            View code
           </CircleLink>
         )}
       </div>

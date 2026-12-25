@@ -10,22 +10,11 @@
 
 @import "tailwindcss";
 
-/* ── Custom Font ─────────────────────────────────── */
-/* Blackletter display face (UnifrakturMaguntia, SIL OFL). The hero/contact
-   wordmark is outlined from the same file by scripts/build-wordmark.mjs. */
-@font-face {
-  font-family: 'Unifraktur';
-  src: url('/font/UnifrakturMaguntia-Regular.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
 /* ── Design Tokens ───────────────────────────────── */
 @theme {
-  --font-display: 'Unifraktur', 'Pirata One', serif;
+  --font-display: 'Instrument Serif', 'Times New Roman', serif;
   --font-mono: 'IBM Plex Mono', monospace;
-  --font-sans: 'DM Sans', sans-serif;
+  --font-sans: 'Instrument Sans', sans-serif;
 
   /* ── Type scale — single source of truth ──────────
      Tailwind v4 turns each --text-* key into a `text-*` utility AND
@@ -46,11 +35,11 @@
   --text-title--line-height: 1.05;
   /* Fluid body: ~12px on phones → 14px on tablet+ (keeps the dense mobile
      About panel from overflowing while unifying the paragraph size). */
-  --text-body: clamp(0.75rem, 2.6vw, 0.875rem);
+  --text-body: clamp(0.875rem, 2.6vw, 0.9375rem);
   --text-body--line-height: 1.7;
-  --text-label: 0.75rem;
+  --text-label: 0.8125rem;
   --text-label--line-height: 1;
-  --text-meta: 0.6875rem;
+  --text-meta: 0.75rem;
   --text-meta--line-height: 1;
 
   /* ── Sterling palette ─────────────────────────────
@@ -137,7 +126,7 @@ html.lenis body {
 body {
   background-color: var(--color-cream);
   color: var(--color-text);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
@@ -594,7 +583,7 @@ html::-webkit-scrollbar {
   left: 50%;
   transform: translateX(-50%);
   z-index: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-meta);
   letter-spacing: 0.02em;
   color: rgb(var(--bone-rgb) / 0.55);
@@ -789,7 +778,7 @@ html::-webkit-scrollbar {
 }
 
 /* ═══════════════════════════════════════════════════
-   Chrome kit — shared by the game menu, Settings, sound prompt and loader.
+   Chrome kit — shared by the nav's Settings, sound prompt and loader.
    (Class names kept from the glass era so call sites stay put.) Same
    material as the bento tiles and the nav bar: near-opaque ink, a hairline
    silver keyline, sharp corners, no blur.
@@ -803,11 +792,10 @@ html::-webkit-scrollbar {
   background: var(--panel-bg-hover);
   border: 1px solid var(--panel-line);
   border-radius: var(--panel-radius);
-  box-shadow: 0 24px 60px var(--shadow-print);
 }
 
 /* Button (loader sound choice, prompts, Settings toggles): a hairline box in
-   the mono face, lower case. The solid / pressed state is polished chrome. */
+   the sans face. The solid / pressed state is polished chrome. */
 .glass-pill {
   min-height: 44px;
   padding: 12px 20px;
@@ -815,10 +803,9 @@ html::-webkit-scrollbar {
   border: 1px solid rgb(var(--bone-rgb) / 0.35);
   background: rgb(var(--ink-rgb) / 0.6);
   color: var(--color-cream);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-label);
   letter-spacing: 0.02em;
-  text-transform: lowercase;
   line-height: 1;
   cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
@@ -856,25 +843,6 @@ html::-webkit-scrollbar {
 }
 .ca-on { text-shadow: -0.035em 0 0 rgb(var(--ca-red-rgb) / 0.8), 0.035em 0 0 rgb(var(--ca-cyan-rgb) / 0.8); }
 
-/* Four-point star ornament (Hero badge, card rules). */
-.star-spin { animation: star-spin 18s linear infinite; transform-origin: 50% 50%; }
-@keyframes star-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .star-spin { animation: none; } }
-
-/* Dithered grunge overlay for photos: a fixed Bayer pattern multiplied over
-   the image. Add .dither to a wrapper with position: relative. */
-.dither::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' x='0' y='0' fill-opacity='.35'/%3E%3Crect width='1' height='1' x='2' y='2' fill-opacity='.35'/%3E%3Crect width='1' height='1' x='2' y='0' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='0' y='2' fill-opacity='.12'/%3E%3C/svg%3E");
-  background-size: 4px 4px;
-  image-rendering: pixelated;
-  mix-blend-mode: multiply;
-  opacity: 0.55;
-}
-
 /* ── Tech-stack flip cards (TechMosaic): each cell holds two logos back to
    back; one cell turns at a time on a timer. Reduced motion cross-fades. ── */
 .ab-micon { perspective: 500px; }
@@ -904,27 +872,111 @@ html::-webkit-scrollbar {
   .tech-badge:hover { transform: none; }
 }
 
-/* ── Nav speaker (SoundIcon.tsx): the waves pulse softly while sound is on. ── */
-.snd-cone { transform-box: fill-box; transform-origin: 100% 50%; transition: transform 0.3s ease; }
-.snd-wave {
-  transform-box: fill-box;
-  transform-origin: 0% 50%;
-  animation: snd-pulse 1.8s ease-in-out infinite;
+/* ── Wall-label nav (SiteHeader.tsx): type set straight on the page. Each
+   entry's data-tone says how light its background is right now. ── */
+.wall-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding-inline: calc(2vw - 6px); /* lines up with the wordmark's 2vw gutter */
+  pointer-events: none;
 }
-.snd-wave-2 { animation-delay: 0.25s; }
-@keyframes snd-pulse {
-  0%, 100% { opacity: 0.3; transform: scale(0.9); }
-  50%      { opacity: 1;   transform: scale(1); }
+.wall-nav [data-tone] { color: var(--color-ink); }
+.wall-nav [data-tone='dark'] { color: var(--color-cream); }
+.wall-nav [data-tone='light'] { --logo-flip: invert(1); }
+.wall-nav-logo img { filter: var(--logo-flip, none); }
+.wall-nav button { pointer-events: auto; cursor: pointer; }
+.wall-nav-logo { padding: 6px; }
+.wall-nav-logo img { display: block; transition: filter 0.25s ease; }
+.wall-nav-list ul { display: flex; align-items: stretch; justify-content: flex-end; }
+.wall-nav-list { pointer-events: auto; }
+.wall-nav-list li { overflow: hidden; }
+.wall-nav-link {
+  display: flex;
+  height: 100%;
+  align-items: baseline;
+  gap: 0.4em;
+  padding: 10px 6px 10px 22px;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  transition: color 0.25s ease, text-shadow 0.25s ease, background-color 0.25s ease;
 }
+.wall-nav [data-dim] { color: rgb(var(--ink-rgb) / 0.62); }
+.wall-nav [data-dim][data-tone='dark'] { color: rgb(var(--bone-rgb) / 0.62); }
+/* Past the Hero, content scrolls close underneath: phones set the monogram and
+   caption on small solid plates, desktop only the opened list. */
+.wall-nav[data-plates='all'] [data-tone],
+.wall-nav[data-plates='list'] .wall-nav-link { background: rgb(var(--bone-rgb) / 0.95); }
+.wall-nav[data-plates='all'] [data-tone='dark'],
+.wall-nav[data-plates='list'] .wall-nav-link[data-tone='dark'] { background: rgb(var(--ink-rgb) / 0.95); }
+.wall-nav[data-plates='all'] .wall-nav-link { padding: 11px 12px; }
+.wall-nav-settings { align-items: center; padding-left: 26px; }
+/* Hover cranks the gear a quarter turn, a little past and back like a cog
+   catching; open holds it an eighth further, so the star sits diagonally. */
+.gear-icon {
+  display: block;
+  transform: rotate(calc(var(--crank, 0deg) + var(--held, 0deg)));
+  transition: transform 0.7s cubic-bezier(0.34, 1.5, 0.5, 1), filter 0.25s ease;
+}
+.wall-nav-settings[aria-expanded='true'] { --held: 45deg; }
+.wall-nav-settings:focus-visible { --crank: 90deg; }
+@media (hover: hover) { .wall-nav-settings:hover { --crank: 90deg; } }
+@media (prefers-reduced-motion: reduce) { .gear-icon { transform: none; transition: none; } }
+.wall-nav button:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
+.wall-nav > .wall-nav-link { height: auto; } /* phones: the lone caption */
+/* The ink panel under the nav: Settings, plus the section list on phones. */
+.wall-nav-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 2vw;
+  width: min(340px, 96vw);
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  padding: 10px 20px;
+  border-radius: var(--panel-radius);
+  color: var(--color-cream);
+  pointer-events: auto;
+}
+.settings-rows { font-family: var(--font-sans); font-size: var(--text-label); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 52px; }
+.settings-row + .settings-row { border-top: 1px solid var(--panel-line); }
+.settings-row .glass-pill { min-width: 64px; }
+.settings-control { display: flex; align-items: center; gap: 12px; transition: opacity 0.3s ease; }
+.settings-row[data-off] .settings-control { opacity: 0.5; }
+.settings-control .riot-range { width: 150px; height: 18px; }
+.settings-value { width: 3ch; font-variant-numeric: tabular-nums; text-align: right; }
+.settings-note { padding-bottom: 14px; font-size: var(--text-meta); line-height: 1.5; color: rgb(var(--bone-rgb) / 0.65); }
+.wall-nav-index { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--panel-line-hover); }
+.wall-nav-index button {
+  display: flex;
+  width: 100%;
+  padding: 9px 0;
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.1;
+  color: rgb(var(--bone-rgb) / 0.62);
+}
+.wall-nav-index button[aria-current] { color: var(--color-cream); }
+@media (max-width: 767px) { .wall-nav-panel { left: 2vw; width: auto; } }
 @media (hover: hover) {
-  .snd-btn:hover .snd-cone { transform: scale(1.08); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .snd-wave { animation: none; }
-  .snd-cone { transition: none; }
+  .wall-nav-link:hover {
+    text-shadow: -0.05em 0 0 rgb(var(--ca-red-rgb) / 0.85), 0.05em 0 0 rgb(var(--ca-cyan-rgb) / 0.85);
+  }
+  .wall-nav-settings:hover .gear-icon {
+    filter: drop-shadow(-1px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cyan-rgb) / 0.85));
+  }
+  .wall-nav-logo[data-tone]:hover img {
+    filter: var(--logo-flip, brightness(1)) drop-shadow(-1.5px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1.5px 0 0 rgb(var(--ca-cyan-rgb) / 0.85));
+  }
 }
 
-/* ── Volume sliders (menu Settings): a hairline rail filled with bone up to
+/* ── Volume sliders (nav Settings): a hairline rail filled with bone up to
    the thumb (--fill), and a square chrome thumb. ── */
 .riot-range {
   -webkit-appearance: none;
@@ -960,22 +1012,8 @@ html::-webkit-scrollbar {
   background: var(--chrome);
   border: 1px solid rgb(var(--bone-rgb) / 0.8);
 }
-.riot-range-lg { width: clamp(110px, 22vw, 320px); height: 18px; }
 .riot-range:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; border-radius: 0; }
 
-
-/* Hero "Portfolio 2026" line hover (Hero.tsx): chromatic split. */
-.hero-eyebrow {
-  display: inline-block;
-  pointer-events: auto;
-  padding: 0.5em 0.9em;
-  transition: text-shadow 0.25s ease;
-}
-@media (hover: hover) {
-  .hero-eyebrow:hover {
-    text-shadow: -2px 0 0 rgb(var(--ca-red-rgb) / 0.85), 2px 0 0 rgb(var(--ca-cyan-rgb) / 0.85);
-  }
-}
 
 /* The pixel dog is drawn white for the dark About tile; on Contact's bone
    ground it walks in ink instead. */

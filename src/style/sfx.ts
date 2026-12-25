@@ -73,7 +73,7 @@ export function setSound(on: boolean) {
   if (on) confirm() // audible proof it worked (and unlocks the context)
 }
 
-/** Effects volume, 0..1 (the menu's Settings slider). */
+/** Effects volume, 0..1 (the nav's Settings slider). */
 export function getVolume() { return volume }
 
 export function setVolume(v: number) {

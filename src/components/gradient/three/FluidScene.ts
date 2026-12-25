@@ -209,6 +209,21 @@ export class FluidScene {
 
   // Reduced-motion: one static frame, no sim step (dye is empty → base only).
   // uTime stays 0 → a single, non-shimmering grain pattern.
+  /** Average brightness (0..1) of a 24 × 12 CSS px patch round a screen point.
+   *  Only valid in the same task as a draw to the canvas. */
+  sampleTone(x: number, y: number): number {
+    if (!this.renderer) return 1
+    const gl = this.renderer.getContext()
+    const k = this.renderer.getPixelRatio()
+    const pw = Math.max(1, Math.round(24 * k))
+    const ph = Math.max(1, Math.round(12 * k))
+    const px = new Uint8Array(pw * ph * 4)
+    gl.readPixels(Math.round(x * k - pw / 2), Math.round(gl.drawingBufferHeight - y * k - ph / 2), pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    let sum = 0
+    for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]
+    return sum / (pw * ph * 255)
+  }
+
   renderStatic(palette: SelectedPalette) {
     if (!this.supported) return
     this._applyPalette(palette)

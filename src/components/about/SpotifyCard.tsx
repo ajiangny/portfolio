@@ -263,7 +263,7 @@ export default function SpotifyCard() {
     return () => { cancelled = true; ctrl?.destroy?.(); controllerRef.current = null }
   }, [embedKey, backend])
 
-  // Logging in or out from the menu's Settings swaps the backend (stopped).
+  // Logging in or out from the nav's Settings swaps the backend (stopped).
   useEffect(() => onLinkChange((linked) => {
     setReady(false)
     setIsPaused(true)
@@ -520,7 +520,7 @@ export default function SpotifyCard() {
       <p className="truncate font-sans font-bold text-cream" style={{ fontSize: 'var(--text-title)', letterSpacing: '-0.01em', lineHeight: 1.1 }}>
         {songTitle}
       </p>
-      <p className="truncate font-mono text-cream/50" style={{ fontSize: 'var(--text-body)', lineHeight: 1.2 }}>{songArtist}</p>
+      <p className="truncate font-sans text-cream/50" style={{ fontSize: 'var(--text-body)', lineHeight: 1.2 }}>{songArtist}</p>
     </div>
   )
 
@@ -664,15 +664,6 @@ export default function SpotifyCard() {
     </button>
   )
 
-  const headerLabel = (
-    <p
-      className="shrink-0"
-      style={{ fontFamily: 'var(--font-mono)', fontWeight: 400, fontSize: 'var(--text-label)', letterSpacing: '0.02em', textTransform: 'lowercase', color: 'rgb(var(--bone-rgb) / 0.45)' }}
-    >
-      My Playlist
-    </p>
-  )
-
   const wordmark = (
     <a
       href={playlistMeta?.url || SPOTIFY.url}
@@ -733,7 +724,7 @@ export default function SpotifyCard() {
       <div className="relative w-full overflow-hidden border border-cream/15" style={{ aspectRatio: '1 / 1' }}>
         {coverInner}
       </div>
-      <p className="w-full truncate text-center font-mono text-cream/55" style={{ fontSize: captionSize }} title={playlistName}>
+      <p className="w-full truncate text-center font-sans text-cream/55" style={{ fontSize: captionSize }} title={playlistName}>
         {playlistName}
       </p>
     </div>
@@ -751,7 +742,6 @@ export default function SpotifyCard() {
       {isMobile ? (
         /* ── Mobile: header · [cover+caption · title/progress · prev/play/next] ── */
         <div ref={cardRef} className="ab-tile ab-tile-hover group relative flex h-full w-full flex-col gap-1.5 p-3">
-          {headerLabel}
           <div className="flex min-h-0 flex-1 items-center gap-2.5">
             {coverWithCaption('clamp(44px, 13vw, 54px)', '8px', '3px')}
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
@@ -765,9 +755,8 @@ export default function SpotifyCard() {
       ) : (
         /* ── Desktop: header · [hero cover+caption · stacked player] ── */
         <div ref={cardRef} className="ab-tile ab-tile-hover group relative flex h-full w-full flex-col gap-3 p-4">
-          {headerLabel}
           <div className="flex min-h-0 flex-1 items-center gap-5">
-            {coverWithCaption('clamp(100px, 12vw, 150px)', 'var(--text-meta)')}
+            {coverWithCaption('min(clamp(100px, 12vw, 150px), 15.5vh)', 'var(--text-meta)')}
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5">
               {titleBlock}
               {progressRow}

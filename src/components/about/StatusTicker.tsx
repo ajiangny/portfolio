@@ -32,20 +32,6 @@ export default function StatusTicker() {
       onMouseEnter={() => { pausedRef.current = true }}
       onMouseLeave={() => { pausedRef.current = false }}
     >
-      {/* Header — top-left corner */}
-      <div className="flex items-center gap-2">
-        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400/70" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
-        </span>
-        <span
-          className="font-mono lowercase text-cream/50"
-          style={{ fontSize: 'var(--text-label)', letterSpacing: '0.02em' }}
-        >
-          Status
-        </span>
-      </div>
-
       {/* Body — centred in the remaining height */}
       <div className="flex flex-1 flex-col justify-center">
         <div className="relative min-h-[1.6em] overflow-hidden" aria-live="polite">
@@ -56,7 +42,7 @@ export default function StatusTicker() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
-              className="font-mono text-cream"
+              className="font-sans text-cream"
               style={{ fontSize: 'var(--text-body)', lineHeight: 1.35 }}
             >
               {item.value}

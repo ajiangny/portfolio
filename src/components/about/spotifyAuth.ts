@@ -20,7 +20,7 @@ const SCOPES = 'streaming user-read-email user-read-private user-read-playback-s
 interface Token { access: string; refresh: string; expiresAt: number }
 
 const linkListeners = new Set<(linked: boolean) => void>()
-/** Subscribe to login/logout (the menu's Settings and the player both follow it). */
+/** Subscribe to login/logout (the nav's Settings and the player both follow it). */
 export function onLinkChange(fn: (linked: boolean) => void) {
   linkListeners.add(fn)
   return () => { linkListeners.delete(fn) }

@@ -5,7 +5,7 @@
  *   • GRID_IMAGES / GRID_COLS / GRID_PROFILE_INDEX — gallery-montage grid shown
  *     on the white entry panel (profile photo dead-centre). On scroll the outer
  *     cells dissolve inward, leaving only the profile (see GridMontage.tsx).
- *   • TAGLINE_SEGMENTS / BIO_PARAGRAPHS / RESUME_URL / TECH_STACK /
+ *   • TAGLINE / BIO_PARAGRAPHS / RESUME_URL / TECH_STACK /
  *     STATUS_ITEMS / SPOTIFY / SOCIALS — bento tile content (AboutBento.tsx)
  */
 
@@ -33,23 +33,7 @@ export const GRID_IMAGES_MOBILE = [
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── Tagline tile ────────────────────────────────────────────────────────────
-// Rendered word-by-word so weight/style varies per segment: "Engineering"
-// reads bold, "Artistic" reads light + italic (matches the reference). The
-// segments wrap naturally; `break` forces a line break after it.
-export interface TaglineSegment {
-  t: string
-  weight: number
-  italic?: boolean
-  break?: boolean
-}
-
-export const TAGLINE_SEGMENTS: TaglineSegment[] = [
-  { t: 'Engineering', weight: 800 },
-  { t: 'with', weight: 400 },
-  { t: 'an', weight: 400, break: true },
-  { t: 'Artistic', weight: 300, italic: true },
-  { t: 'eye.', weight: 300, italic: true },
-];
+export const TAGLINE = 'Engineering with an artistic eye.';
 
 // ── About description tile ───────────────────────────────────────────────────
 export const BIO_PARAGRAPHS = [
@@ -116,10 +100,10 @@ export interface StatusItem {
 }
 
 export const STATUS_ITEMS: StatusItem[] = [
-  { label: 'Current Status', value: 'Seeking Internships' },
+  { label: 'Current Status', value: 'Seeking internships' },
   { label: 'Current Status', value: 'Playing Teamfight Tactics' },
-  { label: 'Current Status', value: 'Studying Leetcode & Data Structures' },
-  { label: 'Current Status', value: 'Sketching in my Notebook' },
+  { label: 'Current Status', value: 'Studying LeetCode and data structures' },
+  { label: 'Current Status', value: 'Sketching in my notebook' },
 ];
 
 // ── Spotify tile ─────────────────────────────────────────────────────────────

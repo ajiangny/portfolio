@@ -55,7 +55,7 @@ export default function Cursor() {
       readLabel()
       setClickable(!!t?.closest(INTERACTIVE))
     }
-    // A target can change its label while hovered (the nav speaker flips
+    // A target can change its label while hovered (e.g. a toggle that flips
     // "Sound on" / "Sound off" on click), so follow the attribute live.
     const labelWatch = new MutationObserver((records) => {
       if (records.some((r) => r.target === labelEl)) readLabel()
@@ -113,7 +113,7 @@ export default function Cursor() {
             style={{ x, y, width: 0, height: 0 }}
           >
           <motion.div
-            className="absolute top-0 whitespace-nowrap font-mono lowercase"
+            className="absolute top-0 whitespace-nowrap font-sans"
             style={{
               [left ? 'right' : 'left']: 0,
               transformOrigin: left ? 'top right' : 'top left',

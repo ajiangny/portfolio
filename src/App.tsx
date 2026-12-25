@@ -29,7 +29,6 @@ import Contact from './components/Contact'
 import FluidGradient from './components/gradient/FluidGradient'
 import SiteHeader from './components/SiteHeader'
 import Cursor from './components/Cursor'
-import StyleMenu from './components/StyleMenu'
 import { installHoverSfx } from './style/sfx'
 import { installMusic } from './style/music'
 
@@ -68,7 +67,6 @@ function App() {
             <FluidGradient />
             <Cursor />
             <SiteHeader />
-            <StyleMenu />
             <PageTransition />
             <LoadingScreen ready={siteReady} />
             <main>

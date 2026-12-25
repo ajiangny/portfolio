@@ -1,110 +1,166 @@
 /**
- * SiteHeader.tsx — Global Morphing Navigation Header (sterling bar)
+ * SiteHeader.tsx — Global navigation, set like a museum wall label
  *
  * One header for the whole site (rendered in App.tsx, fixed, z-200, below the
- * PageTransition curtain). Expanded = AJ monogram (left) + equal links
- * + sound toggle (right). Desktop shows the full bar on Hero; past it the bar
- * collapses to a monogram square traced by a scroll-progress keyline, which
- * re-expands after a ~1s hover. A shared-layout pill indicator tracks the
- * hovered/active link. Glass + text colours adapt to the active section's
- * background (logo inverts to black on light sections). Hovering a link
- * previews that section's palette in the fluid gradient (gated to Hero inside
- * FluidGradient). The monogram opens the full-screen StyleMenu everywhere
- * (on mobile it is the only nav).
+ * PageTransition curtain). No bar: the AJ monogram sits top-left and a short
+ * numbered catalogue of the sections top-right, straight on the page.
+ *
+ *   • Hero (and reduced motion, desktop): the full list, then Settings.
+ *   • Past Hero: the list folds down to the current section's entry, like a
+ *     room sign; hovering or focusing it unfolds the rest.
+ *   • Settings opens a small ink panel under the list (SettingsPanel).
+ *   • Phones: monogram + current entry ("Menu" on Hero), which opens the same
+ *     panel holding the sections and the settings.
+ *
+ * Colour: each entry is ink or bone depending on what is behind it: the canvas
+ * brightness (gradient/toneSignal.ts) or a [data-nav-tone] element passing
+ * under. So entries turn over one by one as the Hero's ink flood arrives.
+ * Hovering a link previews that section's palette in the fluid gradient (gated
+ * to Hero inside FluidGradient). The monogram goes Home.
  */
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import { motion, useReducedMotion, useAnimation, useScroll } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTransitionContext } from '../context/TransitionContext'
 import { SECTIONS, NAV_SECTIONS, goToSection } from '../config/sections'
 import useMediaQuery from '../hooks/useMediaQuery'
 import useActiveSection from '../hooks/useActiveSection'
 import { setHoverSection } from './gradient/hoverSignal'
 import { SECTION_PALETTES } from './gradient/gradientConfig'
-import type { Vec3 } from './gradient/colors'
-import { openMenu } from './style/menuSignal'
-import SoundIcon from './style/SoundIcon'
+import { toneSignal } from './gradient/toneSignal'
+import GearIcon from './style/GearIcon'
+import SettingsPanel from './style/SettingsPanel'
 import * as sfx from '../style/sfx'
-import { isSoundOn, onSoundChange, setSound } from '../style/sfx'
 
-const GUTTER = 40      // px viewport inset at each side when expanded
-const MAX_W = 2200     // px expanded pill cap (stays wide on 2560+ monitors)
-const BAR_H = 46       // px slab height (collapsed width == height → square)
 const LOGO = '/favicon/logo.svg'
-const EXPAND_DELAY = 1000 // ms of hovering the collapsed slab before it opens into the full bar
+const OPEN_DELAY = 120  // ms of hover before the folded label opens
+const CLOSE_DELAY = 350 // ms of grace before it folds again
+const GUARD = 450       // ms after opening in which clicks are ignored (entries are still sliding)
+const SETTLE = 3        // canvas samples (~0.1s apart) that must agree before an entry changes tone
+const FOLD = { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const }
 
-// Perceived luminance of a normalised (0..1) rgb triple. The header sits at the
-// top of the viewport, so we read the gradient's TOP base colour (base[0]) for
-// the section behind it — that's the real background, which can differ from a
-// section's themeRgb (e.g. Contact: cream themeRgb but a near-black gradient).
-const lum = ([r, g, b]: Vec3) => 0.299 * r + 0.587 * g + 0.114 * b
-const isLightSection = (id: string) => lum((SECTION_PALETTES[id] ?? SECTION_PALETTES.hero).base[0]) > 0.6
+type Tone = 'light' | 'dark'
+
+// Before the canvas has answered (or when it is static, under reduced motion):
+// the section palette's top colour.
+const paletteTone = (id: string): Tone => {
+  const [r, g, b] = (SECTION_PALETTES[id] ?? SECTION_PALETTES.hero).base[0]
+  return 0.299 * r + 0.587 * g + 0.114 * b > 0.5 ? 'light' : 'dark'
+}
 
 export default function SiteHeader() {
   const { navigate } = useTransitionContext()
   const isMobile = useMediaQuery('(max-width: 767px)')
   const reduce = useReducedMotion()
   const { index } = useActiveSection()
-
-  // Expanded pill width tracks the viewport (minus gutters), capped at MAX_W.
-  const [expandedW, setExpandedW] = useState(MAX_W)
-  useEffect(() => {
-    const calc = () => setExpandedW(Math.min(window.innerWidth - GUTTER * 2, MAX_W))
-    calc()
-    window.addEventListener('resize', calc)
-    return () => window.removeEventListener('resize', calc)
-  }, [])
-
   const section = SECTIONS[index] ?? SECTIONS[0]
-  const light = isLightSection(section.id)
 
-  // Colour system adapts to the section background; CSS transitions tween it
-  // across the seam so there's no hard flip.
-  // Sterling bar: bone on light sections, ink on dark, hairline keyline,
-  // and a chrome slug that slides under the hovered/active link.
-  const textColor = light ? 'var(--color-ink)' : 'var(--color-cream)'
-  const glassBg = light ? 'rgb(var(--bone-rgb) / 0.82)' : 'rgb(var(--ink-rgb) / 0.82)'
-  const glassBorder = light ? 'rgb(var(--ink-rgb) / 0.22)' : 'rgb(var(--bone-rgb) / 0.2)'
-  const activeFill = light ? 'var(--color-ink)' : 'var(--chrome)'
-  const activeText = light ? 'var(--color-cream)' : 'var(--color-ink)'
-
-  // Desktop: full bar only while Hero is active; past it, a logo pill that
-  // re-expands once hovered for EXPAND_DELAY. Mobile is always the pill;
-  // reduced-motion always expanded.
-  const [pillHovered, setPillHovered] = useState(false)
-  const hoverTimer = useRef<number | undefined>(undefined)
-  const onPillEnter = () => {
-    window.clearTimeout(hoverTimer.current)
-    hoverTimer.current = window.setTimeout(() => setPillHovered(true), EXPAND_DELAY)
+  const [open, setOpen] = useState(false)
+  const headerRef = useRef<HTMLElement | null>(null)
+  const [panel, setPanelState] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  const openedAt = useRef(-Infinity)
+  const setOpenAfter = (next: boolean, ms: number) => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      if (next) openedAt.current = performance.now()
+      setOpen(next)
+    }, ms)
   }
-  const onPillLeave = () => {
-    window.clearTimeout(hoverTimer.current)
-    setPillHovered(false)
-  }
-  useEffect(() => () => window.clearTimeout(hoverTimer.current), [])
-  const expanded = reduce ? true : isMobile ? false : index === 0 || pillHovered
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const expanded = !isMobile && (!!reduce || index === 0 || open || panel)
 
-  // Whole-page scroll progress drives the ring around the collapsed pill.
-  const { scrollYProgress } = useScroll()
-
-  const logoAnim = useAnimation()
-  const onLogoHover = async () => {
-    if (reduce) return
-    await logoAnim.start({ rotate: 360, transition: { duration: 0.5, ease: 'easeInOut' } })
-    logoAnim.set({ rotate: 0 })
+  // Opening slides the entries out from under the pointer, so a click that
+  // lands while they move (or that itself opens the label) only opens it.
+  const stillOpening = (clickedAt: number) => {
+    if (reduce || isMobile || index === 0 || panel) return false
+    if (!open) { setOpenAfter(true, 0); return true }
+    return clickedAt - openedAt.current < GUARD
   }
+
+  // ── Ink or bone, per entry ─────────────────────────────────────────────
+  useEffect(() => {
+    const header = headerRef.current
+    if (!header) return
+    const parts = () => [...header.querySelectorAll<HTMLElement>('[data-tone]')]
+    // Samples in a row that disagree with an entry's current tone.
+    const doubts = new Map<HTMLElement, number>()
+    const paint = (canvas: number[] | null) => {
+      const els = parts()
+      const nexts: [HTMLElement, Tone, Tone][] = []
+      // The opened list has its own plate: it follows the section and whatever
+      // passes under it, as one, and ignores the ink the cursor stirs up.
+      const inList = els.map((el) => header.dataset.plates === 'list' && el.matches('.wall-nav-link'))
+      // 0 (dark) … 1 (light) behind each entry.
+      const behind = els.map((el, i) => {
+        const r = el.getBoundingClientRect()
+        const over = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+          .map((e) => e.closest<HTMLElement>('[data-nav-tone]')).find(Boolean)
+        const tone = over?.dataset.navTone ?? (canvas && !inList[i] ? null : paletteTone(section.id))
+        return tone ? Number(tone === 'light') : canvas![i]
+      })
+      const shared = behind.filter((_, i) => inList[i])
+      const mean = shared.reduce((a, b) => a + b, 0) / (shared.length || 1)
+      // It opens in the tone its caption already has: entries still sliding
+      // out are not yet over what they will end up covering.
+      const caption = els.find((el, i) => inList[i] && el.ariaCurrent === 'true')
+      for (const [i, el] of els.entries()) {
+        const was = (inList[i] && caption ? caption : el).dataset.tone as Tone
+        // Two thresholds, so an entry on a mid-grey does not flicker.
+        const seen: Tone = (inList[i] ? mean : behind[i]) > (was === 'light' ? 0.42 : 0.5) ? 'light' : 'dark'
+        nexts.push([el, was, seen])
+      }
+      for (const [el, was, seen] of nexts) {
+        // A change has to last, so a passing swirl of cursor ink does not
+        // blink the entry. (Reduced motion samples only on scroll: no wait.)
+        const doubt = seen === was ? 0 : (doubts.get(el) ?? 0) + 1
+        const wait = canvas !== null && doubt > 0 && doubt < SETTLE
+        if (wait) doubts.set(el, doubt)
+        else doubts.delete(el)
+        const next = wait ? was : seen
+        if (next !== el.dataset.tone) el.dataset.tone = next
+      }
+      return doubts.size > 0
+    }
+    if (reduce) {
+      const onScroll = () => paint(null)
+      onScroll()
+      window.addEventListener('scroll', onScroll, { passive: true })
+      return () => window.removeEventListener('scroll', onScroll)
+    }
+    toneSignal.probe = {
+      points: () => parts().map((el) => {
+        const r = el.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }),
+      answer: paint,
+    }
+    return () => { toneSignal.probe = null }
+  }, [reduce, isMobile, section.id])
 
   const [hoveredId, setHoveredId] = useState<string | null>(null)
-  const [soundOn, setSoundOn] = useState(isSoundOn)
-  useEffect(() => onSoundChange(setSoundOn), [])
-  // Bumped on every toggle so SoundIcon replays its punch + burst. Turning
-  // sound off plays the falling slash first, as the last sound you hear
-  // (turning it on already confirms inside setSound).
-  const [burst, setBurst] = useState(0)
-  const toggleSound = () => {
-    if (soundOn) sfx.close()
-    setSound(!soundOn)
-    setBurst((n) => n + 1)
+
+  // ── The panel (Settings; on phones the sections too) ───────────────────
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const setPanel = (next: boolean) => {
+    if (next) sfx.open()
+    else sfx.close()
+    setPanelState(next)
   }
+  useEffect(() => {
+    if (!panel) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      sfx.close()
+      setPanelState(false)
+      triggerRef.current?.focus()
+    }
+    const onDown = (e: PointerEvent) => {
+      if (!headerRef.current?.contains(e.target as Node)) { sfx.close(); setPanelState(false) }
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown) }
+  }, [panel])
 
   // Hover previews the section palette (FluidGradient gates it to Hero).
   const onEnter = (id: string, navIdx: number) => {
@@ -120,211 +176,133 @@ export default function SiteHeader() {
 
   const go = (id: string, e: ReactMouseEvent) => {
     e.stopPropagation()
+    if (stillOpening(e.timeStamp)) return
     sfx.confirm()
-    // Pin the indicator on the clicked link instead of clearing hoveredId —
-    // clearing it here would fall back to the (still-old) active section and
-    // rubberband the pill back before the transition ever moves it forward.
-    setHoveredId(id)
+    setPanelState(false) // no close sound: the page transition follows
     setHoverSection(-1)
     goToSection(navigate, id)
   }
 
-  // Once the real active section catches up to the clicked target, drop the
-  // pin so hover/leave behaves normally again.
-  useEffect(() => {
-    // Deliberate: unpin exactly once when the scroll catches up to the clicked
-    // section; the functional update is a no-op re-render in every other case.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHoveredId((prev) => (prev === section.id ? null : prev))
-  }, [section.id])
-
-  // Collapsed = just the monogram square.
-  const pillWidth = isMobile ? BAR_H : expanded ? expandedW : BAR_H
+  const fold = reduce ? { duration: 0 } : FOLD
+  // Full strength: the hovered entry, else the current one, else (Hero) all.
+  const lit = hoveredId ?? (index === 0 ? null : section.id)
 
   return (
     // Full-width, pointer-events-none strip so the fixed header never blocks
-    // clicks across the top of the page; only the pill itself is interactive.
-    <div
-      style={{
-        position: 'fixed',
-        top: 18,
-        left: 0,
-        right: 0,
-        zIndex: 200,
-        display: 'flex',
-        justifyContent: 'center',
-        pointerEvents: 'none',
-      }}
-    >
-      <div
-        onMouseEnter={onPillEnter}
-        onMouseLeave={onPillLeave}
-        style={{ position: 'relative', pointerEvents: 'auto' }}
+    // clicks across the top of the page; only the entries are interactive.
+    <header ref={headerRef} className="wall-nav" data-plates={index === 0 ? undefined : isMobile ? 'all' : expanded ? 'list' : undefined}>
+      <button
+        type="button"
+        className="wall-nav-logo"
+        data-tone="light"
+        aria-label="Home"
+        onClick={(e) => { e.stopPropagation(); sfx.confirm(); setPanelState(false); goToSection(navigate, 'hero') }}
       >
-        <motion.div
-          animate={{ width: pillWidth }}
-          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 200, damping: 30 }}
-          style={{
-            position: 'relative',
-            height: BAR_H,
-            borderRadius: 'var(--panel-radius)',
-            background: glassBg,
-            border: `1px solid ${glassBorder}`,
-            overflow: 'hidden',
-            display: 'flex',
-            alignItems: 'center',
-            transition: 'background 0.5s ease, border-color 0.5s ease',
-          }}
-        >
-          {/* Monogram — the menu button everywhere: it opens the full-screen
-              StyleMenu (the nav's expanded form; Home lives there). */}
-          <button
-            type="button"
-            aria-label="Open menu"
-            data-cursor-label="Menu"
-            onClick={() => openMenu()}
-            style={{
-              flex: '0 0 auto',
-              width: BAR_H,
-              height: BAR_H,
-              display: 'grid',
-              placeItems: 'center',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            <motion.img
-              src={LOGO} alt="" width={24} height={24} draggable={false}
-              animate={logoAnim}
-              onHoverStart={onLogoHover}
-              style={{ filter: light ? 'invert(1)' : 'none', transition: 'filter 0.5s ease' }}
-            />
-          </button>
+        <img src={LOGO} alt="" width={34} height={34} draggable={false} />
+      </button>
 
-          {/* Links — fade in when expanded, clipped by the pill while collapsed */}
-          {!isMobile && (
-            <motion.ul
-              animate={{ opacity: expanded ? 1 : 0 }}
-              transition={{ duration: 0.2 }}
-              className="font-mono lowercase"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                overflow: 'hidden',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-evenly',
-                listStyle: 'none',
-                whiteSpace: 'nowrap',
-                letterSpacing: '0.02em',
-                fontSize: 'var(--text-label)',
-                pointerEvents: expanded ? 'auto' : 'none',
-              }}
+      {isMobile ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          className="wall-nav-link"
+          data-tone="light"
+          aria-expanded={panel}
+          aria-controls="nav-panel"
+          aria-label={panel ? 'Close menu' : 'Open menu'}
+          onClick={() => setPanel(!panel)}
+        >
+          {panel ? 'Close' : index === 0 ? 'Menu' : section.label}
+        </button>
+      ) : (
+        <nav
+          aria-label="Sections"
+          className="wall-nav-list"
+          onMouseEnter={() => setOpenAfter(true, OPEN_DELAY)}
+          onMouseLeave={() => setOpenAfter(false, CLOSE_DELAY)}
+          onFocus={() => setOpenAfter(true, 0)}
+          onBlur={() => setOpenAfter(false, CLOSE_DELAY)}
+        >
+          <ul>
+            {NAV_SECTIONS.map((s, i) => {
+              const shown = expanded || s.id === section.id
+              return (
+                <motion.li
+                  key={s.id}
+                  initial={false}
+                  animate={{ width: shown ? 'auto' : 0, opacity: shown ? 1 : 0 }}
+                  transition={fold}
+                >
+                  <button
+                    type="button"
+                    className="wall-nav-link"
+                    data-tone="light"
+                    data-dim={lit === null || lit === s.id ? undefined : ''}
+                    aria-current={s.id === section.id ? 'true' : undefined}
+                    onClick={(e) => go(s.id, e)}
+                    onMouseEnter={() => onEnter(s.id, i)}
+                    onMouseLeave={onLeave}
+                  >
+                    {s.label}
+                  </button>
+                </motion.li>
+              )
+            })}
+            <motion.li
+              initial={false}
+              animate={{ width: expanded ? 'auto' : 0, opacity: expanded ? 1 : 0 }}
+              transition={fold}
             >
-              {NAV_SECTIONS.map((s, i) => {
-                // One shared-layout pill slides to the hovered link, resting
-                // on the active section when nothing is hovered.
-                const targeted = (hoveredId ?? section.id) === s.id
-                return (
-                  <li key={s.id} style={{ position: 'relative', display: 'flex' }}>
-                    {targeted && (
-                      <motion.span
-                        layoutId="nav-indicator"
-                        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          borderRadius: 'var(--panel-radius)',
-                          background: activeFill,
-                        }}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      onClick={(e) => go(s.id, e)}
-                      onMouseEnter={() => onEnter(s.id, i)}
-                      onMouseLeave={onLeave}
-                      style={{
-                        position: 'relative',
-                        background: 'transparent',
-                        color: targeted ? activeText : textColor,
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: '8px 16px',
-                        borderRadius: 'var(--panel-radius)',
-                        font: 'inherit',
-                        letterSpacing: 'inherit',
-                        textTransform: 'inherit',
-                        transition: 'color 0.25s ease',
-                      }}
-                    >
-                      {s.label}
-                    </button>
-                  </li>
-                )
-              })}
-            </motion.ul>
-          )}
+              <button
+                ref={triggerRef}
+                type="button"
+                className="wall-nav-link wall-nav-settings"
+                data-tone="light"
+                data-sfx
+                aria-label="Settings"
+                data-cursor-label={panel ? 'Close' : 'Settings'}
+                data-cursor-side="left"
+                aria-expanded={panel}
+                aria-controls="nav-panel"
+                onClick={(e) => { if (!stillOpening(e.timeStamp)) setPanel(!panel) }}
+              >
+                <GearIcon />
+              </button>
+            </motion.li>
+          </ul>
+        </nav>
+      )}
 
-          {/* Sound toggle — an animated speaker (SoundIcon): waves pulse when on,
-              struck through when off, and every click punches + bursts.
-              Expanded bar only; the collapsed slab clips it away. Its cursor
-              label opens leftward, since the bar's right end is near the
-              viewport edge. */}
-          {!isMobile && (
-          <motion.button
-            type="button"
-            onClick={toggleSound}
-            className="snd-btn"
-            data-sfx
-            aria-pressed={soundOn}
-            aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}
-            data-cursor-label={soundOn ? 'Sound off' : 'Sound on'}
-            data-cursor-side="left"
-            tabIndex={expanded ? 0 : -1}
-            animate={{ opacity: expanded ? 1 : 0 }}
-            transition={{ duration: 0.2 }}
-            style={{
-              flex: '0 0 auto',
-              width: BAR_H,
-              height: BAR_H,
-              pointerEvents: expanded ? 'auto' : 'none',
-              display: 'grid',
-              placeItems: 'center',
-              background: 'transparent',
-              border: 'none',
-              color: textColor,
-              cursor: 'pointer',
-              transition: 'color 0.5s ease',
-            }}
+      <AnimatePresence>
+        {panel && (
+          <motion.div
+            id="nav-panel"
+            className="wall-nav-panel glass-strong"
+            role="group"
+            aria-label={isMobile ? 'Menu' : 'Settings'}
+            data-lenis-prevent
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={reduce ? { duration: 0 } : { duration: 0.25, ease: FOLD.ease }}
           >
-            <SoundIcon on={soundOn} burst={burst} />
-          </motion.button>
-          )}
-        </motion.div>
-
-        {/* Scroll-progress ring around the collapsed logo pill */}
-        <motion.svg
-          width={BAR_H}
-          height={BAR_H}
-          viewBox={`0 0 ${BAR_H} ${BAR_H}`}
-          animate={{ opacity: expanded ? 0 : 1 }}
-          transition={{ duration: 0.25 }}
-          style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none' }}
-        >
-          <motion.rect
-            x={1}
-            y={1}
-            width={BAR_H - 2}
-            height={BAR_H - 2}
-            fill="none"
-            stroke={textColor}
-            strokeWidth={2}
-            style={{ pathLength: scrollYProgress, transition: 'stroke 0.5s ease' }}
-          />
-        </motion.svg>
-      </div>
-    </div>
+            {isMobile && (
+              <nav aria-label="Sections">
+                <ul className="wall-nav-index">
+                  {NAV_SECTIONS.map((s) => (
+                    <li key={s.id}>
+                      <button type="button" aria-current={s.id === section.id ? 'true' : undefined} onClick={(e) => go(s.id, e)}>
+                        {s.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+            <SettingsPanel />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </header>
   )
 }

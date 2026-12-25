@@ -6,7 +6,7 @@
  * aside (duck), and fades back in when Spotify stops, so the two never play
  * over each other. Every start, stop and loop seam is a gain ramp through
  * Web Audio (an <audio>'s own volume is read-only on iOS), so nothing cuts
- * in or out abruptly. Its loudness is the Music slider in the menu's Settings
+ * in or out abruptly. Its loudness is the Music slider in the nav's Settings
  * (setMusicVolume, remembered), separate from the Effects slider (sfx).
  */
 import { isSoundOn, onSoundChange } from './sfx'

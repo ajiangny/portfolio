@@ -2,7 +2,7 @@
  * spotifySdk.ts — the Spotify Web Playback SDK behind the embed's interface
  *
  * For a logged-in Premium listener (spotifyAuth.ts) the page itself becomes a
- * Spotify Connect device: full songs, and a real volume control, so the menu's
+ * Spotify Connect device: full songs, and a real volume control, so the nav's
  * Music slider covers Spotify too. createSdkController() returns the same
  * shape SpotifyCard already drives the hidden embed with (loadUri / play /
  * togglePlay / seek / listeners), plus setVolume, so the card's queue,

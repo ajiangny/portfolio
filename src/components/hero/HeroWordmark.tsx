@@ -2,8 +2,8 @@
  * HeroWordmark.tsx — "Andrew Jiang" blackletter wordmark (vector) with elastic,
  * chromatically split letters.
  *
- * Outlined blackletter glyphs (wordmarkGlyphs.ts, generated from the display
- * face by scripts/build-wordmark.mjs, so no font dependency at runtime). Each letter is its own <path> that springs away from the
+ * Outlined blackletter glyphs (wordmarkGlyphs.ts, generated from Gutenberg Textura
+ * by scripts/build-wordmark.mjs, so no font dependency at runtime). Each letter is its own <path> that springs away from the
  * cursor — the same mouse-repulsion feel the old text ElasticHeading had, but
  * computed in the SVG's user-space (viewBox 0 0 VB_W VB_H) so the push scales
  * proportionally with the wordmark at any width.
@@ -25,7 +25,7 @@ import {
 } from 'framer-motion'
 import useInkFilter from '../../hooks/useInkFilter'
 import useMediaQuery from '../../hooks/useMediaQuery'
-import { LINE, STACKED } from './wordmarkGlyphs'
+import { LINE, STACKED, STAGGERED } from './wordmarkGlyphs'
 
 const OFF = -99999      // sentinel: cursor not over the wordmark
 const RADIUS = 190      // user-space units of influence around each letter
@@ -80,12 +80,15 @@ function ElasticLetter({ d, mouseX, mouseY }: WordmarkLetterProps) {
   return <motion.path ref={ref} d={d} style={{ x, y }} />
 }
 
+const LAYOUTS = { line: LINE, stacked: STACKED, staggered: STAGGERED }
+
 export interface HeroWordmarkProps {
   className?: string
   style?: CSSProperties
   title?: string
-  /** "Andrew" over "Jiang" (Hero) instead of one line (Contact). */
-  stacked?: boolean
+  /** line: one line (Contact). staggered: "Jiang" stepped right under
+   *  "Andrew" (Hero). stacked: left-aligned pair (Hero on phones). */
+  layout?: keyof typeof LAYOUTS
   /** preserveAspectRatio alignment, e.g. 'xMinYMax meet' to sit left. */
   align?: string
   /** Letters spring away from the cursor. Off for the Hero, where the name
@@ -93,8 +96,8 @@ export interface HeroWordmarkProps {
   elastic?: boolean
 }
 
-export default function HeroWordmark({ className, style, title = 'Andrew Jiang', stacked = false, align = 'xMidYMax meet', elastic = true }: HeroWordmarkProps) {
-  const { w: VB_W, h: VB_H, letters: LETTERS } = stacked ? STACKED : LINE
+export default function HeroWordmark({ className, style, title = 'Andrew Jiang', layout = 'line', align = 'xMidYMax meet', elastic = true }: HeroWordmarkProps) {
+  const { w: VB_W, h: VB_H, letters: LETTERS } = LAYOUTS[layout]
   const svgRef = useRef<SVGSVGElement | null>(null)
   const reduce = useReducedMotion()
   const mouseX = useMotionValue(OFF)

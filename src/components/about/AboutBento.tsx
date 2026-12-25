@@ -16,7 +16,7 @@
  */
 import {
   useState, useRef, useEffect, useMemo,
-  type CSSProperties, type ReactNode, type RefObject,
+  type ReactNode, type RefObject,
 } from 'react'
 import {
   motion, useTransform, useMotionValueEvent, useReducedMotion,
@@ -28,7 +28,7 @@ import StatusTicker from './StatusTicker'
 import DogPet from './DogPet'
 import * as sfx from '../../style/sfx'
 import {
-  TAGLINE_SEGMENTS, BIO_PARAGRAPHS, RESUME_URL, TECH_STACK, SOCIALS,
+  TAGLINE, BIO_PARAGRAPHS, RESUME_URL, TECH_STACK, SOCIALS,
 } from '../../data/aboutData'
 
 // ── Tech-stack mini-bento mosaic ─────────────────────────────────────────────
@@ -243,7 +243,7 @@ function TypewriterBio({ paragraphs, isActive, skip }: TypewriterBioProps) {
       {chunks.map(({ revealed, ghost, isFrontier }, idx) => (
         <p
           key={idx}
-          className="font-mono"
+          className="font-sans"
           style={{ fontSize: 'var(--text-body)', lineHeight: 1.65 }}
         >
           <span style={{ color: 'rgb(var(--bone-rgb) / 0.75)' }}>{revealed}</span>
@@ -287,15 +287,6 @@ function Assemble({ progress, start, area, children }: AssembleProps) {
       {children}
     </motion.div>
   )
-}
-
-const LABEL: CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontWeight: 400,
-  fontSize: 'var(--text-label)',
-  letterSpacing: '0.02em',
-  textTransform: 'lowercase',
-  color: 'rgb(var(--bone-rgb) / 0.5)',
 }
 
 export interface AboutBentoProps {
@@ -420,28 +411,14 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
             <p
               className="text-cream"
               style={{
-                fontFamily: 'var(--font-sans)',
-                fontSize: isMobile ? 'clamp(1rem, 5vw, 1.5rem)' : 'clamp(2rem, 3.4vw, 7rem)',
-                lineHeight: 1.04,
+                fontFamily: 'var(--font-display)',
+                fontSize: isMobile ? 'clamp(1.5rem, 7vw, 2rem)' : 'clamp(2.5rem, 4.6vw, 8rem)',
+                maxWidth: isMobile ? undefined : '9em',
+                lineHeight: 1,
                 letterSpacing: '-0.01em',
               }}
             >
-              {TAGLINE_SEGMENTS.map((s, idx) => (
-                <span key={idx}>
-                  <span
-                    style={{
-                      // The "artistic" half is set in the blackletter display face.
-                      fontFamily: s.italic ? 'var(--font-display)' : undefined,
-                      fontWeight: s.italic ? 400 : s.weight,
-                      fontSize: s.italic ? '1.18em' : undefined,
-                      color: s.weight >= 700 ? 'var(--color-cream)' : 'rgb(var(--bone-rgb) / 0.82)',
-                    }}
-                  >
-                    {s.t}
-                  </span>
-                  {s.break && !isMobile ? <br /> : ' '}
-                </span>
-              ))}
+              {TAGLINE}
             </p>
 
             {isMobile ? (
@@ -477,7 +454,6 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
         {/* ── Tech stack — mini-bento mosaic ───────────────────────────────── */}
         <Assemble progress={progress} start={0.52} area="ab-tech">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col p-4 md:p-5">
-            <p style={LABEL} className="mb-3 shrink-0">Tech Stack</p>
             <TechMosaic isMobile={isMobile} />
           </div>
         </Assemble>
@@ -485,7 +461,6 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
         {/* ── About description ────────────────────────────────────────────── */}
         <Assemble progress={progress} start={0.54} area="ab-about">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col gap-2.5 p-5 md:p-6">
-            <p style={LABEL} className="shrink-0">About</p>
             <TypewriterBio paragraphs={BIO_PARAGRAPHS} isActive={bioActive} skip={reduceMotion} />
           </div>
         </Assemble>
@@ -503,7 +478,6 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
         {/* ── Socials ──────────────────────────────────────────────────────── */}
         <Assemble progress={progress} start={0.60} area="ab-social">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col justify-start gap-4 p-5 md:p-6">
-            <p style={LABEL}>Socials</p>
             <div className="flex flex-1 items-center justify-evenly">
               {SOCIALS.map((s) => (
                 <a

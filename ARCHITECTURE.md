@@ -25,10 +25,9 @@ Everything global is mounted once in `App.tsx`:
 | Section registry | `config/sections.ts` | **Single source of truth** for section ids, nav labels, theme colours, and landing offsets. Header + Contact both navigate through `goToSection()`. |
 | Loading gate | `context/LoadingContext.ts`, `components/LoadingScreen.tsx` | `App.tsx` gates on two signals — `document.fonts.ready` and the fluid gradient's `onReady` callback (fired after `FluidScene.prewarm()`, or immediately under reduced motion). Below-fold sections (About/Projects/Gallery/Contact) don't mount until both fire, so their layout cost doesn't compete with the WebGL prewarm; `LoadingScreen` covers the page meanwhile and ink-dissolves away (min 800ms display). On a first visit it also asks Sound on / Stay silent (two glass pills under the logo) and waits for the answer. |
 | Page transition | `context/TransitionProvider.tsx`, `context/TransitionContext.ts`, `components/PageTransition.tsx` | `navigate(href, opts, color)` raises a fixed veil (backdrop blur + section-tinted ink dissolve, 600 ms), performs an instant Lenis jump under cover, then dissolves away. A ref lock prevents re-entry mid-transition. Mobile skips the backdrop blur and renders the dissolve via `InkVeilCanvas` (GPU shader) instead of the SVG filter. |
-| Global nav | `components/SiteHeader.tsx` | Morphing glass pill: full bar on Hero (monogram, links, sound toggle), collapses to a monogram + scroll-progress ring after, re-expands after a 1s hover (`EXPAND_DELAY`), so clicking the monogram opens the menu without throwing the bar open first. The monogram opens the StyleMenu on every screen size (via `style/menuSignal.ts`); the bar links are the compact shortcut form of the same nav. Light/dark text derives from the **gradient's** top base colour (`SECTION_PALETTES`), not `themeRgb`. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
-| Style menu | `components/StyleMenu.tsx` | Full-screen game-style menu — the expanded form of the nav, opened by the header monogram (every screen size) or the M key. The screen frosts over (translucent navy + 28px backdrop blur), big Nevera items with a glass pill that glides to the selection, keyboard nav; navigates via `goToSection()`. z 9000, under the transition veil. One of Andrew's paintings (`style/Cutout.tsx`, chosen per highlighted item by `MENU_FIGURES` in `data/cutoutsData.ts`) stands on the right and cross-fades as the highlight moves. |
-| Sound effects | `style/sfx.ts`, speaker button in `SiteHeader.tsx`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the menu and page transition. OFF until the visitor opts in: first-time visitors get a Sound on / Stay silent choice on the loading screen (which waits for it), and the speaker icon at the expanded nav bar's right end (`components/style/SoundIcon.tsx`: waves pulse while on, the strike draws in when off, every click punches and bursts; still under reduced motion) or Settings in the game menu changes it later; the speaker's cursor label opens leftward via `data-cursor-side="left"`; choice persists in localStorage. Hooked in StyleMenu, SiteHeader links, PageTransition. |
-| Music + volume | `style/music.ts`, `components/about/SpotifyPrompt.tsx`, `public/audio/bgm.mp3` | Background track (128 kbps, looped with a faded seam) that follows the sound switch with Web Audio gain fades; it ducks (fades out and pauses) while the Spotify player plays and fades back after. The Spotify card never autoplays; its first play asks "log in for full songs or skip to previews" (remembered in localStorage `spotify-choice`; "I'm logged in" rebuilds the embed). The game menu's last entry, Settings (`SettingsPanel`), has Sound on/off plus Music (`setMusicVolume`, `riot-music-volume`) and Effects (`sfx.setVolume`, `riot-volume`) sliders, keyboard-driven like the menu (↑↓ row, ←→ adjust, Esc back). |
+| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (ProjectCard). Solid plates sit behind the opened list and the phone entries past Hero. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
+| Sound effects | `style/sfx.ts`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the nav panel and page transition. OFF until the visitor opts in: first-time visitors get a Sound on / Stay silent choice on the loading screen (which waits for it), and Settings in the nav changes it later; choice persists in localStorage. Hooked in SiteHeader, PageTransition. |
+| Music + volume | `style/music.ts`, `components/about/SpotifyPrompt.tsx`, `public/audio/bgm.mp3` | Background track (128 kbps, looped with a faded seam) that follows the sound switch with Web Audio gain fades; it ducks (fades out and pauses) while the Spotify player plays and fades back after. The Spotify card never autoplays; its first play asks "log in for full songs or skip to previews" (remembered in localStorage `spotify-choice`; "I'm logged in" rebuilds the embed). Settings in the nav (`SettingsPanel`) has Sound on/off plus Music (`setMusicVolume`, `riot-music-volume`) and Effects (`sfx.setVolume`, `riot-volume`) sliders. |
 | Spotify Premium player | `components/about/spotifyAuth.ts`, `spotifySdk.ts`, `public/spotify-callback.html`, `api/spotify-client.ts` | "Log in with Premium" in SpotifyPrompt runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed), then SpotifyCard swaps the embed for the Web Playback SDK behind the same controller interface: full songs, and the Music slider sets Spotify's volume. Not Premium / not allowlisted / revoked → back to the embed with a notice. Skippers keep the embed, whose volume only follows the device; the prompt says so and points to Settings, whose Spotify row (shown when a Client ID is set) logs in ("Previews" → "Premium") or out at any time. `onLinkChange` keeps the row and the card in step. |
 | Fluid background | `components/gradient/*` | One fixed WebGL2 canvas at `z-index:-1` behind the whole site (details below). |
 | Custom cursor | `components/Cursor.tsx` | Fine-pointer only. Blend-difference dot; scales on interactive elements; swaps to a cream label pill over `[data-cursor-label]` (opens leftward with `data-cursor-side="left"`); `[data-cursor-hint]` shows a one-time "Click me!" teaching hint. |
@@ -79,10 +78,10 @@ utilities (`text-cream`, `font-display`, `text-label`…) and CSS vars
 `hero` (fluid, wordmark only) · `section` (fluid display) · `title` · `body`
 (fluid 12→14 px) · `label` (11 px, tracked uppercase) · `meta` (10 px).
 
-**Fonts**: `--font-display` Nevera (self-hosted, preloaded in index.html) ·
-`--font-sans` DM Sans · `--font-mono` IBM Plex Mono · `--font-heading`
-Instrument Sans. Google Fonts loads the latter three (+ Abril Fatface as the
-display fallback).
+**Fonts** (Google Fonts, linked in index.html): `--font-display` Instrument
+Serif (400 only, so never bold it) · `--font-sans` Instrument Sans (400-700) ·
+`--font-mono` IBM Plex Mono. The wordmark is Gutenberg Textura, shipped
+only as outlines.
 
 **Colours**: cream (#FFF), cobalt family (#1B3A8C…), ink. Sections are mostly
 transparent — the gradient IS the background colour system. `--color-riot`
@@ -90,7 +89,7 @@ transparent — the gradient IS the background colour system. `--color-riot`
 card; `--color-slab` is the dark glass tint.
 
 **The glass material** — the one surface recipe the whole UI shares (bento
-tiles `.ab-tile`, navbar pill, project cards, menu hints, Settings, Spotify
+tiles `.ab-tile`, project cards, nav panel, Settings, Spotify
 prompt; `.glass` / `.glass-strong` / `.glass-pill` in index.css):
 
 ```css
@@ -108,7 +107,7 @@ Hover (pointer devices): corners sharpen to 0, background darkens
 body/selection/cursor → About bento grid (`.about-bento`, `.ab-*`) → icon
 buttons (`.icon-btn`) → Spotify equalizer → focus-visible + reduced-motion →
 Gallery stage/pieces/lightbox (`.gallery-*`) → glass kit (`.glass*`,
-tech flip cards, stack badges, nav speaker, Settings sliders, Hero eyebrow).
+tech flip cards, stack badges, wall-label nav, Settings sliders).
 
 **Accessibility baseline** (keep when editing): `:focus-visible` outlines
 (cream on dark sections), `prefers-reduced-motion` kills animations globally
@@ -197,19 +196,19 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 | Piece | Files |
 | --- | --- |
 | Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects/Contact, ink About/Gallery) |
-| Type | `--font-display` = UnifrakturMaguntia (self-hosted, `public/font/`), never upper-cased; DM Sans body; IBM Plex Mono for lower-case labels. The Hero/Contact wordmark is outlined from the same font by `node scripts/build-wordmark.mjs` → `hero/wordmarkGlyphs.ts` |
+| Type | `--font-display` = Instrument Serif (headings, menu, project titles); Instrument Sans body; IBM Plex Mono only for running times and counters. The Hero/Contact wordmark is Gutenberg Textura, outlined by `node scripts/build-wordmark.mjs <path to GutenbergTextura.ttf>` → `hero/wordmarkGlyphs.ts`. Its licence allows personal and commercial use but not publishing the font file: **never add it to this repo** |
 | Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar, `ProjectCard` |
 | Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons, gallery prints) |
-| Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name is stacked (`STACKED` layout) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
+| Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
 | Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall then develops out of the dither, scrubbed by scroll (`about/DitherDevelop.tsx`, `DEVELOP_*` in `GridMontage.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
-| Ornament | spinning logo (`/favicon/logo.svg`, `.star-spin`, Hero); `.dither` overlay class (menu veil) |
-| Menu figures | `data/cutoutsData.ts` (`CUTOUT_TREATMENT = 'glass'`: plain cutouts) with a red/cyan drop-shadow split in `StyleMenu` |
+| Ornament | AJ monogram (`/favicon/logo.svg`, pen-drawn; header and loading screen) |
 
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026
 (PR #13), before this restyle.
 The site wore a Persona 5 inspired "riot" style from Oct 18 to Dec 16, 2026
 (PR #3 onward). Its keyline / halftone cutout bakes are still in
-`public/art/cutouts/` (`-colour`, `-halftone`) if a figure ever needs them.
+`public/art/cutouts/` (`-colour`, `-halftone`) if a figure ever needs them; the
+full-screen menu that showed those figures was removed on Dec 25, 2026.
 
 ---
 
@@ -236,22 +235,6 @@ The site wore a Persona 5 inspired "riot" style from Oct 18 to Dec 16, 2026
    Flet), copy the blocky lettered box of `photoshop.svg`. Badges hop and tilt
    on hover and tick via `data-sfx`.
 4. Order in the array = order on the page. Keep the GitHub CTA card last.
-
-### Art cutouts (menu figures)
-1. Cut the figure out of the painting into a transparent PNG (BiRefNet via
-   `rembg` does well on painted figures; clean the edge in your art app).
-   Feet or crop point at the bottom, figure facing left, no floor shadow.
-   Pencil / pen sketches on white paper: keep the paper inside the figure
-   and turn the loose ink (speed lines, dust) into its own alpha, so the
-   lines float over the menu without a white box around them.
-2. Bake it: `python scripts/bake-cutout.py <cutout>.png public/art/cutouts/<name> 1600`
-   writes `<name>-glass.webp` (the one the site uses: plain cutout) plus the
-   Persona-era `<name>-halftone.webp` and `<name>-colour.webp` (keyline, hard
-   shadow); all transparent around, ~80-320 KB each.
-3. Register it in `CUTOUTS` in [src/data/cutoutsData.ts](src/data/cutoutsData.ts)
-   and pick the items it stands behind in `MENU_FIGURES`. Wide pieces get
-   a smaller `size` and a `right` offset so they stay on screen.
-   `CUTOUT_TREATMENT` switches every figure between the treatments.
 
 ### Add artwork to the Gallery
 1. Export as `.webp` into `public/art/`, **downscaled** — oversized sources lag

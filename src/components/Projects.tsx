@@ -43,7 +43,7 @@ export default function Projects() {
       <InkReveal>
         <header className="bg-transparent max-w-[2200px] mx-auto px-5 md:px-10 mb-12 md:mb-20">
           <h2
-            className="font-display text-ink leading-[0.95] tracking-tight"
+            className="font-display text-ink leading-[0.95] tracking-[-0.03em]"
             style={{ fontSize: 'var(--text-section)' }}
           >
             Selected Projects

@@ -453,7 +453,7 @@ export default function Gallery() {
             draggable={false}
           />
           <div className="gallery-piece-overlay">
-            <span className="font-mono text-cream/90 text-label lowercase">
+            <span className="font-sans text-cream/90 text-label">
               {art.medium}
             </span>
           </div>
@@ -527,7 +527,7 @@ export default function Gallery() {
           )}
 
           <motion.p className="gallery-hint" style={{ opacity: hintOpacity }}>
-            drag the prints · take your time{isMobile ? ' · swipe →' : ''}
+            {isMobile ? 'Drag the prints, or swipe to see more' : 'Drag the prints around'}
           </motion.p>
         </motion.div>
       </motion.div>

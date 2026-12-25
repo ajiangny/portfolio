@@ -135,7 +135,7 @@ export default function GalleryLightbox({ artworks, initialIndex, onClose }: Gal
                 {current.title}
               </p>
             )}
-            <p className="font-mono text-cream/50 text-meta lowercase">
+            <p className="font-sans text-cream/50 text-meta">
               {current.medium}
             </p>
           </div>

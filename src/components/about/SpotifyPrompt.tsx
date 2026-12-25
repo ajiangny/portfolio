@@ -82,15 +82,15 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     onLoggedIn(false)
   }
 
-  const previews: Btn = { label: 'Play previews', sub: '30s each · device volume', onClick: skip }
+  const previews: Btn = { label: 'Play previews', sub: '30 seconds each', onClick: skip }
   const copy: Record<Step | 'notice', { title: string; body: string; buttons: Btn[] }> = {
     ask: {
       title: 'Want the full songs?',
       body: sdk
-        ? "Log in with Spotify Premium to hear every track in full, with its volume on the Music slider in Settings. If you skip, you'll hear 30-second previews whose sound only follows your device volume. You can switch to Premium any time in Settings (open the menu from the logo)."
+        ? "Log in with Spotify Premium to hear every track in full, with its volume on the Music slider in Settings. If you skip, you'll hear 30-second previews whose sound only follows your device volume. You can switch to Premium any time in Settings, at the top of the page."
         : "Spotify only plays 30-second previews unless you're logged in. Log in to hear every track in full, or skip and listen to the previews. Either way, Spotify's sound only follows your device volume.",
       buttons: [
-        { label: sdk ? 'Log in with Premium' : 'Log in to Spotify', sub: sdk ? 'full songs · volume slider' : 'full songs', onClick: login, primary: true },
+        { label: sdk ? 'Log in with Premium' : 'Log in to Spotify', sub: sdk ? 'Full songs, with volume' : 'Full songs', onClick: login, primary: true },
         { ...previews, label: 'Skip' },
       ],
     },
@@ -101,7 +101,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
     },
     failed: {
       title: "Login didn't finish",
-      body: "The Spotify window closed before the login went through, or your browser blocked it. Try again, or play the previews, whose sound follows your device volume. You can log in later from Settings in the menu.",
+      body: "The Spotify window closed before the login went through, or your browser blocked it. Try again, or play the previews, whose sound follows your device volume. You can log in later from Settings, at the top of the page.",
       buttons: [{ label: 'Try again', sub: 'opens Spotify', onClick: login, primary: true }, previews],
     },
     waiting: {
@@ -161,17 +161,10 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
               gap: 18,
             }}
           >
-            <span
-              className="font-mono lowercase"
-              style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 'var(--text-label)', letterSpacing: '0.2em', color: 'rgb(var(--bone-rgb) / 0.75)' }}
-            >
-              <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: '#1ed760', boxShadow: '0 0 10px #1ed760' }} />
-              Spotify
-            </span>
             <h2 id="spotify-prompt-title" className="font-display" style={{ fontSize: 'clamp(2rem, 4.4vw, 2.8rem)', lineHeight: 1, letterSpacing: '-0.02em' }}>
               {view.title}
             </h2>
-            <p className="font-mono" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.7, color: 'rgb(var(--bone-rgb) / 0.75)' }}>
+            <p className="font-sans" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.7, color: 'rgb(var(--bone-rgb) / 0.75)' }}>
               {view.body}
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
@@ -195,7 +188,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
                   }}
                 >
                   {b.label}
-                  <span className="font-mono" style={{ fontSize: 11, fontWeight: 400, opacity: 0.7, letterSpacing: '0.04em' }}>{b.sub}</span>
+                  <span className="font-sans" style={{ fontSize: 11, fontWeight: 400, opacity: 0.7, letterSpacing: '0.04em' }}>{b.sub}</span>
                 </button>
               ))}
             </div>

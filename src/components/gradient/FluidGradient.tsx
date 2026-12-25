@@ -16,6 +16,7 @@ import { FluidScene } from './three/FluidScene'
 import { SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
 import { selectPalette } from './paletteSelect'
 import { lerp3 } from './colors'
+import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
 import { accentSignal } from '../../style/accent'
 import { useLoadingContext } from '../../context/LoadingContext'
@@ -213,6 +214,21 @@ export default function FluidGradient() {
         iters: isMobile ? SIM.JACOBI_MOBILE : SIM.JACOBI,
         palette: paletteNow(),
       })
+      answerProbe(now)
+    }
+
+    // Tell the nav how light the canvas is behind its entries (toneSignal.ts).
+    let lastProbe = 0
+    let probeScroll = -1
+    let undecided = false
+    let disposed = false
+    function answerProbe(now: number) {
+      const { probe } = toneSignal
+      const busy = undecided || window.scrollY !== probeScroll || hoverStrength > 0.01 || now - pointer.lastMove < 600
+      if (!probe || now - lastProbe < (busy ? 90 : 900)) return
+      lastProbe = now
+      probeScroll = window.scrollY
+      undecided = probe.answer(probe.points().map((p) => scene.sampleTone(p.x, p.y)))
     }
 
     resize()
@@ -235,6 +251,7 @@ export default function FluidGradient() {
         iters: isMobile ? SIM.JACOBI_MOBILE : SIM.JACOBI,
         palette: paletteNow(),
       }).then(() => {
+        if (disposed) return // unmounted mid-warm-up (StrictMode does this in dev)
         onReady()
         rafId = requestAnimationFrame(draw)
       })
@@ -250,6 +267,7 @@ export default function FluidGradient() {
     document.addEventListener('visibilitychange', onVisibility)
 
     return () => {
+      disposed = true
       if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener('resize', resize)
       window.removeEventListener('mousemove', onMove)
