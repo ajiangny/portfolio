@@ -76,6 +76,18 @@ export const GRADIENT = {
   DITHER_LEVELS: 4,      // tones per colour channel after dithering (2 = pure 1-bit)
   ABERRATION: 0.009,     // resting red/cyan split, in uv (always on, centre-out)
   ABERRATION_HOT: 0.03,  // extra split around the moving cursor and in fast flow
+  ART_STRENGTH: 0.3,     // how dark the artwork close-ups print (0 = off, 1 = full ink)
+  ART_FORM_S: 2.4,       // seconds for the dither to gather into it
+  ART_FIRST_S: 10,       // seconds the hero opens clean (or until a click)
+  ART_HOLD_S: 9,         // seconds the hero keeps one piece before the next
+  ART_ZOOM: 0.14,        // how far the pieces slowly zoom in and back out (0 = still)
+  ART_ZOOM_S: 32,        // seconds for one zoom in and out
+  ART_FADE_S: 0.6,       // seconds for it to scatter again
+  PULSE_S: 3.6,          // seconds a pulse takes to cross the screen
+  PULSE_PUSH: 0.12,      // how far its front pushes the type and the picture, in screen heights
+  PULSE_SPLIT: 0.04,    // red/cyan fringe on the front, likewise
+  PULSE_INK: 0.5,        // how dark the front prints
+  PULSE_SOFT: 0.15,      // strength when the artwork changes without a click (a click = 1)
   TEXT_WARP: 0.28,       // how hard the flow bends [data-gl-text] type (velocity in grid heights × this)
   TEXT_SPLIT: 0.034,     // red/cyan fringe of that type along the flow
   TEXT_SCALE: 0.75,      // text canvas resolution vs the framebuffer

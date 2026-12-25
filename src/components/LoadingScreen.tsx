@@ -137,6 +137,7 @@ export default function LoadingScreen({ ready }: { ready: boolean }) {
 
   return (
     <motion.div
+      data-loading
       role={needsChoice ? 'dialog' : 'status'}
       aria-label={needsChoice ? 'Welcome — choose sound' : 'Loading'}
       style={{

@@ -18,6 +18,8 @@ import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
+import { artCloseup } from './artCloseup'
+import { HERO_ART, SECTION_ART, type ArtFrame } from '../../data/sectionArt'
 import { accentSignal } from '../../style/accent'
 import { useLoadingContext } from '../../context/LoadingContext'
 
@@ -126,11 +128,19 @@ export default function FluidGradient() {
       textWasDrawn = drew
     }
 
+    let artShape = window.innerWidth / window.innerHeight
     function resize() {
       const base = Math.min(window.devicePixelRatio || 1, 2)
       const dpr = isMobile ? base * GRADIENT.MOBILE_SCALE : base
       w = window.innerWidth
       h = window.innerHeight
+      // Close-ups are cropped to the screen's shape. Phones resize as the address
+      // bar hides, so only a real change of shape brings the piece in again.
+      if (Math.abs(w / h / artShape - 1) > 0.2) {
+        artShape = w / h
+        prepared.clear()
+        artShown = null
+      }
       scene.resize(w, h, dpr)
       if (textCanvas) {
         // Full device resolution even on phones (the field itself runs at
@@ -187,6 +197,114 @@ export default function FluidGradient() {
       }
     }
 
+    // Pulses: a ripple from a click, or the centre, that pushes and fringes the type, the
+    // liquid and the picture as it passes (pulseAt in shaders.ts).
+    const pulses = [0, 1, 2].map(() => ({ x: 0, y: 0, amp: 0, since: 0 }))
+    let pulseSlot = 0
+    function pulse(x: number, y: number, amp: number) {
+      pulses[pulseSlot] = { x, y, amp, since: performance.now() }
+      pulseSlot = (pulseSlot + 1) % pulses.length
+    }
+    function updatePulses(now: number) {
+      pulses.forEach((p, i) => {
+        const k = Math.max(0, now - p.since) / 1000 / GRADIENT.PULSE_S
+        if (k >= 1) p.amp = 0
+        scene.setPulse(i, p.x, p.y, Math.min(k, 1), p.amp)
+      })
+    }
+
+    // Artwork close-ups (data/sectionArt.ts): the dither gathers into the piece
+    // of the section in view, or of the nav entry under the pointer. The hero
+    // opens clean, then drifts through HERO_ART at random, on a timer or on a
+    // click, spreading from the click.
+    const artOn = !reduceMotion && GRADIENT.ART_STRENGTH > 0
+    const slots = [{ form: 0, on: false }, { form: 0, on: false }]
+    const prepared = new Map<ArtFrame, HTMLCanvasElement | null>() // null = on its way, or failed
+    let artShown: ArtFrame | null = null
+    let artWanted: ArtFrame | null = null
+    let artSince = 0 // when the wanted piece last changed
+    let artAt = 0
+    let heroPiece: ArtFrame | null = null
+    let heroNext: ArtFrame | null = null
+    let heroBag: ArtFrame[] = [] // pieces not shown yet this round
+    let heroHeld = 0 // seconds the hero has been clean, or its piece fully formed
+    let loading = true
+    let artFrom: { x: number; y: number } | null = null
+    const ART_DWELL = 120 // ms before a piece starts, so sweeping the nav or scrolling past stays calm
+
+    function prepareArt(frame: ArtFrame) {
+      if (prepared.has(frame)) return
+      prepared.set(frame, null)
+      const shape = artShape
+      void artCloseup(frame, shape).then((c) => { if (shape === artShape) prepared.set(frame, c) })
+    }
+    function drawPiece() {
+      if (heroBag.length === 0) heroBag = HERO_ART.filter((f) => f !== heroPiece)
+      return heroBag.splice(Math.floor(Math.random() * heroBag.length), 1)[0]
+    }
+    function stepHero() {
+      if (heroPiece) prepared.delete(heroPiece) // keep only this piece and the next in memory
+      heroPiece = heroNext ?? drawPiece()
+      heroNext = drawPiece()
+      heroHeld = 0
+    }
+    function sectionInView() {
+      for (const id of ORDER) {
+        const r = document.getElementById(id)?.getBoundingClientRect()
+        if (r && r.top <= h / 2 && h / 2 < r.bottom) return id
+      }
+      return null
+    }
+    function updateArt(now: number) {
+      if (!artOn) return
+      const dt = Math.min(now - artAt, 50) / 1000
+      artAt = now
+      const id = hoverSignal.section > 0 ? ORDER[hoverSignal.section] : sectionInView()
+      const want = id === 'hero' ? heroPiece : (id && SECTION_ART[id]) || null
+      if (loading) loading = document.querySelector('[data-loading]') !== null
+      else if (!heroPiece) {
+        heroNext ??= drawPiece()
+        prepareArt(heroNext)
+        heroHeld += dt
+        if (heroHeld > GRADIENT.ART_FIRST_S) stepHero()
+      }
+      if (want !== artWanted) { artWanted = want; artSince = now }
+      if (want !== artShown) {
+        for (const s of slots) s.on = false
+        if (want) prepareArt(want)
+        const canvas = want && prepared.get(want)
+        const free = slots.findIndex((s) => s.form === 0)
+        if (want && canvas && free >= 0 && now - artSince > ART_DWELL) {
+          // A click has already sent its full pulse. Over the hero, a change on
+          // the timer or from the nav only gets a faint one, from the centre.
+          if (!artFrom && sectionInView() === 'hero') {
+            pulse(0.5, 0.5, GRADIENT.PULSE_SOFT)
+          }
+          scene.setArt(free as 0 | 1, canvas, GRADIENT.ART_STRENGTH * (want.strength ?? 1), id === 'hero' ? artFrom : null)
+          slots[free].on = true
+          artShown = want
+          artFrom = null
+          if (id === 'hero') heroHeld = 0
+        } else if (!want) artShown = null
+      } else if (id === 'hero' && heroPiece && heroNext && slots.some((s) => s.form === 1)) {
+        prepareArt(heroNext)
+        heroHeld += dt
+        if (heroHeld > GRADIENT.ART_HOLD_S) stepHero()
+      }
+      for (const s of slots) {
+        s.form = s.on ? Math.min(1, s.form + dt / GRADIENT.ART_FORM_S) : Math.max(0, s.form - dt / GRADIENT.ART_FADE_S)
+      }
+      scene.setArtForm(slots[0].form, slots[1].form)
+    }
+    function onClick(e: MouseEvent) {
+      if (reduceMotion || !(e.target instanceof Element) || e.target.closest('a, button, input, label, [role="button"], [role="dialog"], [data-loading]')) return
+      const at = { x: e.clientX / w, y: 1 - e.clientY / h }
+      pulse(at.x, at.y, 1)
+      if (!artOn || sectionInView() !== 'hero' || artWanted !== artShown) return // one change at a time
+      artFrom = at
+      stepHero()
+    }
+
     // Hero → About ink flood. In: the Hero scrolling away (full just before
     // About pins). Out: About progress 0.27→0.39, after the art wall has
     // developed on the ink. Origin: the name's centre.
@@ -219,6 +337,8 @@ export default function FluidGradient() {
       if (now - pointer.lastMove > 90) { pointer.dx = 0; pointer.dy = 0; pointer.down = false }
       drawText()
       updateFlood()
+      updateArt(now)
+      updatePulses(now)
       scene.update({
         pointer,
         ambient: true,
@@ -247,6 +367,7 @@ export default function FluidGradient() {
     window.addEventListener('resize', resize)
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseleave', onLeave)
+    window.addEventListener('click', onClick)
     window.addEventListener('touchstart', onTouch, { passive: true })
     window.addEventListener('touchmove', onTouch, { passive: true })
     window.addEventListener('touchend', onTouchEnd, { passive: true })
@@ -284,6 +405,7 @@ export default function FluidGradient() {
       window.removeEventListener('resize', resize)
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseleave', onLeave)
+      window.removeEventListener('click', onClick)
       window.removeEventListener('touchstart', onTouch)
       window.removeEventListener('touchmove', onTouch)
       window.removeEventListener('touchend', onTouchEnd)

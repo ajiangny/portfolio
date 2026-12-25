@@ -2,7 +2,7 @@
 // Owns the THREE.WebGLRenderer, the Simulation, and the composite pass that
 // draws the final picture. `supported` is false when WebGL2 or float color
 // buffers are unavailable — the caller then leaves the CSS cream fallback.
-import { WebGLRenderer, LinearFilter, Vector2, Vector3, CanvasTexture } from 'three'
+import { WebGLRenderer, LinearFilter, Vector2, Vector3, Vector4, CanvasTexture } from 'three'
 import { Simulation, type PointerState } from './Simulation'
 import { ShaderPass } from './ShaderPass'
 import { VERT, COMPOSITE } from './shaders'
@@ -77,6 +77,15 @@ export class FluidScene {
         uTextWarp: { value: GRADIENT.TEXT_WARP },
         uTextSplit: { value: GRADIENT.TEXT_SPLIT },
         uSimH: { value: SIM.RES },
+        uArtA: { value: null },
+        uArtB: { value: null },
+        uArtForm: { value: new Vector2(0, 0) },
+        uArtStrength: { value: new Vector2(0, 0) },
+        uPulses: { value: [new Vector4(), new Vector4(), new Vector4()] },
+        uPulseLook: { value: new Vector3(GRADIENT.PULSE_PUSH, GRADIENT.PULSE_SPLIT, GRADIENT.PULSE_INK) },
+        uArtZoom: { value: new Vector2(GRADIENT.ART_ZOOM, GRADIENT.ART_ZOOM_S) },
+        uArtFromA: { value: new Vector3(0, 0, 0) },
+        uArtFromB: { value: new Vector3(0, 0, 0) },
         uFlood: { value: 0 },
         uFloodOrigin: { value: new Vector2(0.3, 0.3) },
       },
@@ -121,6 +130,35 @@ export class FluidScene {
     const u = this.composite.uniforms
     u.uFlood.value = k
     u.uFloodOrigin.value.set(x, y)
+  }
+
+  private art: (CanvasTexture | null)[] = [null, null]
+
+  // Artwork close-ups (artCloseup.ts). Two slots, so one can scatter while the
+  // next one gathers.
+  // `from` (uv, y up) makes the picture spread out from a point.
+  setArt(slot: 0 | 1, canvas: HTMLCanvasElement, strength: number, from: { x: number; y: number } | null) {
+    if (!this.supported) return
+    this.art[slot]?.dispose()
+    const tex = new CanvasTexture(canvas)
+    tex.minFilter = LinearFilter
+    tex.magFilter = LinearFilter
+    tex.generateMipmaps = false
+    this.art[slot] = tex
+    const u = this.composite.uniforms
+    u[slot === 0 ? 'uArtA' : 'uArtB'].value = tex
+    u[slot === 0 ? 'uArtFromA' : 'uArtFromB'].value.set(from?.x ?? 0, from?.y ?? 0, from ? 1 : 0)
+    u.uArtStrength.value.setComponent(slot, strength)
+  }
+
+  /** Ripple `i`: where it started (uv, y up), how far along (0..1), how strong. */
+  setPulse(i: number, x: number, y: number, progress: number, amp: number) {
+    if (this.supported) this.composite.uniforms.uPulses.value[i].set(x, y, progress, amp)
+  }
+
+  /** How far each slot has formed, 0..1. */
+  setArtForm(a: number, b: number) {
+    if (this.supported) this.composite.uniforms.uArtForm.value.set(a, b)
   }
 
   markTextDirty() { if (this.textTexture) this.textTexture.needsUpdate = true }
@@ -235,6 +273,7 @@ export class FluidScene {
     if (!this.renderer) return
     this.sim.dispose()
     this.textTexture?.dispose()
+    for (const t of this.art) t?.dispose()
     this.composite.dispose()
     this.renderer.dispose()
     this.renderer = null

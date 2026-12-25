@@ -128,6 +128,15 @@ uniform vec3 uTextLight;    // bone: the type on dark grounds
 uniform float uTextWarp;    // how hard the flow bends the type
 uniform float uTextSplit;   // red/cyan split of the type along the flow
 uniform float uSimH;        // fluid grid height (velocity is in grid cells)
+uniform sampler2D uArtA;    // artwork close-ups in greyscale, one per section (data/sectionArt.ts)
+uniform sampler2D uArtB;
+uniform vec2 uArtForm;      // 0..1 how far each has formed out of the dither
+uniform vec2 uArtStrength;
+uniform vec2 uArtZoom;      // x = how far the pictures zoom, y = seconds in and out
+uniform vec3 uArtFromA;     // xy = the click a picture spreads from, z = 1 if there was one
+uniform vec3 uArtFromB;
+uniform vec4 uPulses[3];    // ripples: xy = origin in uv, z = progress 0..1, w = strength (0 = none)
+uniform vec3 uPulseLook;    // push, red/cyan split (both in screen heights), ink
 uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
 uniform vec2 uFloodOrigin;  // where the flood starts (the name), in uv
 varying vec2 vUv;
@@ -182,6 +191,44 @@ vec3 field(vec2 uv) {
   return color;
 }
 
+// One artwork's tone (0..1) while it forms: every dither cell starts out
+// looking at a stray spot of the picture and drifts home, in patches.
+float artTone(sampler2D art, float form, vec3 from, vec2 uv, vec2 cellId, vec2 flow, float light) {
+  if (form <= 0.0) return 0.0;
+  float patch_ = vnoise(uv * 4.0 + 3.7);
+  float reach = min(length((uv - from.xy) * vec2(uRes.x / uRes.y, 1.0)) / 1.6, 1.0);
+  patch_ = mix(patch_, reach * 0.8 + patch_ * 0.2, from.z);
+  float here = smoothstep(0.0, 1.0, clamp(form * 1.7 - patch_ * 0.7, 0.0, 1.0));
+  float away = (1.0 - here) * (1.0 - here);
+  vec2 stray = vec2(hash21(cellId), hash21(cellId + 19.3)) - 0.5;
+  vec2 swirl = vec2(vnoise(uv * 5.0), vnoise(uv * 5.0 + 11.1)) - 0.5;
+  // Slow breathing zoom; never below 1, so the picture's edges stay off screen.
+  float zoom = 1.0 + uArtZoom.x * (0.5 - 0.5 * cos(uTime * 6.2831853 / uArtZoom.y));
+  float lum = texture2D(art, (uv - 0.5) / zoom + 0.5 + flow + stray * away * 0.22 + swirl * away * 0.35).r;
+  return smoothstep(0.12, 0.95, mix(lum, 1.0 - lum, light)) * here;
+}
+
+// The ripples at a point: xy = outward direction x strength (in uv, per screen
+// height), z = strength of the front. Each is a crest with smaller waves trailing
+// behind it, widening and weakening as it travels.
+vec3 pulseAt(vec2 uv) {
+  vec2 aspect = vec2(uRes.x / uRes.y, 1.0);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    vec4 p = uPulses[i];
+    if (p.w <= 0.0) continue;
+    vec2 d = (uv - p.xy) * aspect;
+    float dist = length(d);
+    float k = 1.0 - pow(1.0 - p.z, 1.5);
+    float x = (dist - k * (length(aspect) + 0.4)) / (0.08 + 0.08 * k);
+    float amp = p.w * pow(1.0 - p.z, 0.8) * smoothstep(0.0, 0.05, p.z) * smoothstep(0.0, 0.06, dist);
+    // Ahead of the crest: a clean edge. Behind it: a fading train of waves.
+    float wave = x > 0.0 ? exp(-x * x) : cos(x * 1.7) * exp(x * 0.42);
+    sum += vec3(d / max(dist, 0.001) / aspect * wave * amp * min(aspect.x, 1.0), max(wave, 0.0) * amp);
+  }
+  return sum;
+}
+
 void main() {
   // Snap to the dither cell so the whole picture reads as chunky pixels.
   vec2 frag = gl_FragCoord.xy;
@@ -189,7 +236,8 @@ void main() {
   vec2 uv0 = cell / uRes;
 
   vec2 vel = texture2D(uVelocity, uv0).xy;
-  vec2 uv = uv0 + vel * uRefraction;
+  vec3 pulse = pulseAt(uv0);
+  vec2 uv = uv0 + vel * uRefraction - pulse.xy * uPulseLook.x;
 
   // Split direction: away from the cursor when it is on screen, otherwise
   // away from the centre. Strength = resting + (cursor proximity + flow speed).
@@ -203,9 +251,30 @@ void main() {
   float amt = uAberration + uAberrationHot * max(near, speed);
   // Same apparent length on any screen shape: measured against the
   // shorter side (height on landscape, width on portrait).
-  vec2 off = dir * amt * vec2(1.0, aspect.x) / max(aspect.x, 1.0);
+  vec2 off = dir * amt * vec2(1.0, aspect.x) / max(aspect.x, 1.0) + pulse.xy * uPulseLook.y;
 
   vec3 color = vec3(field(uv + off).r, field(uv).g, field(uv - off).b);
+
+  // How light the ground is, for everything that prints on it.
+  float ground = dot((uBase0 + uBase1) * 0.5, vec3(0.299, 0.587, 0.114));
+
+  // Artwork: printed in this section's own ink before the dither, so the same
+  // dots that draw the liquid gather into the picture. Shadows print on light
+  // grounds, highlights on dark ones; it thins out behind the nav.
+  if (uArtForm.x + uArtForm.y > 0.0) {
+    float light = smoothstep(0.3, 0.7, ground);
+    vec2 cellId = floor(frag / max(uDitherPx, 1.0));
+    vec2 flow = vel / uSimH * 0.35 - pulse.xy * uPulseLook.x;
+    float tone = max(
+      artTone(uArtA, uArtForm.x, uArtFromA, uv0, cellId, flow, light) * uArtStrength.x,
+      artTone(uArtB, uArtForm.y, uArtFromB, uv0, cellId, flow, light) * uArtStrength.y
+    );
+    vec3 print = mix(min(uInk * 1.35 + 0.08, vec3(1.0)), uInk * 0.6, light);
+    color = mix(color, print, tone * smoothstep(1.0, 0.88, uv0.y));
+  }
+
+  // The ripple's front, printed faintly in the section's ink.
+  color = mix(color, uInk, min(pulse.z, 1.0) * uPulseLook.z);
 
   if (uGrain > 0.0) {
     float g = hash21(cell + fract(uTime) * 137.0) - 0.5;
@@ -236,7 +305,6 @@ void main() {
 
   // Type is ink on a light ground and bone on a dark one. It changes over cell
   // by cell through the dither while the ground passes mid-grey.
-  float ground = dot((uBase0 + uBase1) * 0.5, vec3(0.299, 0.587, 0.114));
   float toBone = 1.0 - smoothstep(0.45, 0.53, ground);
   vec3 typeColor = mix(uTextColor, uTextLight, dithered(toBone, frag / max(uDitherPx, 1.0)));
 
@@ -246,8 +314,9 @@ void main() {
   if (uTextOn > 0.5) {
     vec2 fuv = frag / uRes;
     vec2 tvel = texture2D(uVelocity, fuv).xy / uSimH;
-    vec2 tuv = fuv + tvel * uTextWarp;
-    vec2 toff = tvel * uTextSplit;
+    vec2 push = pulseAt(fuv).xy;
+    vec2 tuv = fuv + tvel * uTextWarp - push * uPulseLook.x;
+    vec2 toff = tvel * uTextSplit + push * uPulseLook.y;
     vec3 cover = vec3(
       texture2D(uText, tuv + toff).a,
       texture2D(uText, tuv).a,
