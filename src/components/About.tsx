@@ -1,16 +1,21 @@
 /**
  * About.tsx — About Section
  *
- * A 700vh scroll-driven section. The Hero hands off to a white gallery panel,
+ * A 700vh scroll-driven section. The Hero hands off through an ink flood,
  * then the journey resolves into a bento grid (AboutBento):
  *
- * Phase 1 — Gallery wall (progress 0→0.15):
- *   A white panel fills the viewport with a grid of artwork (GridMontage),
- *   the profile photo dead-centre.
+ * Hand-off — Ink flood (Hero scroll):
+ *   As the Hero scrolls away, the name melts and ink spreads out from it until
+ *   it fills the screen (FluidGradient → COMPOSITE uFlood), just before About
+ *   pins. Scroll-driven, so it runs backwards too.
+ *
+ * Phase 1 — Gallery wall develops (progress 0→0.15):
+ *   On the ink, the profile photo develops out of the dither (DitherDevelop),
+ *   then the artworks around it ring by ring (GridMontage).
  *
  * Phase 2 — Inward dissolve (progress 0.15→0.32):
- *   The outer images dissolve ring-by-ring toward the centre; the white panel
- *   fades to reveal the fluid gradient, leaving only the profile photo.
+ *   The outer images dissolve ring-by-ring toward the centre; the flood
+ *   recedes (0.27→0.39) to the live About gradient, leaving only the photo.
  *
  * Phase 3 — Portrait journey (progress 0.30→0.48):
  *   An overlay portrait takes over the centre cell and moves DIRECTLY to the
@@ -28,7 +33,7 @@
  *   cobalt→cream.
  */
 import { useRef, useEffect, useState } from 'react'
-import { motion, useMotionValue, useTransform, useMotionValueEvent } from 'framer-motion'
+import { motion, useMotionValue, useTransform, useMotionValueEvent, useReducedMotion } from 'framer-motion'
 import { useLenisContext } from '../context/LenisContext'
 import useMediaQuery from '../hooks/useMediaQuery'
 import {
@@ -71,6 +76,7 @@ export default function About() {
   const lenisRef = useLenisContext()
   const progress = useMotionValue(0)
   const isMobile = useMediaQuery('(max-width: 767px)')
+  const reduced = useReducedMotion()
 
   // Ref on the grid's centre (profile) cell — the journey START rect.
   const profileCellRef = useRef<HTMLDivElement | null>(null)
@@ -250,14 +256,17 @@ export default function About() {
       <div ref={stickyRef} className="sticky top-0 overflow-hidden" style={{ height: '100vh' }}>
         <div style={{ width: '100%', height: '100%' }}>
 
-          {/* ── White gallery panel ─────────────────────────────────────────── */}
+          {/* ── Ink ground (reduced motion only) ──────────────────────────────── */}
+          {/* Normally the Hero's ink flood in the background shader is the     */}
+          {/* ground the wall develops on; with motion off the shader renders   */}
+          {/* one static frame, so a flat ink panel stands in for it.           */}
           <motion.div
             aria-hidden="true"
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundColor: 'var(--color-cream)',
-              opacity: panelOpacity,
+              backgroundColor: 'var(--color-ink)',
+              opacity: reduced ? panelOpacity : 0,
               zIndex: 0,
               pointerEvents: 'none',
             }}

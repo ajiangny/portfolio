@@ -127,6 +127,8 @@ uniform vec3 uTextColor;
 uniform float uTextWarp;    // how hard the flow bends the type
 uniform float uTextSplit;   // red/cyan split of the type along the flow
 uniform float uSimH;        // fluid grid height (velocity is in grid cells)
+uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
+uniform vec2 uFloodOrigin;  // where the flood starts (the name), in uv
 varying vec2 vUv;
 
 float hash21(vec2 p) {
@@ -139,6 +141,17 @@ float hash21(vec2 p) {
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
 float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 
 vec3 field(vec2 uv) {
   uv = clamp(uv, 0.0, 1.0);
@@ -225,7 +238,33 @@ void main() {
       texture2D(uText, tuv).a,
       texture2D(uText, tuv - toff).a
     );
+    // Melt: during the flood the letters run downward in ragged columns,
+    // like wet ink, by smearing each column's coverage from above.
+    if (uFlood > 0.001) {
+      float col = floor(frag.x / (max(uDitherPx, 1.0) * 3.0));
+      float run = uFlood * uFlood * 0.45 * (0.25 + 0.75 * hash21(vec2(col, 7.0)));
+      for (int i = 1; i <= 6; i++) {
+        float a = texture2D(uText, tuv + vec2(0.0, run * float(i) / 6.0)).a;
+        cover = max(cover, vec3(a));
+      }
+    }
     color = mix(color, uTextColor, cover);
+  }
+
+  // Ink flood (Hero → About): ink spreads out from the name through a noisy
+  // front with a dithered edge until it fills the screen. Scroll drives it,
+  // so it runs backwards too.
+  if (uFlood > 0.001) {
+    vec2 fpx = cell / uRes;
+    float dd = length((fpx - uFloodOrigin) * aspect);
+    vec2 np = cell / uRes.y * 2.6;
+    float nz = vnoise(np + uTime * 0.04) * 0.6 + vnoise(np * 2.9 - uTime * 0.07) * 0.4;
+    float maxd = length(max(uFloodOrigin, 1.0 - uFloodOrigin) * aspect);
+    float seed = uTextOn > 0.5 ? texture2D(uText, frag / uRes).a * 0.5 * min(uFlood * 6.0, 1.0) : 0.0;
+    float f = uFlood * (maxd + 0.6) - dd - (nz - 0.5) * 0.6 + seed;
+    float m = clamp(f / 0.16, 0.0, 1.0);
+    float flooded = step(bayer8(frag / max(uDitherPx, 1.0)) + 0.001, m);
+    color = mix(color, uTextColor, flooded);
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);

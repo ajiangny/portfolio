@@ -174,6 +174,30 @@ export default function FluidGradient() {
       }
     }
 
+    // Hero → About ink flood. In: the Hero scrolling away (full just before
+    // About pins). Out: About progress 0.27→0.39, after the art wall has
+    // developed on the ink. Origin: the name's centre.
+    const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
+    function updateFlood() {
+      const hero = document.getElementById('hero')
+      if (!hero) return
+      const r = hero.getBoundingClientRect()
+      let k = Math.max(0, Math.min(1, (-r.top / r.height - 0.03) / 0.85))
+      const about = document.getElementById('about')
+      if (about && k > 0) {
+        const p = -about.getBoundingClientRect().top / (h * 6)
+        k *= 1 - smooth((p - 0.27) / 0.12)
+      }
+      let ox = 0.3
+      let oy = 0.3
+      const name = hero.querySelector('g[data-gl-text]')
+      if (name) {
+        const b = name.getBoundingClientRect()
+        if (b.width > 0) { ox = (b.left + b.width / 2) / w; oy = 1 - (b.top + b.height / 2) / h }
+      }
+      scene.setFlood(k, ox, oy)
+    }
+
     function draw(now: number) {
       rafId = requestAnimationFrame(draw)
       if (frameMs && now - lastDraw < frameMs) return
@@ -181,6 +205,7 @@ export default function FluidGradient() {
       // Lift the pointer shortly after motion stops (no new force injected).
       if (now - pointer.lastMove > 90) { pointer.dx = 0; pointer.dy = 0; pointer.down = false }
       drawText()
+      updateFlood()
       scene.update({
         pointer,
         ambient: true,

@@ -14,11 +14,9 @@
  *   • centre col — full-height portraits; every other column is shorter
  *                  (COL_HEIGHT), so the central vertical strip reads tallest.
  *
- * Entrance: each card INK-DISSOLVES in (shared InkDissolve filter: turbulence
- * displacement + blur settle to 0 as opacity leads) when that card individually
- * enters the viewport — a per-card IntersectionObserver fires the dissolve, so
- * the wall reveals progressively as the section rises into view rather than
- * all at once. Cards settle at their resting per-ring opacity.
+ * Entrance: the Hero's ink flood (FluidGradient) has filled the screen by the
+ * time About pins; each card then DEVELOPS out of the dither (DitherDevelop),
+ * scrubbed by scroll: the profile first, then the artworks ring by ring.
  *
  * Exit: on scroll the OUTER cells ink-dissolve away (ring by ring, scrubbed),
  * leaving only the profile, which About.jsx hands off to an expanding
@@ -43,10 +41,11 @@
  * viewport height (100vh − navClearancePx) and `fitVw`% of the width — so it is
  * always centred and never clips, with the navbar safe-zone respected.
  */
-import { useMemo, useState, useEffect, useRef, useCallback, type RefObject } from 'react'
+import { useMemo, useState, useEffect, type RefObject } from 'react'
+import DitherDevelop from './DitherDevelop'
 import {
-  motion, useTransform, useMotionValue, useReducedMotion, animate,
-  type MotionValue, type AnimationPlaybackControls,
+  motion, useTransform, useReducedMotion,
+  type MotionValue,
 } from 'framer-motion'
 import useInkFilter from '../../hooks/useInkFilter'
 
@@ -66,15 +65,11 @@ const COL_HEIGHT = 0.88
 // The middle row reads slightly larger overall.
 const MID_ROW_SCALE = 1.1
 
-// ── Entrance (per-card ink dissolve — fired when each card enters view) ──────
-const REVEAL_AMOUNT = 0.25 // fraction of a card visible before its dissolve fires
-// Pulls the observer's trigger line UP from the viewport bottom so cards stay
-// hidden until they've risen well into view (they dissolve in late, near settle).
-// More-negative bottom % = later, but the bottom row settles low — past ~-22%
-// it can never clear REVEAL_AMOUNT and would stay hidden. '0px' = peeks-in.
-const REVEAL_ROOT_MARGIN = '0px 0px -20% 0px'
-const REVEAL_DURATION = 0.8 // seconds for one card's dissolve
-const REVEAL_EASE: [number, number, number, number] = [0.215, 0.61, 0.355, 1] // power3.out — matches the ink reference
+// ── Develop timing (scroll progress) ─────────────────────────────────────────
+const DEVELOP_PROFILE = 0.004 // the photo starts the moment About pins
+const DEVELOP_RINGS = 0.045 // first ring of artworks
+const DEVELOP_RING_STEP = 0.02
+const DEVELOP_LEN = 0.06
 
 // ── Dissolve timing ─────────────────────────────────────────────────────────
 const DISSOLVE_START = 0.15
@@ -105,6 +100,7 @@ interface CellLayout {
   z: number
   shadow: string
   dissolveStart: number
+  developStart: number
   baseOpacity: number
   rotXTarget: number
   rotYTarget: number
@@ -123,34 +119,10 @@ interface CellProps {
 }
 
 function Cell({ src, progress, layout, isProfile, profileHideOpacity, cellRef, reduced }: CellProps) {
-  // Per-card ink dissolve: a reveal value (0 → 1) fired once when THIS card
-  // enters the viewport, so the wall reveals progressively as the section
-  // rises — not all at once.
-  const reveal = useMotionValue(reduced ? 1 : 0)
-  // Observe the OUTER cell — never the inner card (which starts at opacity 0).
-  // Merge the observed ref with cellRef so the profile still exposes its rect.
-  const outerRef = useRef<HTMLDivElement | null>(null)
-  const setOuterRef = useCallback((node: HTMLDivElement | null) => {
-    outerRef.current = node
-    if (cellRef) cellRef.current = node
-  }, [cellRef])
-  useEffect(() => {
-    if (reduced) { reveal.set(1); return }
-    const el = outerRef.current
-    if (!el) return
-    let controls: AnimationPlaybackControls | undefined
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          controls = animate(reveal, 1, { duration: REVEAL_DURATION, ease: REVEAL_EASE })
-          io.disconnect()
-        }
-      },
-      { threshold: REVEAL_AMOUNT, rootMargin: REVEAL_ROOT_MARGIN },
-    )
-    io.observe(el)
-    return () => { io.disconnect(); controls?.stop() }
-  }, [reduced, reveal])
+  // Entrance: the card DEVELOPS out of the dither on the ink flood, scrubbed
+  // by scroll (profile first, then ring by ring). Reduced motion: shown.
+  const develop = useTransform(progress, [layout.developStart, layout.developStart + DEVELOP_LEN], [0, 1])
+  const reveal = useTransform(develop, (v) => (reduced ? 1 : v))
   // Exit dissolve: 1 (settled) → 0 (gone), ring-staggered. The profile is handed
   // off to the overlay instead, so it never gets an exit dissolve.
   const dissolve = useTransform(progress, [layout.dissolveStart, layout.dissolveStart + DURATION], [1, 0])
@@ -158,16 +130,14 @@ function Cell({ src, progress, layout, isProfile, profileHideOpacity, cellRef, r
   // filter (turbulence displacement + blur → 0) settles as t → 1; opacity leads
   // so the card materialises out of the noise. Small cells get a gentler
   // displacement + fewer octaves than the section-level ink (perf + legibility).
-  const inkT = useTransform([reveal, dissolve], ([rv, ds]: number[]) =>
-    Math.min(rv, isProfile ? 1 : ds),
-  )
+  const inkT = useTransform(dissolve, (ds) => (isProfile ? 1 : ds))
   const { defs: inkDefs, filter: inkFilter } = useInkFilter(inkT, { maxScale: 40, maxBlur: 8, octaves: 2 })
   const inkOpacity = useTransform(inkT, [0, 0.35], [0, 1])
   // Opacity = ink visibility × resting per-ring hierarchy — plus the profile-hide
   // handoff for the centre cell. Stays on the OUTER cell so the handoff reads the
   // same box it always did.
-  const opacity = useTransform([inkOpacity, profileHideOpacity], ([ink, hide]: number[]) =>
-    ink * (isProfile ? hide : layout.baseOpacity),
+  const opacity = useTransform([inkOpacity, profileHideOpacity, develop], ([ink, hide, dev]: number[]) =>
+    (reduced || dev > 0 ? 1 : 0) * ink * (isProfile ? hide : layout.baseOpacity),
   )
   // 3D tilt rides the reveal (0 → target), so each card tilts into its pose
   // as it dissolves in, then holds. Centre cell targets → 0, so it never tilts.
@@ -177,10 +147,12 @@ function Cell({ src, progress, layout, isProfile, profileHideOpacity, cellRef, r
   // (progress 0 → PARALLAX_END), then hold through the dissolve. Centre → 0.
   const driftX = useTransform(progress, [0, PARALLAX_END], [0, layout.pxTarget])
   const driftY = useTransform(progress, [0, PARALLAX_END], [0, layout.pyTarget])
+  // The drop shadow arrives with the colour, so the dots float free on the ink.
+  const shadow = useTransform(develop, (v) => (reduced || v >= 1 ? layout.shadow : 'none'))
 
   return (
     <motion.div
-      ref={setOuterRef}
+      ref={cellRef}
       className="absolute"
       style={{
         left: `${layout.left}px`,
@@ -203,16 +175,15 @@ function Cell({ src, progress, layout, isProfile, profileHideOpacity, cellRef, r
           rotateY,
           transformPerspective: TILT_PERSPECTIVE,
           borderRadius: `${layout.radius}px`,
-          boxShadow: layout.shadow,
+          boxShadow: shadow,
           filter: reduced ? 'none' : inkFilter,
         }}
       >
-        <img
+        <DitherDevelop
           src={src}
-          alt=""
-          loading="eager"
-          className="absolute inset-0 w-full h-full object-cover"
-          style={isProfile ? { objectPosition: 'top center' } : undefined}
+          t={develop}
+          focus={isProfile ? [0.5, 0] : [0.5, 0.5]}
+          className="absolute inset-0"
         />
         <div
           className="absolute inset-0 pointer-events-none"
@@ -285,6 +256,9 @@ export default function GridMontage({
         isProfile: i === profileIndex,
         // Outermost ring dissolves first.
         dissolveStart: DISSOLVE_START + (maxCheby - cheby) * RING_STEP + (((i * 73) % 25) / 25 - 0.5) * 0.024,
+        developStart: i === profileIndex
+          ? DEVELOP_PROFILE
+          : DEVELOP_RINGS + (cheby - 1) * DEVELOP_RING_STEP + (((i * 37) % 17) / 17) * 0.012,
         // Resting opacity: closer to centre ⇒ more opaque.
         baseOpacity: pick(OPACITY_BY_RING, cheby),
       }

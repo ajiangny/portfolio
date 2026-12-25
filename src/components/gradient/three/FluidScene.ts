@@ -76,6 +76,8 @@ export class FluidScene {
         uTextWarp: { value: GRADIENT.TEXT_WARP },
         uTextSplit: { value: GRADIENT.TEXT_SPLIT },
         uSimH: { value: SIM.RES },
+        uFlood: { value: 0 },
+        uFloodOrigin: { value: new Vector2(0.3, 0.3) },
       },
     })
     this.supported = true
@@ -109,6 +111,15 @@ export class FluidScene {
     if (!this.supported) return
     this.composite.uniforms.uTextWarp.value = GRADIENT.TEXT_WARP * k
     this.composite.uniforms.uTextSplit.value = GRADIENT.TEXT_SPLIT * k
+  }
+
+  // Hero → About ink flood: 0 = none, 1 = the screen is ink. (x, y) is
+  // where it starts, in uv (y up).
+  setFlood(k: number, x: number, y: number) {
+    if (!this.supported) return
+    const u = this.composite.uniforms
+    u.uFlood.value = k
+    u.uFloodOrigin.value.set(x, y)
   }
 
   markTextDirty() { if (this.textTexture) this.textTexture.needsUpdate = true }
