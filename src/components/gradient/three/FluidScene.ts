@@ -73,6 +73,7 @@ export class FluidScene {
         uText: { value: null },
         uTextOn: { value: 0 },
         uTextColor: { value: new Vector3(14 / 255, 14 / 255, 16 / 255) },
+        uTextLight: { value: new Vector3(238 / 255, 236 / 255, 231 / 255) },
         uTextWarp: { value: GRADIENT.TEXT_WARP },
         uTextSplit: { value: GRADIENT.TEXT_SPLIT },
         uSimH: { value: SIM.RES },

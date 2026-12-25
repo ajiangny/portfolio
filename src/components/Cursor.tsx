@@ -1,20 +1,32 @@
 /**
- * Cursor.tsx — custom dot cursor (fine-pointer devices only)
+ * Cursor.tsx — custom ink cursor (fine-pointer devices only)
  *
- * A small white dot with mix-blend-difference tracks the pointer 1:1, so it
- * self-inverts over light surfaces. Over interactive elements (links, buttons,
- * form fields, sliders) it spring-scales up. Over [data-cursor-label] targets
- * the dot swaps to a solid cream pill revealing the label text; with
- * data-cursor-side="left" the pill opens to the left of the pointer.
+ * A small white drop with mix-blend-difference tracks the pointer 1:1, so it
+ * self-inverts over light surfaces. It swells over interactive elements and
+ * drags a short ink trail whose length follows the pointer's speed. Over
+ * [data-cursor-pill] targets (the nav entries) it melts into a pill behind the
+ * text, or with the value "round" (monogram, gear) into a seal behind the icon; that shape is painted into the nav's own [data-cursor-goo] path, solid
+ * and under the type. Over [data-cursor-label] targets the drop swaps to a
+ * solid cream pill revealing the label text; with data-cursor-side="left" the
+ * pill opens to the left of the pointer.
  *
  * Mounted once in App. Adds `has-custom-cursor` to <html>, which hides the
- * native cursor via index.css. Position is set directly on motion values
- * (no re-render, zero lag); only the hover STATE changes go through React.
+ * native cursor via index.css. The drop is redrawn outside React, once a frame
+ * and only while something moves (outline: style/goo.ts).
  */
-import { useEffect, useState } from 'react'
-import { motion, useMotionValue, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { motion, useMotionValue, useReducedMotion, AnimatePresence } from 'framer-motion'
+import { gooPath, type Drop, type Pill } from './style/goo'
 
-const DOT = 10 // px — resting dot diameter
+const R_REST = 5         // px, drop radius
+const R_CLICKABLE = 11   // over links and buttons
+const R_PILL = 8         // inside a nav pill, where it shows as a bulge at the rim
+const TRAIL = 7          // drops following the pointer
+const TRAIL_LAG = 0.012  // s each drop lags the one before it
+const TRAIL_MAX = 130    // px
+const PILL_HALF_H = 17   // px
+const PILL_INSET = 2     // px between the entry's box and its pill
+const SEAL_PAD = 8       // px round an icon ([data-cursor-pill="round"])
 const INTERACTIVE =
   'a, button, input, textarea, select, [role="button"], [role="slider"], [data-cursor-label]'
 
@@ -26,6 +38,11 @@ export default function Cursor() {
   const [left, setLeft] = useState(false)
   const x = useMotionValue(-100)
   const y = useMotionValue(-100)
+  const reduce = useReducedMotion()
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  // What the drop is doing, for the drawing loop.
+  const mode = useRef({ radius: 0, pill: null as HTMLElement | null })
+  const wake = useRef(() => {})
 
   // Mouse/trackpad present? (re-checked live — hybrid tablets can dock/undock)
   useEffect(() => {
@@ -54,6 +71,8 @@ export default function Cursor() {
       labelEl = t?.closest('[data-cursor-label]') ?? null
       readLabel()
       setClickable(!!t?.closest(INTERACTIVE))
+      mode.current.pill = t?.closest<HTMLElement>('[data-cursor-pill]') ?? null
+      wake.current()
     }
     // A target can change its label while hovered (e.g. a toggle that flips
     // "Sound on" / "Sound off" on click), so follow the attribute live.
@@ -61,7 +80,7 @@ export default function Cursor() {
       if (records.some((r) => r.target === labelEl)) readLabel()
     })
     labelWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-cursor-label'] })
-    const onLeave = () => setVisible(false)
+    const onLeave = () => { mode.current.pill = null; setVisible(false) }
 
     window.addEventListener('mousemove', onMove, { passive: true })
     document.documentElement.addEventListener('mouseleave', onLeave)
@@ -73,33 +92,147 @@ export default function Cursor() {
     }
   }, [enabled, x, y])
 
+  useEffect(() => {
+    mode.current.radius = !visible || label ? 0 : clickable ? R_CLICKABLE : R_REST
+    wake.current()
+  }, [visible, label, clickable])
+
+  // ── The drop ───────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!enabled) return
+    const svg = svgRef.current
+    const own = svg?.querySelector('path')
+    if (!svg || !own) return
+    let raf = 0
+    let last = 0
+    let shown = false
+    let boxed = false
+    let navPath: Element | null = null
+    const drops: Drop[] = Array.from({ length: TRAIL + 1 }, () => ({ x: x.get(), y: y.get(), r: 0 }))
+    const radius = { v: 0, d: 0 }
+    const melt = { v: 0, d: 0 } // 0 = just the drop, 1 = a full pill
+    const box = { x: { v: 0, d: 0 }, y: { v: 0, d: 0 }, hw: { v: 0, d: 0 }, hh: { v: 0, d: 0 } }
+
+    const spring = (s: { v: number; d: number }, to: number, dt: number, k: number, c: number) => {
+      if (reduce) { s.v = to; s.d = 0; return }
+      s.d += ((to - s.v) * k - s.d * c) * dt
+      s.v += s.d * dt
+    }
+
+    const frame = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 1 / 30)
+      last = now
+      const px = x.get()
+      const py = y.get()
+      const target = mode.current.pill?.isConnected ? mode.current.pill : null
+
+      // Coming on screen: start from here, not from the last exit.
+      if (!shown && radius.v < 0.2) for (const d of drops) { d.x = px; d.y = py }
+      shown = mode.current.radius > 0
+      const wantR = target && shown ? R_PILL : mode.current.radius
+      // Two half steps keep the springs steady at 30fps.
+      for (let n = 0; n < 2; n++) {
+        spring(radius, wantR, dt / 2, 550, 38)
+        spring(melt, target ? 1 : 0, dt / 2, 300, target ? 25 : 32)
+      }
+
+      // The trail: each drop chases the one ahead, so its length is the speed.
+      drops[0].x = px
+      drops[0].y = py
+      let room = TRAIL_MAX
+      const chase = reduce ? 1 : 1 - Math.exp(-dt / TRAIL_LAG)
+      let moving = 0
+      for (let i = 1; i <= TRAIL; i++) {
+        const a = drops[i - 1]
+        const b = drops[i]
+        b.x += (a.x - b.x) * chase
+        b.y += (a.y - b.y) * chase
+        const len = Math.hypot(b.x - a.x, b.y - a.y)
+        if (len > room) { b.x = a.x + ((b.x - a.x) * room) / len; b.y = a.y + ((b.y - a.y) * room) / len }
+        room = Math.max(0, room - len)
+        moving += len
+      }
+      // Fast strokes pull ink out of the head; the tail thins, then beads.
+      const stretch = Math.min(moving / TRAIL_MAX, 1)
+      const r = Math.max(radius.v, 0)
+      drops.forEach((d, i) => {
+        const t = i / TRAIL
+        d.r = i === 0 ? r * (1 - 0.18 * stretch) : Math.min(r, R_REST + 1) * (0.92 - 0.74 * t + (i === TRAIL ? 0.16 : 0))
+      })
+
+      let pill: Pill | null = null
+      if (target) {
+        const b = target.getBoundingClientRect()
+        const seal = target.dataset.cursorPill === 'round' ? (target.firstElementChild?.clientWidth ?? 0) / 2 + SEAL_PAD : 0
+        const fresh = !boxed // a new pill grows in place; a live one slides over
+        boxed = true
+        const to = { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: seal || b.width / 2 - PILL_INSET, hh: seal || PILL_HALF_H }
+        for (const k of ['x', 'y', 'hw', 'hh'] as const) {
+          if (fresh) { box[k].v = to[k]; box[k].d = 0 }
+          else for (let n = 0; n < 2; n++) spring(box[k], to[k], dt / 2, 420, 32)
+        }
+      }
+      // Growing out of (and draining back into) the drop.
+      const m = Math.max(melt.v, 0)
+      if (!target && m < 0.02) boxed = false
+      if (m > 0.02) {
+        pill = {
+          x: px + (box.x.v - px) * Math.min(m, 1),
+          y: py + (box.y.v - py) * Math.min(m, 1),
+          hw: box.hw.v * m,
+          hh: box.hh.v * Math.min(m, 1.08),
+        }
+      }
+
+      const d = r > 0.2 || pill ? gooPath(drops, pill, pill ? 0 : px, pill ? 0 : py) : ''
+      if (pill) {
+        navPath ??= document.querySelector('[data-cursor-goo]')
+        if (target) navPath?.setAttribute('data-ink', target.dataset.tone ?? 'light')
+        navPath?.setAttribute('d', d)
+        own.setAttribute('d', '')
+      } else {
+        navPath?.setAttribute('d', '')
+        navPath = null
+        svg.style.transform = `translate(${px}px, ${py}px)`
+        own.setAttribute('d', d)
+      }
+
+      const settled = !target && moving < 0.3 && m < 0.02 && Math.abs(radius.v - wantR) < 0.05 && Math.abs(radius.d) < 0.5
+      raf = settled ? 0 : requestAnimationFrame(frame)
+    }
+    wake.current = () => {
+      if (raf) return
+      last = performance.now()
+      raf = requestAnimationFrame(frame)
+    }
+    wake.current()
+    return () => {
+      cancelAnimationFrame(raf)
+      wake.current = () => {}
+      navPath?.setAttribute('d', '')
+    }
+  }, [enabled, reduce, x, y])
+
   if (!enabled) return null
 
-  // The dot and pill are SIBLING fixed elements sharing the x/y motion values.
+  // The drop and label are SIBLING fixed elements sharing the x/y motion values.
   // The blend must live on the transformed element itself: a transformed
   // ANCESTOR creates a stacking context that isolates mix-blend-mode from the
   // page, killing the inversion.
   return (
     <>
-      {/* Blend dot — difference against the page inverts it over light surfaces */}
-      <motion.div
+      {/* The drop: difference against the page inverts it over light surfaces.
+          A zero-size svg that overflows, so only the ink itself is blended. */}
+      <svg
+        ref={svgRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-10050 rounded-full bg-white"
-        style={{
-          x,
-          y,
-          width: DOT,
-          height: DOT,
-          marginLeft: -DOT / 2,
-          marginTop: -DOT / 2,
-          mixBlendMode: 'difference',
-        }}
-        animate={{
-          scale: label ? 0.5 : clickable ? 2.2 : 1,
-          opacity: visible && !label ? 1 : 0,
-        }}
-        transition={{ type: 'spring', stiffness: 550, damping: 35 }}
-      />
+        className="pointer-events-none fixed left-0 top-0 z-10050"
+        width={1}
+        height={1}
+        style={{ overflow: 'visible', mixBlendMode: 'difference' }}
+      >
+        <path fill="#fff" />
+      </svg>
 
       {/* Label pill — solid (no blend) so the text stays readable anywhere.
           Its top-left corner sits exactly on the pointer, and the dot hides

@@ -195,6 +195,7 @@ export default function SiteHeader() {
         type="button"
         className="wall-nav-logo"
         data-tone="light"
+        data-cursor-pill="round"
         aria-label="Home"
         onClick={(e) => { e.stopPropagation(); sfx.confirm(); setPanelState(false); goToSection(navigate, 'hero') }}
       >
@@ -223,6 +224,8 @@ export default function SiteHeader() {
           onFocus={() => setOpenAfter(true, 0)}
           onBlur={() => setOpenAfter(false, CLOSE_DELAY)}
         >
+          {/* The cursor pours itself in here, behind the type (Cursor.tsx). */}
+          <svg className="wall-nav-goo" width={1} height={1} aria-hidden><path data-cursor-goo="" /></svg>
           <ul>
             {NAV_SECTIONS.map((s, i) => {
               const shown = expanded || s.id === section.id
@@ -239,6 +242,7 @@ export default function SiteHeader() {
                     data-tone="light"
                     data-dim={lit === null || lit === s.id ? undefined : ''}
                     aria-current={s.id === section.id ? 'true' : undefined}
+                    data-cursor-pill
                     onClick={(e) => go(s.id, e)}
                     onMouseEnter={() => onEnter(s.id, i)}
                     onMouseLeave={onLeave}
@@ -260,8 +264,7 @@ export default function SiteHeader() {
                 data-tone="light"
                 data-sfx
                 aria-label="Settings"
-                data-cursor-label={panel ? 'Close' : 'Settings'}
-                data-cursor-side="left"
+                data-cursor-pill="round"
                 aria-expanded={panel}
                 aria-controls="nav-panel"
                 onClick={(e) => { if (!stillOpening(e.timeStamp)) setPanel(!panel) }}

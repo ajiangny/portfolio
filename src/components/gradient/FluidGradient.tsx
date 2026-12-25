@@ -15,7 +15,7 @@ import { SECTIONS } from '../../config/sections'
 import { FluidScene } from './three/FluidScene'
 import { SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
 import { selectPalette } from './paletteSelect'
-import { lerp3 } from './colors'
+import { lerp3, type Vec3 } from './colors'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
 import { accentSignal } from '../../style/accent'
@@ -46,10 +46,13 @@ export default function FluidGradient() {
 
     // Hero nav hover preview: eased crossfade toward the hovered section's
     // palette while Hero holds the viewport centre. `hoverDestId` persists
-    // through the fade-out so leaving a blob eases back to Hero, not snaps.
+    // through the fade-out so leaving a blob eases back to Hero, not snaps, and
+    // `hoverPal` eases between destinations as the pointer slides along the nav.
     let hoverStrength = 0
     let hoverDestId: string | null = null
-    const HOVER_EASE = 0.08
+    let hoverPal: { base0: Vec3; base1: Vec3; ink: Vec3 } | null = null
+    let hoverAt = 0
+    const HOVER_EASE_S = 0.2 // time constant; about 0.6s to settle
 
     // pointer in uv (origin bottom-left) with per-frame delta
     const pointer = { x: -1, y: -1, dx: 0, dy: 0, down: false, lastMove: -9999 }
@@ -163,14 +166,23 @@ export default function FluidGradient() {
       const hovIdx = heroActive ? hoverSignal.section : -1
       const hovId = hovIdx > 0 ? ORDER[hovIdx] : null
       if (hovId) hoverDestId = hovId
-      hoverStrength += ((hovId ? 1 : 0) - hoverStrength) * HOVER_EASE
-      if (!hoverDestId || hoverStrength < 0.002) return pal
+      const now = performance.now()
+      const ease = 1 - Math.exp(-Math.min(now - hoverAt, 50) / 1000 / HOVER_EASE_S)
+      hoverAt = now
+      hoverStrength += ((hovId ? 1 : 0) - hoverStrength) * ease
+      if (!hoverDestId || hoverStrength < 0.002) { hoverPal = null; return pal }
 
       const dest = SECTION_PALETTES[hoverDestId]
+      const from = hoverPal ?? { base0: dest.base[0], base1: dest.base[1], ink: dest.ink }
+      hoverPal = {
+        base0: lerp3(from.base0, dest.base[0], ease),
+        base1: lerp3(from.base1, dest.base[1], ease),
+        ink: lerp3(from.ink, dest.ink, ease),
+      }
       return {
-        base0: lerp3(pal.base0, dest.base[0], hoverStrength),
-        base1: lerp3(pal.base1, dest.base[1], hoverStrength),
-        ink: lerp3(pal.ink, dest.ink, hoverStrength),
+        base0: lerp3(pal.base0, hoverPal.base0, hoverStrength),
+        base1: lerp3(pal.base1, hoverPal.base1, hoverStrength),
+        ink: lerp3(pal.ink, hoverPal.ink, hoverStrength),
         energy: pal.energy, // hover only fires on Hero, so keep Hero's stir
       }
     }

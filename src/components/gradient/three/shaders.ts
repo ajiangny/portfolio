@@ -123,7 +123,8 @@ uniform float uDitherPx;    // dither cell size in framebuffer px (0 = off)
 uniform float uLevels;      // tones per channel after dithering
 uniform sampler2D uText;    // DOM type marked [data-gl-text], drawn to a canvas (alpha = coverage)
 uniform float uTextOn;      // 0 = no type in the shader (the DOM draws it)
-uniform vec3 uTextColor;
+uniform vec3 uTextColor;    // ink: the type on light grounds, and the flood
+uniform vec3 uTextLight;    // bone: the type on dark grounds
 uniform float uTextWarp;    // how hard the flow bends the type
 uniform float uTextSplit;   // red/cyan split of the type along the flow
 uniform float uSimH;        // fluid grid height (velocity is in grid cells)
@@ -141,6 +142,13 @@ float hash21(vec2 p) {
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
 float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
+// Is this cell on, at coverage v? Thresholds sit half a level in from either
+// end and the ends are explicit, so 0 lights no cell and 1 lights them all.
+float dithered(float v, vec2 a) {
+  if (v <= 0.0) return 0.0;
+  if (v >= 1.0) return 1.0;
+  return step(bayer8(a) + 1.0 / 128.0, v);
+}
 
 float vnoise(vec2 p) {
   vec2 i = floor(p);
@@ -167,7 +175,8 @@ vec3 field(vec2 uv) {
   float fold = length(vec2(gx, gy)) * uDyeIntensity;
   float veins = smoothstep(0.012, 0.10, fold);
   float baseLum = dot(base, vec3(0.299, 0.587, 0.114));
-  vec3 crest = baseLum > 0.5 ? uInk * 0.35 : min(uInk * 1.35 + 0.08, vec3(1.0));
+  // (Eased round the middle, so a ground fading light to dark never snaps.)
+  vec3 crest = mix(min(uInk * 1.35 + 0.08, vec3(1.0)), uInk * 0.35, smoothstep(0.3, 0.7, baseLum));
   color = mix(color, crest, veins * 0.65);
   color = mix(color, crest, smoothstep(0.7, 1.0, density) * 0.7);
   return color;
@@ -211,7 +220,7 @@ void main() {
     vec3 lo = min(min(uBase0, uBase1), min(uInk, crestD));
     vec3 hi = max(max(uBase0, uBase1), max(uInk, crestL));
     vec3 lightBase = max(uBase0, uBase1);
-    float lightGround = step(0.5, dot(lightBase, vec3(0.299, 0.587, 0.114)));
+    float lightGround = smoothstep(0.3, 0.7, dot(lightBase, vec3(0.299, 0.587, 0.114)));
     // Light ground: the ground is the top of the range; dark ground: bottom.
     lo = mix(lo, min(lo, crestD), lightGround);
     hi = mix(max(hi, crestL), lightBase, lightGround);
@@ -224,6 +233,12 @@ void main() {
     x = clamp(floor(x * n + 0.5 + t) / n, 0.0, 1.0);
     color = lo + x * span;
   }
+
+  // Type is ink on a light ground and bone on a dark one. It changes over cell
+  // by cell through the dither while the ground passes mid-grey.
+  float ground = dot((uBase0 + uBase1) * 0.5, vec3(0.299, 0.587, 0.114));
+  float toBone = 1.0 - smoothstep(0.45, 0.53, ground);
+  vec3 typeColor = mix(uTextColor, uTextLight, dithered(toBone, frag / max(uDitherPx, 1.0)));
 
   // Type rides the same flow: it stays put and crisp at rest, but where the
   // liquid moves it bends the letterforms (velocity warp) and fringes them
@@ -248,7 +263,7 @@ void main() {
         cover = max(cover, vec3(a));
       }
     }
-    color = mix(color, uTextColor, cover);
+    color = mix(color, typeColor, cover);
   }
 
   // Ink flood (Hero → About): ink spreads out from the name through a noisy
@@ -260,10 +275,10 @@ void main() {
     vec2 np = cell / uRes.y * 2.6;
     float nz = vnoise(np + uTime * 0.04) * 0.6 + vnoise(np * 2.9 - uTime * 0.07) * 0.4;
     float maxd = length(max(uFloodOrigin, 1.0 - uFloodOrigin) * aspect);
-    float seed = uTextOn > 0.5 ? texture2D(uText, frag / uRes).a * 0.5 * min(uFlood * 6.0, 1.0) : 0.0;
+    float seed = uTextOn > 0.5 ? texture2D(uText, frag / uRes).a * 0.5 * min(uFlood * 6.0, 1.0) * (1.0 - toBone) : 0.0;
     float f = uFlood * (maxd + 0.6) - dd - (nz - 0.5) * 0.6 + seed;
     float m = clamp(f / 0.16, 0.0, 1.0);
-    float flooded = step(bayer8(frag / max(uDitherPx, 1.0)) + 0.001, m);
+    float flooded = dithered(m, frag / max(uDitherPx, 1.0));
     color = mix(color, uTextColor, flooded);
   }
 
