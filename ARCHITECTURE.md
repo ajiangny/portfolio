@@ -164,7 +164,7 @@ picked; numbers from `/api/contributions`) with the tagline and **DogPet**
 outlined to `clockGlyphs.ts` by `node scripts/build-clock-glyphs.mjs <font.ttf>`; the font file
 stays out of the repo; `/api/weather` for the temperature) · profile photo ·
 **TechMosaic** (packed icon grid; click a small cell to promote it to 2×2) ·
-**TypewriterBio** · **StatusTicker** (rotating status) · **SpotifyCard**
+**TypewriterBio** · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
 `/api/track`, hidden Spotify iframe controller, ink-dissolve cover swaps) ·
 resume button + socials. Layout is pure CSS grid (`.about-bento` in index.css) with

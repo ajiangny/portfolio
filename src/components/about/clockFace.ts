@@ -4,15 +4,16 @@
 // Crisp at rest; what changes goes over in the site's dither: the background's
 // 8×8 Bayer matrix on its 2px grid, red and cyan parting half-way.
 
+import { bayer, BONE, DOT } from '../style/dither'
 import { CLOCK_GLYPHS } from './clockGlyphs'
 
-const DOT = 2          // css px, as GRADIENT.DITHER_CSS_PX
 const CHANGE_MS = 480
 const SPLIT = 1        // dots red and cyan part by, half-way: a fringe, as it ticks every second
-const BONE = '#eeece7' // --color-cream
 
 export interface Face {
   hour: string; minute: string; second: string; half: string
+  /** Whether the colon is lit: it blinks. */
+  colon: boolean
 }
 
 // ── Layout, in glyph units (a digit of the time is 140 × 100) ────────────────
@@ -36,7 +37,7 @@ function fieldsOf(f: Face): Field[] {
   return [
     // Digits end where their place does, so a 1 stands where the 7's and 4's stroke is.
     digit(hour[0], DIGIT, 0, 1), digit(hour[1], 2 * DIGIT + GAP, 0, 1),
-    { x: 2 * DIGIT + 2 * GAP, y: 0, scale: 1, text: ':' },
+    { x: 2 * DIGIT + 2 * GAP, y: 0, scale: 1, text: f.colon ? ':' : '' },
     digit(f.minute[0], 3 * DIGIT + 3 * GAP + 30, 0, 1), digit(f.minute[1], 4 * DIGIT + 4 * GAP + 30, 0, 1),
     digit(f.half, FACE_W, 0, HALF),
     digit(f.second[0], FACE_W - small - GAP * SMALL, 100 - 100 * SMALL, SMALL), digit(f.second[1], FACE_W, 100 - 100 * SMALL, SMALL),
@@ -61,13 +62,6 @@ function paint(ctx: CanvasRenderingContext2D, f: Field, scale: number, ox: numbe
     ctx.fill(pathOf(c))
     x += (CLOCK_GLYPHS[c].w + GAP) * s
   }
-}
-
-// ── Dither ───────────────────────────────────────────────────────────────────
-const bayer = (x: number, y: number) => {
-  let v = 0
-  for (let b = 0; b < 3; b++) v = (v << 2) | ((((x >> b) ^ (y >> b)) & 1) << 1) | ((y >> b) & 1)
-  return (v + 0.5) / 64
 }
 
 interface Change { x0: number; y0: number; cols: number; rows: number; a: Float32Array; b: Float32Array }

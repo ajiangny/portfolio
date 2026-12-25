@@ -46,7 +46,7 @@ export default function ClockTile() {
       const at = new Date()
       const m = Math.floor(at.getTime() / 60_000)
       if (m !== minute) { minute = m; setNow(at) }
-      face.show(newYorkAt(at), still || jump)
+      face.show({ ...newYorkAt(at), colon: still || at.getUTCSeconds() % 2 === 0 }, still || jump)
       if (seen && !document.hidden) timer = window.setTimeout(() => tick(false), 1000 - (at.getTime() % 1000) + 5)
     }
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; tick(true) })

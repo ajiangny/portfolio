@@ -91,7 +91,7 @@ export const TECH_STACK: TechItem[] = [
 ];
 
 // ── Status tile ──────────────────────────────────────────────────────────────
-// Auto-rotates through these lines (crossfade; pauses under reduced-motion).
+// Auto-rotates through these lines (dissolving in dither; the first alone under reduced motion).
 export interface StatusItem {
   label: string
   value: string
@@ -100,7 +100,7 @@ export interface StatusItem {
 export const STATUS_ITEMS: StatusItem[] = [
   { label: 'Current Status', value: 'Seeking internships' },
   { label: 'Current Status', value: 'Playing Teamfight Tactics' },
-  { label: 'Current Status', value: 'Studying LeetCode and data structures' },
+  { label: 'Current Status', value: 'Studying system design' },
   { label: 'Current Status', value: 'Sketching in my notebook' },
 ];
 

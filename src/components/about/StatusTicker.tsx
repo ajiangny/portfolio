@@ -1,54 +1,51 @@
 /**
  * StatusTicker.tsx — Rotating Status line (About bento)
  *
- * Cycles through STATUS_ITEMS (label + value) with a vertical crossfade.
- * Auto-advance pauses on hover and is disabled entirely under
- * prefers-reduced-motion (the first item is shown statically).
+ * Cycles through STATUS_ITEMS, each dissolving into the next in the site's
+ * dither (ditherLine.ts). Waits while hovered or out of sight; under
+ * prefers-reduced-motion the first item is shown statically.
  */
-import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef } from 'react'
+import { useReducedMotion } from 'framer-motion'
 import { STATUS_ITEMS } from '../../data/aboutData'
+import { createDitherLine } from './ditherLine'
 
-const ROTATE_MS = 3600
+const ROTATE_MS = 4000
 
 export default function StatusTicker() {
-  const [i, setI] = useState(0)
+  const still = !!useReducedMotion()
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const pausedRef = useRef(false)
 
   useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce || STATUS_ITEMS.length < 2) return
-    const id = setInterval(() => {
-      if (!pausedRef.current) setI((p) => (p + 1) % STATUS_ITEMS.length)
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const line = createDitherLine(canvas)
+    let i = 0
+    let seen = false
+    line.show(STATUS_ITEMS[0].value, true)
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting })
+    io.observe(canvas)
+    const id = window.setInterval(() => {
+      if (still || pausedRef.current || !seen || document.hidden) return
+      i = (i + 1) % STATUS_ITEMS.length
+      line.show(STATUS_ITEMS[i].value, false)
     }, ROTATE_MS)
-    return () => clearInterval(id)
-  }, [])
-
-  const item = STATUS_ITEMS[i]
+    return () => { window.clearInterval(id); io.disconnect(); line.destroy() }
+  }, [still])
 
   return (
     <div
-      className="ab-tile ab-tile-hover flex h-full w-full flex-col px-5 py-3"
+      className="ab-tile ab-tile-hover status font-sans"
       onMouseEnter={() => { pausedRef.current = true }}
       onMouseLeave={() => { pausedRef.current = false }}
     >
-      {/* Body — centred in the remaining height */}
-      <div className="flex flex-1 flex-col justify-center">
-        <div className="relative min-h-[1.6em] overflow-hidden" aria-live="polite">
-          <AnimatePresence mode="wait">
-            <motion.p
-              key={i}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
-              className="font-sans text-cream"
-              style={{ fontSize: 'var(--text-body)', lineHeight: 1.35 }}
-            >
-              {item.value}
-            </motion.p>
-          </AnimatePresence>
-        </div>
+      <p className="status-label">
+        STATUS:<span className="sr-only"> {STATUS_ITEMS.map((s) => s.value).join('. ')}.</span>
+      </p>
+      {/* Out of the flow: a canvas's own width would push its box, which would widen the canvas. */}
+      <div className="status-line">
+        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       </div>
     </div>
   )
