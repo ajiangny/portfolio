@@ -2,44 +2,43 @@
  * galleryData.ts — Gallery Section Artwork Data
  *
  * Array of artwork objects displayed on the Gallery floating stage.
- * Each artwork has an id, optional title, medium label (shown on hover),
- * a source path to the image in /public/art/, and its natural pixel
- * dimensions (w × h) — pieces render at this true aspect ratio, so keep
- * these in sync with the actual file when swapping an image.
+ * Each has a title, the image in /public/art/ (with a 120px tall copy in
+ * /public/art/thumb/) and its natural size in pixels: keep that in step with the
+ * file, as prints are shown at their true shape. Phones and the viewer go through
+ * them in this order; on the wall, each needs a place in ROWS (gallery/wallGrid.ts).
  */
 
 export interface Artwork {
   id: number
   title: string
-  medium: string
   src: string
   w: number
   h: number
 }
 
 export const artworks: Artwork[] = [
-  { id: 13, title: '', medium: 'Concept Art', src: '/art/art13.webp', w: 1600, h: 670 },
-  { id: 1, title: '', medium: 'Digital Illustration', src: '/art/art1.webp', w: 1237, h: 1600 },
-  { id: 2, title: '', medium: 'Digital Illustration', src: '/art/art2.webp', w: 1200, h: 1600 },
-  { id: 5, title: '', medium: 'Concept Art', src: '/art/art5.webp', w: 1600, h: 900 },
-  { id: 7, title: '', medium: 'Digital Illustration', src: '/art/art7.webp', w: 1280, h: 1600 },
-  { id: 4, title: '', medium: 'Digital Illustration', src: '/art/art4.webp', w: 1280, h: 1600 },
-  { id: 3, title: '', medium: 'Digital Illustration', src: '/art/art3.webp', w: 1280, h: 1600 },
-  { id: 6, title: '', medium: 'Concept Art', src: '/art/art6.webp', w: 1600, h: 1120 },
-  { id: 8, title: '', medium: 'Digital Illustration', src: '/art/art8.webp', w: 1280, h: 1600 },
-  { id: 9, title: '', medium: 'Digital Illustration', src: '/art/art9.webp', w: 640, h: 800 },
-  { id: 10, title: '', medium: 'Digital Illustration', src: '/art/art10.webp', w: 640, h: 800 },
-  { id: 11, title: '', medium: 'Digital Illustration', src: '/art/art11.webp', w: 600, h: 800 },
-  { id: 12, title: '', medium: 'Digital Illustration', src: '/art/art12.webp', w: 640, h: 800 },
-  { id: 14, title: '', medium: 'Digital Illustration', src: '/art/art14.webp', w: 640, h: 800 },
-  { id: 15, title: '', medium: 'Digital Illustration', src: '/art/art15.webp', w: 600, h: 800 },
-  { id: 16, title: '', medium: 'Digital Illustration', src: '/art/art16.webp', w: 800, h: 640 },
-  { id: 17, title: '', medium: 'Digital Illustration', src: '/art/art17.webp', w: 800, h: 800 },
-  { id: 18, title: '', medium: 'Digital Illustration', src: '/art/art18.webp', w: 1440, h: 1080 },
-  { id: 19, title: '', medium: 'Digital Illustration', src: '/art/art19.webp', w: 1600, h: 844 },
-  { id: 20, title: '', medium: 'Digital Illustration', src: '/art/art20.webp', w: 600, h: 833 },
-  { id: 21, title: '', medium: 'Digital Illustration', src: '/art/art21.webp', w: 1200, h: 1600 },
-  { id: 22, title: '', medium: 'Digital Illustration', src: '/art/art22.webp', w: 1600, h: 1600 },
-  { id: 23, title: '', medium: 'Digital Illustration', src: '/art/art23.webp', w: 1600, h: 1600 },
-  { id: 24, title: '', medium: 'Digital Illustration', src: '/art/art24.webp', w: 1600, h: 900 },
-];
+  { id: 10, title: 'Gold Leaf', src: '/art/art10.webp', w: 640, h: 800 },
+  { id: 12, title: 'Wildflower', src: '/art/art12.webp', w: 640, h: 800 },
+  { id: 2, title: 'Copper', src: '/art/art2.webp', w: 1200, h: 1600 },
+  { id: 18, title: 'Big Shadow', src: '/art/art18.webp', w: 1440, h: 1080 },
+  { id: 1, title: 'Half Light', src: '/art/art1.webp', w: 1237, h: 1600 },
+  { id: 22, title: 'Top Dog', src: '/art/art22.webp', w: 1600, h: 1600 },
+  { id: 13, title: 'The Emerald Keep', src: '/art/art13.webp', w: 1600, h: 670 },
+  { id: 15, title: 'Road Trip', src: '/art/art15.webp', w: 600, h: 800 },
+  { id: 4, title: 'Letting Go', src: '/art/art4.webp', w: 1280, h: 1600 },
+  { id: 9, title: 'Player 067', src: '/art/art9.webp', w: 640, h: 800 },
+  { id: 24, title: 'Castle on the Hill', src: '/art/art24.webp', w: 1600, h: 900 },
+  { id: 20, title: 'The Wanderer', src: '/art/art20.webp', w: 600, h: 833 },
+  { id: 23, title: 'Golden Pepe', src: '/art/art23.webp', w: 1600, h: 1600 },
+  { id: 16, title: 'Campfire', src: '/art/art16.webp', w: 800, h: 640 },
+  { id: 7, title: 'Cold Marble', src: '/art/art7.webp', w: 1280, h: 1600 },
+  { id: 6, title: 'Late Supper', src: '/art/art6.webp', w: 1600, h: 1120 },
+  { id: 3, title: 'The Officer', src: '/art/art3.webp', w: 1280, h: 1600 },
+  { id: 8, title: 'Night Roses', src: '/art/art8.webp', w: 1280, h: 1600 },
+  { id: 5, title: 'Shrine in the Woods', src: '/art/art5.webp', w: 1600, h: 900 },
+  { id: 14, title: 'Twenty-Three', src: '/art/art14.webp', w: 640, h: 800 },
+  { id: 11, title: 'Cobalt', src: '/art/art11.webp', w: 600, h: 800 },
+  { id: 21, title: 'The Ronin', src: '/art/art21.webp', w: 1200, h: 1600 },
+  { id: 19, title: 'The Rose Room', src: '/art/art19.webp', w: 1600, h: 844 },
+  { id: 17, title: 'Shopping Spree', src: '/art/art17.webp', w: 800, h: 800 },
+]

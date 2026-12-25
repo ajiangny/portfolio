@@ -180,7 +180,7 @@ export function stamp() {
 // entries (an empty data-cursor-pill) play their own. Consecutive ticks walk up
 // the pentatonic scale, so sweeping across a grid plays a phrase rather than one
 // repeated click.
-const HOVER_SFX = '[data-sfx], .ab-tile-hover, .ab-flight-card, .gallery-piece, [data-cursor-pill]:not([data-cursor-pill=""]), [data-cursor-label]'
+const HOVER_SFX = '[data-sfx], .ab-tile-hover, .ab-flight-card, [data-cursor-pill]:not([data-cursor-pill=""]), [data-cursor-label]'
 const GAP_MS = 60 // between two, so a fast sweep doesn't machine-gun
 
 /** Install the delegated hover listener; returns the cleanup. */

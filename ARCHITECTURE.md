@@ -62,9 +62,8 @@ Everything global is mounted once in `App.tsx`:
 | Fluid gradient canvas | -1 |
 | Section content | 0–5 |
 | Projects/About sticky content | normal flow |
-| Gallery fixed stage | 50 |
 | SiteHeader | 200 |
-| Gallery lightbox | 200 (mounts after header, sibling stacking) |
+| Gallery viewer | 210 |
 | PageTransition veil, Cursor | 9999 |
 | LoadingScreen veil | 10000 (above everything, including PageTransition) |
 
@@ -107,7 +106,7 @@ Hover (pointer devices): corners sharpen to 0, background darkens
 **Component CSS sections** in index.css, in order: font + tokens → Lenis →
 body/selection/cursor → About bento grid (`.about-bento`, `.ab-*`) → icon
 buttons (`.icon-btn`) → Spotify equalizer → focus-visible + reduced-motion →
-Gallery stage/pieces/lightbox (`.gallery-*`) → glass kit (`.glass*`,
+Gallery wall/slider/viewer (`.gallery-*`, `.wall`, `.slider`, `.viewer-*`) → glass kit (`.glass*`,
 tech flip cards, stack badges, wall-label nav, Settings sliders).
 
 **Accessibility baseline** (keep when editing): `:focus-visible` outlines
@@ -145,6 +144,8 @@ pinned) via a Lenis listener; a sticky 100vh child renders everything. Phases:
 A scroll that stops between resting places (Hero, wall, finished page: `RESTS`
 in `About.tsx`) glides on to the next, or back if it had barely set off
 (`hooks/useRestSnap.ts`). Wheel, touch, press or key takes over at any time.
+The Gallery has the same for Work, itself and Contact (`restsFor` in `gallery/departure.ts`),
+and `useCatch` stops one swipe from flying past Work or the Gallery as they arrive (`CATCH`).
 On desktop a swipe that would fly past the page as it arrives lands on it
 (`hooks/useCatch.ts`).
 
@@ -248,17 +249,21 @@ Visitors see it as "Work"; the id and file names stay `projects`.
 - **Touch**: each row ends in a small two-tone picture that gets its colours in
   the middle of the screen.
 
-### Gallery (`Gallery.tsx`, `gallery/GalleryLightbox.tsx`, `data/galleryData.ts`)
-"Drifting print-desk": a **240vh** scroll-pinned section whose visible stage is
-a **fixed** full-viewport layer (z-50) that fades/dissolves in over the seam
-from Projects and out toward Contact. Pieces are absolutely placed from
-`DESKTOP_SPOTS` / `MOBILE_SPOTS`, sized by tier (S/M/L) at their true aspect
-ratio, and have three nested transforms: scroll entry/exit → drag (constrained
-to the stage) → ambient drift (deterministic per-piece Lissajous, paused on
-hover/drag). Pointer-down raises a piece; tapping the front-most piece opens
-the lightbox (Lenis stops while open). Mobile: the stage widens to 200vw inside
-a native horizontal scroller. The last spot is the "View All" card (flips to
-"Coming Soon").
+### Gallery (`Gallery.tsx`, `gallery/*`, `data/galleryData.ts`)
+- **Wall** (`gallery/PrintWall.tsx`, desktop and tablets): three straight rows of one
+  height, every print uncropped, repeating for ever in both directions. `wallGrid.ts`
+  (pure, tested) has the places, the glide and the orb; `pos` is how far the wall has
+  moved. Drawn on one canvas with the About wall's scene (`about/wallScene.ts`) so the
+  prints bend and split along the cursor's path (`style/cursorTrail.ts`); real buttons
+  lie over it. While it is dragged the whole wall lies round a ball (`ORB`, `orb()` in
+  `wallScene.ts`; `flatAt` keeps the print under the hand). Drifts until first touched.
+  The wheel scrolls the page; a sideways swipe moves the wall.
+- **Slider** (`gallery/Slider.tsx`, phones): native scroll-snap, plain images.
+- **Viewer** (`gallery/GalleryLightbox.tsx`): the wall flies the print to the middle while
+  the others come apart, then the viewer shows the full file in the same place
+  (`openedAt`). Lenis stops and the nav steps back (`html[data-viewing]`).
+- **Pinned** from one screen before its own box, so it can form over the end of Work.
+  Reduced motion: plain images, fades and an ink panel; no WebGL2: plain images.
 
 ### Contact (`Contact.tsx`)
 Min-100vh, transparent. Mail / tagline / socials row (DitherReveal) above the
@@ -284,10 +289,11 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 | Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects/Contact, ink About/Gallery) |
 | Type | `--font-display` = Grenze (headings, menu, project titles); Instrument Sans body; IBM Plex Mono only for running times and counters. The Hero/Contact wordmark is Gutenberg Textura, outlined by `node scripts/build-wordmark.mjs <path to GutenbergTextura.ttf>` → `hero/wordmarkGlyphs.ts`. Its licence allows personal and commercial use but not publishing the font file: **never add it to this repo**. In the shader the wordmark is ink on light grounds and bone on dark ones, changing over through the dither (`typeColor` in `COMPOSITE`) |
 | Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar |
-| Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons, gallery prints) |
+| Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons) |
 | Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
 | Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
-| About → Projects | Over the last screen of About, which stays put (its sticky wrapper is a screen longer than the section). `projects/arrival.ts` has every timing, 0..1. Tiles dissolve (`Assemble`, `ditherTo`), `Handoff.tsx` + `frameDots.ts` fly one GL point per dot from `[data-frame]` and the photo's dither to `[data-rule]`, `COMPOSITE` `uRise` brings the light ground up, and `Projects.tsx` forms the lines and type. Reduced motion: fades, no dots. |
+| About → Projects | Over the last screen of About, which stays put (its sticky wrapper is a screen longer than the section). `projects/arrival.ts` has every timing, 0..1. Tiles dissolve (`Assemble`, `ditherTo`), `Handoff.tsx` (`DotFlight.tsx`) + `frameDots.ts` fly one GL point per dot from `[data-frame]` and the photo's dither to `[data-rule]`, `COMPOSITE` `uRise` brings the light ground up, and `Projects.tsx` forms the lines and type. Reduced motion: fades, no dots. |
+| Work → Gallery | About → Projects told backwards, over one screen in which the end of Work holds still (sticky by its lower edge, `.projects-hold`). `gallery/departure.ts` has every timing. Type and lines go (`Projects.tsx`), `uRise` runs back so the light ground drains from the top, the lines' dots fly to the prints (`projects/DotFlight.tsx`, clock reversed), and the prints gather and fill (`PrintWall.tsx`). The same clock runs back a little for the way out to Contact. |
 | Ornament | AJ monogram (`/favicon/logo.svg`, pen-drawn; header and loading screen) |
 
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026
@@ -319,16 +325,13 @@ full-screen menu that showed those figures was removed on Dec 25, 2026.
    `profile.webp` 1400px. Use
    `node scripts/optimize-art.mjs convert public/art/<f> public/art/<f> 1600 0.82`
    (untracked script, puppeteer-based; `probe` lists every file's dims + KB).
+   Also save a 120px tall copy in `public/art/thumb/` under the same name.
 2. Add an entry to `artworks` in [src/data/galleryData.ts](src/data/galleryData.ts)
-   with a unique `id`, `medium` label (shown on hover + lightbox), `src`, and
-   the file's **real** `w`/`h` (pieces and the lightbox use this aspect ratio).
-3. There must be one scatter spot per artwork **plus one** trailing spot for
-   the View All card: if you now have more artworks than spots, append a
-   `{ x, y, t }` entry to **both** `DESKTOP_SPOTS` and `MOBILE_SPOTS` in
-   [Gallery.tsx](src/components/Gallery.tsx) (x/y are % of the stage, `t` is
-   the size tier S/M/L). The View All card always takes the last spot.
-4. Artwork order in `artworks` = spot order, and the lightbox browses in that
-   order.
+   with a unique `id`, a `title`, `src`, and the file's **real** `w`/`h`. Phones and
+   the viewer go through them in this order.
+3. Give it a place in `ROWS` in [wallGrid.ts](src/components/gallery/wallGrid.ts). The
+   rows should come out about equally long: `node --test test/wallGrid.test.mjs` says
+   if the gaps differ. Light prints go in `LIGHT` in `PrintWall.tsx`, for the nav.
 
 The About gallery wall is separate: it shows `GRID_IMAGES` (desktop 5×3) /
 `GRID_IMAGES_MOBILE` (3×3) from `aboutData.ts` — swap paths there, keep

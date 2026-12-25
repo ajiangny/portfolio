@@ -28,7 +28,8 @@ export default function useCatch(at: MotionValue<number>, line: number, rest: nu
       e.stopImmediatePropagation()
     }
     const off = at.on('change', (p) => {
-      const crossed = was < line && p >= line
+      const jumped = Math.abs(toScroll(p) - toScroll(was)) > window.innerHeight * 0.6 // the nav's doing
+      const crossed = was < line && p >= line && !jumped
       was = p
       const lenis = lenisRef?.current
       if (!crossed || !lenis || performance.now() - lastWheel > 1000) return

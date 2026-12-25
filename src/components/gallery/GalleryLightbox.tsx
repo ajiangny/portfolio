@@ -1,172 +1,156 @@
 /**
- * GalleryLightbox.tsx — Fullscreen Artwork Viewer
+ * GalleryLightbox.tsx — one print, large
  *
- * Modal lightbox opened by clicking a Gallery grid cell. Features:
- *   • Crossfading main image (AnimatePresence)
- *   • Prev/next arrows + ArrowLeft/ArrowRight/Escape keyboard navigation
- *   • Thumbnail carousel strip with auto scroll-into-view
- *   • Focus moves to the close button on open and restores on close
- *
- * Styles live in index.css under the `.gallery-lightbox-*` classes.
- * The caller is responsible for pausing page scroll while open
- * (Gallery stops Lenis when lightboxIndex !== null).
+ * On desktop the wall has flown the print to the middle (PrintWall.tsx) before this
+ * opens over it. From one to the next goes through the site's dots. Arrow keys,
+ * the thumbnails or a swipe move on; Escape, the cross or a press beside the print
+ * close it. The Gallery holds the page still meanwhile.
  */
-import { useRef, useEffect, useState, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import type { Artwork } from '../../data/galleryData'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import DitherReveal from '../style/DitherReveal'
+import { swiped, wrap } from '../projects/stagePlay'
+import { artworks } from '../../data/galleryData'
+import { openedAt } from './wallGrid'
 
-export interface GalleryLightboxProps {
-  artworks: Artwork[]
-  initialIndex: number
-  onClose: () => void
+const FORM_S = 0.55
+const count = artworks.length
+
+interface Props {
+  start: number
+  /** The wall has already put the first print where it goes. */
+  flown: boolean
+  /** The first print is on screen. */
+  onShown: () => void
+  /** With the one that is up. */
+  onClose: (index: number) => void
 }
 
-export default function GalleryLightbox({ artworks, initialIndex, onClose }: GalleryLightboxProps) {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex)
-  const current = artworks[currentIndex]
-  const carouselRef = useRef<HTMLDivElement | null>(null)
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null)
+export default function GalleryLightbox({ start, flown, onShown, onClose }: Props) {
+  // The last one is up; those before it are going.
+  const [layers, setLayers] = useState([{ id: 0, i: start, ready: false }])
+  const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight })
+  const top = layers[layers.length - 1]
+  const at = top.i
+  const root = useRef<HTMLDivElement | null>(null)
+  const strip = useRef<HTMLDivElement | null>(null)
+  const down = useRef<{ x: number; y: number } | null>(null)
+  const swipedAt = useRef(0)
 
-  // Move focus into the dialog on open, restore it on close
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    closeButtonRef.current?.focus()
-    return () => previouslyFocused?.focus?.()
+  const go = useCallback((to: number) => {
+    setLayers((was) => {
+      const last = was[was.length - 1]
+      const i = wrap(to, count)
+      return i === last.i ? was : [...was.slice(-2), { id: last.id + 1, i, ready: false }]
+    })
   }, [])
 
-  // Keyboard navigation
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'ArrowLeft') setCurrentIndex((p) => (p - 1 + artworks.length) % artworks.length)
-      if (e.key === 'ArrowRight') setCurrentIndex((p) => (p + 1) % artworks.length)
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [onClose, artworks.length])
+    root.current?.focus({ preventScroll: true })
+    const onResize = () => setView({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
-  // Scroll active thumbnail into view
+  // The one that went is dropped, and the neighbours are fetched.
   useEffect(() => {
-    if (carouselRef.current) {
-      const thumb = carouselRef.current.children[currentIndex]
-      if (thumb) {
-        thumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-      }
-    }
-  }, [currentIndex])
+    if (!top.ready) return
+    if (top.id === 0) onShown()
+    for (const way of [1, -1]) new Image().src = artworks[wrap(at + way, count)].src
+    const id = setTimeout(() => setLayers((was) => (was[was.length - 1].id === top.id ? was.slice(-1) : was)), FORM_S * 1000 + 80)
+    return () => clearTimeout(id)
+  }, [top.ready, top.id, at, onShown])
 
-  const goNext = useCallback(() => {
-    setCurrentIndex((p) => (p + 1) % artworks.length)
-  }, [artworks.length])
+  useEffect(() => {
+    const row = strip.current!
+    const el = row.children[at] as HTMLElement
+    row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' })
+  }, [at])
 
-  const goPrev = useCallback(() => {
-    setCurrentIndex((p) => (p - 1 + artworks.length) % artworks.length)
-  }, [artworks.length])
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.preventDefault(); onClose(at) }
+    else if (e.key === 'ArrowLeft') go(at - 1)
+    else if (e.key === 'ArrowRight') go(at + 1)
+    else if (e.key === 'Tab') { // stays in here
+      const all = [...root.current!.querySelectorAll<HTMLElement>('button')]
+      const on = all.indexOf(document.activeElement as HTMLElement)
+      if (e.shiftKey ? on <= 0 : on === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus() }
+    } else if ([' ', 'PageDown', 'PageUp', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLButtonElement && e.key === ' ')) e.preventDefault()
+  }
 
   return (
-    <motion.div
-      className="gallery-lightbox-backdrop"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
-      onClick={onClose}
+    <div
+      ref={root}
+      className="viewer"
+      data-flown={flown || undefined}
       role="dialog"
       aria-modal="true"
-      aria-label={current.title || current.medium}
+      aria-label={artworks[at].title}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onPointerDown={(e) => { down.current = (e.target as Element).closest('button') ? null : { x: e.clientX, y: e.clientY } }}
+      onPointerUp={(e) => {
+        const from = down.current
+        down.current = null
+        const way = from ? swiped(e.clientX - from.x, e.clientY - from.y, view.w) : 0
+        if (way) { swipedAt.current = e.timeStamp; go(at + way) }
+      }}
+      onPointerCancel={() => { down.current = null }}
+      onClick={(e) => { if (!(e.target as Element).closest('button, img, p') && e.timeStamp - swipedAt.current > 80) onClose(at) }}
     >
-      <div
-        className="gallery-lightbox-container"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Close button */}
-        <button
-          ref={closeButtonRef}
-          className="gallery-lightbox-close"
-          onClick={onClose}
-          aria-label="Close lightbox"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <path d="M18 6L6 18" />
-            <path d="M6 6l12 12" />
-          </svg>
-        </button>
-
-        {/* Main image area */}
-        <div className="gallery-lightbox-main">
-          {/* Left arrow */}
-          <button className="gallery-lightbox-arrow gallery-lightbox-arrow-left" onClick={goPrev} aria-label="Previous artwork">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-
-          {/* Image with AnimatePresence for crossfade */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentIndex}
-              className="gallery-lightbox-image-wrapper"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-            >
-              <img
-                src={current.src}
-                alt={current.title || current.medium}
-                className="gallery-lightbox-image"
-              />
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Right arrow */}
-          <button className="gallery-lightbox-arrow gallery-lightbox-arrow-right" onClick={goNext} aria-label="Next artwork">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Info bar */}
-        <div className="gallery-lightbox-info">
-          <div>
-            {current.title && (
-              <p className="font-sans text-cream font-semibold text-sm md:text-base tracking-wide">
-                {current.title}
-              </p>
-            )}
-            <p className="font-sans text-cream/50 text-meta">
-              {current.medium}
-            </p>
-          </div>
-          <p className="font-mono text-cream/30 text-meta tracking-wider">
-            {currentIndex + 1} / {artworks.length}
-          </p>
-        </div>
-
-        {/* Thumbnail carousel */}
-        <div className="gallery-lightbox-carousel-wrapper">
-          <div
-            ref={carouselRef}
-            className="gallery-lightbox-carousel"
+      {layers.map((layer) => {
+        const art = artworks[layer.i]
+        const box = openedAt(art.w / art.h, art.h, view)
+        const up = layer.id === top.id
+        return (
+          <DitherReveal
+            key={layer.id}
+            on={up ? layer.ready : !top.ready}
+            duration={layer.id === 0 && flown ? 0.01 : FORM_S}
+            className="viewer-print"
+            style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
           >
-            {artworks.map((art, idx) => (
-              <button
-                key={art.id}
-                className={`gallery-lightbox-thumb ${idx === currentIndex ? 'active' : ''}`}
-                onClick={() => setCurrentIndex(idx)}
-                aria-label={`View artwork ${idx + 1}`}
-              >
-                <img
-                  src={art.src}
-                  alt={art.title || art.medium}
-                  className="gallery-lightbox-thumb-img"
-                />
-              </button>
-            ))}
-          </div>
+            <img
+              src={art.src}
+              alt={up ? art.title : ''}
+              draggable={false}
+              onLoad={() => setLayers((was) => was.map((l) => (l.id === layer.id ? { ...l, ready: true } : l)))}
+              onError={() => setLayers((was) => was.map((l) => (l.id === layer.id ? { ...l, ready: true } : l)))}
+            />
+          </DitherReveal>
+        )
+      })}
+
+      <button type="button" className="viewer-close" data-cursor-pill="disc" onClick={() => onClose(at)} aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+      <button type="button" className="viewer-step" data-cursor-pill="disc" onClick={() => go(at - 1)} aria-label="Previous artwork">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <button type="button" className="viewer-step" data-cursor-pill="disc" onClick={() => go(at + 1)} aria-label="Next artwork">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+
+      <div className="viewer-foot">
+        <p aria-live="polite">
+          <span>{artworks[at].title}</span>
+          <span className="font-mono">{at + 1} / {count}</span>
+        </p>
+        <div ref={strip} className="viewer-strip" role="group" aria-label="All the artwork">
+          {artworks.map((art, i) => (
+            <button
+              key={art.id}
+              type="button"
+              data-cursor-pill="outline"
+              aria-current={i === at || undefined}
+              aria-label={art.title}
+              style={{ aspectRatio: art.w / art.h }}
+              onClick={() => go(i)}
+            >
+              <span><img src={art.src.replace('/art/', '/art/thumb/')} alt="" draggable={false} /></span>
+            </button>
+          ))}
         </div>
       </div>
-    </motion.div>
+    </div>
   )
 }

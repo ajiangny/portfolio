@@ -10,6 +10,7 @@ import WorkRow from './projects/WorkRow'
 import ProximityGlow from './about/ProximityGlow'
 import WorkPreview from './projects/WorkPreview'
 import { arrivalOf, lineSolid, linesFor, typeFormed } from './projects/arrival'
+import { departureOf, lineLeft, typeLeft } from './gallery/departure'
 import { workSignal } from './gradient/workSignal'
 import { ditherTo } from './style/ditherMask'
 import { works, GROUPS, MORE_WORK, type Group } from '../data/projectsData'
@@ -82,30 +83,41 @@ export default function Projects() {
     // comes last, so the list never closes over anything still to be read.
     const there = rows.map(() => 1)
     let forming = false
+    // On the way to the Gallery the end of the list holds still, and goes line by line.
+    const stages = [...section.current!.querySelectorAll<HTMLElement>('.work-stage')]
+    let going = 0
     const update = (all = false) => {
       const s = section.current!.getBoundingClientRect()
       const k = about ? Math.max(0, Math.min(1, arrivalOf(about.getBoundingClientRect(), phone))) : 1
-      if ((!all && k === was && s.top > UNDER_NAV[1]) || s.bottom < 0) return
+      const next = document.getElementById('gallery')
+      const leave = next ? Math.max(0, Math.min(1, departureOf(next.getBoundingClientRect(), phone))) : 0
+      if ((!all && k === was && s.top > UNDER_NAV[1]) || (s.bottom < 0 && leave === going)) return
       was = k
-      if (k < 1 || forming) {
-        forming = k < 1
+      const left = leave > 0 || going > 0
+      going = leave
+      section.current!.inert = leave > 0.1
+      if (k < 1 || leave > 0 || forming) {
+        forming = k < 1 || leave > 0
         const live = rules.filter((el) => el.dataset.rule !== undefined)
         const at = live.map((el) => el.getBoundingClientRect())
-        const first = at.indexOf(at.find((r) => linesFor([r], k, window.innerHeight).length)!)
-        live.forEach((el, i) => { el.style.opacity = k < 1 ? String(lineSolid(k, i - Math.max(0, first))) : '' })
+        const first = Math.max(0, at.indexOf(at.find((r) => linesFor([r], k, window.innerHeight).length)!))
+        live.forEach((el, i) => { el.style.opacity = leave > 0 ? String(lineLeft(leave, Math.max(0, i - first))) : k < 1 ? String(lineSolid(k, i - first)) : '' })
       }
       const boxes = lines.map((el) => el.getBoundingClientRect())
+      // Its turn on the way out, by how far down the screen it is.
+      const goes = (y: number) => (leave > 0 ? typeLeft(leave, (y / window.innerHeight) * 7) : 1)
+      if (left) stages.forEach((el) => ditherTo(el, goes(el.getBoundingClientRect().top), still))
       lines.forEach((el, i) => {
         if (i === 0) {
           const y = boxes[0].top + boxes[0].height / 2
           const rest = y - s.top - 12 // its middle once Projects has arrived, and a little scroll to spare
-          formHead(Math.min(Math.max(0, Math.min(1, (y - HEAD_GONE) / (rest - HEAD_GONE))), typeFormed(k, 0)))
+          formHead(Math.min(Math.max(0, Math.min(1, (y - HEAD_GONE) / (rest - HEAD_GONE))), typeFormed(k, 0), goes(y)))
           return
         }
         // The middle of its last line, so a paragraph goes only once all of it is there.
         const y = boxes[i].bottom - Math.min(boxes[i].height, 80) / 2
         const clear = Math.max(0, Math.min(1, (y - UNDER_NAV[0]) / (UNDER_NAV[1] - UNDER_NAV[0])))
-        ditherTo(el, Math.min(clear, typeFormed(k, order[i]), rowOf[i] < 0 ? 1 : ramp(there[rowOf[i]], 0.4, 1)), still)
+        ditherTo(el, Math.min(clear, goes(y), typeFormed(k, order[i]), rowOf[i] < 0 ? 1 : ramp(there[rowOf[i]], 0.4, 1)), still)
       })
     }
     let want = rows.map(() => 1)
@@ -137,6 +149,14 @@ export default function Projects() {
     window.addEventListener('resize', onMove)
     return () => { cancelAnimationFrame(head.raf); cancelAnimationFrame(siftRaf); window.removeEventListener('scroll', onMove); window.removeEventListener('resize', onMove) }
   }, [still, phone])
+
+  // Where it holds still while the Gallery comes up over it: by its lower edge.
+  useEffect(() => {
+    const el = section.current!
+    const ro = new ResizeObserver(() => { el.style.top = `calc(100vh - ${el.offsetHeight}px)` })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => { sift.current(group) }, [group, still, phone])
 
@@ -180,10 +200,10 @@ export default function Projects() {
   }, [lenisRef, still])
 
   return (
+    <div id="projects" className="projects-box">
+    <div className="projects-hold">
     <section
       ref={section}
-      id="projects"
-      style={{ marginTop: '-2px' }}
       className="projects"
       data-cursor-lines
       // Where the lines take up ink from, and drain back to (.work-rule)
@@ -253,5 +273,8 @@ export default function Projects() {
       <ProximityGlow within={section} ready={formed} ink />
       <WorkPreview pictures={PREVIEWS} clips={CLIPS} over={over === open ? null : over} names={names} />
     </section>
+    <div className="projects-rest" />
+    </div>
+    </div>
   )
 }

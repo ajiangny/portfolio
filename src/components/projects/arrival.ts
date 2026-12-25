@@ -19,6 +19,10 @@ export const aboutScreens = (phone: boolean) => 1 + aboutEnd(phone) * UNIT
 /** k, from where About's box is on screen. Below 0 and above 1 outside the transition. */
 export const arrivalOf = (about: { bottom: number; height: number }, phone: boolean) => 1 - about.bottom / (about.height / aboutScreens(phone))
 
+/** One swipe that comes in this far stops at the section that is arriving, for this long at most
+ *  (hooks/useCatch.ts): Projects here, and the Gallery after it. */
+export const CATCH = { AT: 0.7, MS: 900 }
+
 /** When a tile starts to break up: the outer ones first. In the order of `turn` (AboutBento.tsx). */
 const TILES = [0.08, 0.02, 0.06, 0.03, 0.14, 0.11, 0]
 const PHOTO = 0.17

@@ -46,7 +46,7 @@ import GridMontage from './about/GridMontage'
 import AboutBento from './about/AboutBento'
 import { BUILD, DOGS_OUT } from './about/wallLayout'
 import Handoff from './projects/Handoff'
-import { ALL_BROKEN, UNIT, aboutEnd, aboutScreens } from './projects/arrival'
+import { ALL_BROKEN, CATCH, UNIT, aboutEnd, aboutScreens } from './projects/arrival'
 import useCatch from '../hooks/useCatch'
 import useRestSnap, { type Rest } from '../hooks/useRestSnap'
 
@@ -118,6 +118,7 @@ export default function About() {
   useRestSnap(isMobile ? RESTS_MOBILE : RESTS, raw, toScroll, !!reduced)
   // Phones have the panning to slow down in.
   useCatch(raw, BUILD.AT, 0.45, toScroll, BUILD.S * 1000, !isMobile)
+  useCatch(raw, end + CATCH.AT / UNIT, end + 1 / UNIT, toScroll, CATCH.MS, !isMobile)
 
   // ── The tiles fill in by themselves once the photo has formed ─────────────
   const build = useMotionValue(0)
@@ -194,7 +195,7 @@ export default function About() {
         </div>
       </motion.div>
       </div>
-      {!reduced && <Handoff leave={leave} about={containerRef} isMobile={isMobile} />}
+      {!reduced && <Handoff leave={leave} isMobile={isMobile} />}
     </motion.div>
   )
 }

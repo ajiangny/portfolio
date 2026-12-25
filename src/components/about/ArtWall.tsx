@@ -22,7 +22,8 @@ import { layoutWall, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, type WallCell }
 import { createPageWarp } from './pageWarp'
 import { ditherTo } from '../style/ditherMask'
 import { BREAK_LEN, broken } from '../projects/arrival'
-import { createWallScene, TRAIL_MAX, type Frame, type Picture, type Trail } from './wallScene'
+import { createCursorTrail } from '../style/cursorTrail'
+import { createWallScene, type Frame, type Picture, type Trail } from './wallScene'
 
 const NAV_PX = 80        // kept clear above the wall
 const FOOT_PX = 16
@@ -31,17 +32,9 @@ const DRIFT_END = 0.15   // progress at which the pictures stop drifting apart
 const FIXED_UNTIL = 0.3  // anywhere while About is pinned; the swap is unseen
 const LOAD_S = 0.8       // a picture that arrives late still forms, over this
 
-// The cursor's trail: each point pulls, swings back once and settles.
-const TRAIL_S = 1.3
-const TRAIL_GAP_MS = 40
-const PULL = 30          // px of pull per px/ms of cursor speed
-const PULL_MAX = 44
-
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
 const STILL: Trail = { data: new Float32Array(0), count: 0 }
-
-interface Point { x: number; y: number; px: number; py: number; at: number }
 
 interface Props {
   images: string[]
@@ -107,39 +100,8 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       } catch { /* a missing picture leaves its place empty */ }
     })
 
-    // ── Cursor trail ──
-    let points: Point[] = []
-    let last: { x: number; y: number; t: number } | null = null
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || canvas.style.visibility === 'hidden') { last = null; return }
-      const now = performance.now()
-      const x = e.clientX
-      const y = e.clientY - canvas.getBoundingClientRect().top
-      if (!last || now - last.t > 120) { last = { x, y, t: now }; return }
-      const dt = now - last.t
-      if (dt < TRAIL_GAP_MS) return
-      const dx = x - last.x
-      const dy = y - last.y
-      const dist = Math.hypot(dx, dy)
-      if (dist > 2) {
-        const pull = Math.min(PULL_MAX, (dist / dt) * PULL) / dist
-        points.push({ x, y, px: dx * pull, py: dy * pull, at: now })
-        if (points.length > TRAIL_MAX) points.shift()
-      }
-      last = { x, y, t: now }
-    }
-    window.addEventListener('pointermove', onMove, { passive: true })
-    const trail: Trail = { data: new Float32Array(TRAIL_MAX * 4), count: 0 }
-    const updateTrail = (now: number) => {
-      points = points.filter((p) => now - p.at < TRAIL_S * 1000)
-      points.forEach((p, i) => {
-        const age = (now - p.at) / 1000
-        // Eases in, so a new point never makes the picture jump.
-        const k = Math.min(1, age / 0.09) * Math.exp(-age * 3.2) * Math.cos(age * 5) * (1 - age / TRAIL_S)
-        trail.data.set([p.x, p.y, p.px * k, p.py * k], i * 4)
-      })
-      trail.count = points.length
-    }
+    const cursor = createCursorTrail(() => (canvas.style.visibility === 'hidden' ? null : canvas.getBoundingClientRect().top))
+    const trail = cursor.trail
 
     // ── Drawing ──
     // The tiles, measured live: on phones the grid pans while they assemble.
@@ -238,7 +200,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
 
       // Draw only when something changes: scroll, layout, cursor or grains.
       const now = performance.now()
-      updateTrail(now)
+      cursor.update(now)
       const b = build.get()
       if (v === lastV && b === lastBuild && !live.current.dirty && !moving && !trail.count && !wasTrailing) return
       lastV = v
@@ -261,7 +223,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       gone = true
       offLeave()
       cancelFrame(render)
-      window.removeEventListener('pointermove', onMove)
+      cursor.dispose()
       canvas.removeEventListener('webglcontextlost', onLost)
       page.dispose()
       scene.dispose()

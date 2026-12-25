@@ -16,6 +16,7 @@ import { FluidScene } from './three/FluidScene'
 import { SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
 import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
+import { departureOf, light } from '../gallery/departure'
 import { arrivalOf, rise } from '../projects/arrival'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
@@ -237,6 +238,12 @@ export default function FluidGradient() {
         const { base, ink, energy = 1, dye = 1 } = SECTION_PALETTES[rise(k) < 1 ? 'about' : 'projects']
         pal = { base0: base[0], base1: base[1], ink, energy, dye }
       }
+      // Nor Projects into Gallery, where it drains away again.
+      const away = departure()
+      if (away > -1 && away < 1 && k >= 1) {
+        const { base, ink, energy = 1, dye = 1 } = SECTION_PALETTES[light(away) < 1 ? 'gallery' : 'projects']
+        pal = { base0: base[0], base1: base[1], ink, energy, dye }
+      }
 
       // Hover preview only while Hero (section 0) holds the centre, so it can't
       // bleed into other sections. hoverSignal.section is the destination
@@ -417,7 +424,9 @@ export default function FluidGradient() {
       artAt = now
       const id = hoverSignal.section > 0 ? ORDER[hoverSignal.section] : sectionInView()
       const k = arrival()
-      const between = hoverSignal.section <= 0 && k > 0.02 && k < 0.98 // no picture while About turns into Projects
+      const away = departure()
+      // No picture while About turns into Projects, nor from there on into the Gallery, whose wall is all pictures.
+      const between = hoverSignal.section <= 0 && ((k > 0.02 && k < 0.98) || (away > 0.02 && id !== 'contact'))
       const want = between ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : (id && SECTION_ART[id]) || null
       if (loading) loading = document.querySelector('[data-loading]') !== null
       else if (!heroPiece) {
@@ -504,8 +513,12 @@ export default function FluidGradient() {
       const r = document.getElementById('about')?.getBoundingClientRect()
       return r ? arrivalOf(r, isMobile) : -1
     }
+    const departure = () => {
+      const r = document.getElementById('gallery')?.getBoundingClientRect()
+      return r ? departureOf(r, isMobile) : -1
+    }
     function updateRise() {
-      const up = rise(arrival())
+      const up = Math.min(rise(arrival()), light(departure()))
       scene.setRise(up < 1 ? up : 0, SECTION_PALETTES.projects.base[0], w, h)
     }
 

@@ -7,6 +7,7 @@
 // and the picture splits into red and cyan along it. The outlines of the About
 // tiles bend the same way.
 import { GRADIENT } from '../gradient/gradientConfig'
+import { ORB } from '../gallery/wallGrid'
 
 export const TRAIL_MAX = 16
 
@@ -30,6 +31,9 @@ uniform sampler2D uPic;
 uniform float uCell;          // css px per dither cell
 uniform vec4 uTrail[${TRAIL_MAX}]; // cursor path: x, y, pull x, pull y
 uniform int uTrailN;
+uniform float uOrb;           // 0 flat .. 1 the whole canvas lies round a ball
+
+const float ORB = ${ORB.toFixed(3)};
 
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer8(vec2 a) { a = mod(floor(a), 8.0); return bayer2(a * 0.25) * 0.0625 + bayer2(a * 0.5) * 0.25 + bayer2(a); }
@@ -45,6 +49,16 @@ vec2 pull(vec2 p) {
   return d / (1.0 + length(d) / ${WARP.LIMIT.toFixed(1)});
 }
 
+// The canvas laid round a ball: its middle swells and its edges fall away. The
+// corners stay where they are, so there is always something to see (wallGrid.ts, orb).
+vec2 orb(vec2 p) {
+  if (uOrb <= 0.0) return p;
+  vec2 q = p - uRes * 0.5;
+  float r = length(q) / (length(uRes) * 0.5);
+  float k = r < 1e-4 ? ORB / sin(ORB) : sin(min(r * ORB, 1.5708)) / (sin(ORB) * r);
+  return uRes * 0.5 + q * mix(1.0, k, uOrb);
+}
+
 // Local px (from the centre) to the screen, matching a CSS perspective of
 // 1000px. z holds 1 / scale, for perspective-correct interpolation.
 vec3 place(vec2 l) {
@@ -53,7 +67,7 @@ vec3 place(vec2 l) {
   float y = l.y * cos(uTilt.x) - z * sin(uTilt.x);
   z = l.y * sin(uTilt.x) + z * cos(uTilt.x);
   float w = 1.0 - z / 1000.0;
-  return vec3(uCentre + vec2(x, y) / w, w);
+  return vec3(orb(uCentre + vec2(x, y) / w), w);
 }
 vec4 toClip(vec3 s) {
   vec2 c = s.xy / uRes * 2.0 - 1.0;
@@ -148,9 +162,13 @@ void main() { o = vec4(mix(vec3(0.933, 0.925, 0.906), vec3(0.055, 0.055, 0.063),
 
 const PIC_VERT = `${COMMON}
 uniform float uPad;
+uniform int uMesh;      // cells a side; one is enough unless it has to curve
 out vec2 vLocal;
 void main() {
-  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5;
+  int n = gl_VertexID % 6;
+  int cell = gl_VertexID / 6;
+  vec2 k = vec2(n == 1 || n == 2 || n == 4 ? 1 : 0, n == 2 || n == 4 || n == 5 ? 1 : 0);
+  vec2 c = (vec2(cell % uMesh, cell / uMesh) + k) / float(uMesh) - 0.5;
   vLocal = c * (uSize + 2.0 * uPad);
   gl_Position = toClip(place(vLocal));
 }
@@ -204,6 +222,10 @@ void main() {
   col *= 1.0 - (1.0 - step(1.0, min(e.x, e.y))) * g.a * uEdge;
 
   // The picture fills in cell by cell, in its own grid.
+  // Round the ball, it darkens towards the rim.
+  float rim = length(at - uRes * 0.5) / (length(uRes) * 0.5);
+  col *= 1.0 - uOrb * 0.28 * smoothstep(0.35, 1.05, rim);
+
   vec2 own = floor((l + uSize * 0.5) / uCell);
   float on = step(mix(bayer8(own), hash(own), 0.6) + 0.001, uFill);
   col *= on; a *= on;
@@ -277,7 +299,10 @@ export interface Picture {
   ink?: boolean
 }
 
-export interface Trail { data: Float32Array; count: number }
+/** `orb`: 0 flat .. 1 everything lies round a ball. Outlines stay flat: leave them out. */
+export interface Trail { data: Float32Array; count: number; orb?: number }
+
+const MESH = 14 // cells a side of a picture that curves
 
 export interface WallScene {
   resize: (w: number, h: number, dpr: number) => void
@@ -389,6 +414,7 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
         gl.uniform1f(at('uDpr'), D)
         gl.uniform1f(at('uAlpha'), p.opacity)
         gl.uniform1i(at('uTrailN'), trail.count)
+        gl.uniform1f(at('uOrb'), trail.orb ?? 0)
         if (trail.count) gl.uniform4fv(at('uTrail'), trail.data, 0, trail.count * 4)
       }
 
@@ -423,7 +449,9 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           gl.uniform1f(pics.at('uDots'), p.onPage === 'dots' ? 1 : 0)
           gl.uniform1f(pics.at('uCoarse'), p.onPage ? 0 : 1)
           gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : p.ink ? 0.92 : 0.25)
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+          const mesh = trail.orb ? MESH : 1
+          gl.uniform1i(pics.at('uMesh'), mesh)
+          gl.drawArrays(gl.TRIANGLES, 0, mesh * mesh * 6)
         }
       }
 
