@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { artworks } from '../../data/galleryData'
 import { ditherTo } from '../style/ditherMask'
-import { departureOf, exitOf, leaving, sliderAt } from './departure'
+import { hintLeft, printLeft } from '../contact/arrival'
+import { departureOf, exitOf, sliderAt } from './departure'
 
 const NEAR = 2 // prints fetched to either side
 
@@ -35,7 +36,7 @@ export default function Slider({ section, at, busy, onOpen }: Props) {
       const exit = exitOf(box, true)
       el.style.visibility = k > 0 && exit < 1 ? 'visible' : 'hidden'
       el.style.pointerEvents = k > 0.9 && exit < 0.4 ? 'auto' : 'none'
-      for (const part of parts) ditherTo(part, sliderAt(Math.min(k, leaving(exit))), still)
+      parts.forEach((part, i) => ditherTo(part, Math.min(sliderAt(k), i ? hintLeft(exit) : printLeft(exit, 0.4).form), still))
     }
     update()
     window.addEventListener('scroll', update, { passive: true })

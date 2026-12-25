@@ -447,19 +447,19 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .clock-day .dither-name { flex: 1; width: 0; min-width: 0; height: 1.3em; font-size: inherit; }
 .clock-day p { color: rgb(var(--bone-rgb) / 0.62); }
 .clock-weather { display: flex; align-items: center; cursor: default; }
-.clock-weather span:not(.sr-only) { margin-left: 0.4em; color: var(--color-cream); }
+.clock-weather span:not(.sr-only) { min-width: 2.6em; margin-left: 0.4em; color: var(--color-cream); font-variant-numeric: tabular-nums; text-align: right; }
 .weather-icon { flex: none; width: 24px; height: 24px; margin: -4px 0 -4px 0.55em; overflow: visible; color: var(--color-cream); transition: filter 0.25s; }
 .weather-icon [data-move] { transform-box: fill-box; transform-origin: center; }
 .weather-icon [data-move='spin'] { transition: transform 0.9s cubic-bezier(0.34, 1.5, 0.5, 1); }
 @media (hover: hover) {
-  .clock-weather:hover .weather-icon { filter: drop-shadow(-1px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cyan-rgb) / 0.85)); }
+  .clock-weather:is(:hover, [data-day]) .weather-icon { filter: drop-shadow(-1px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cyan-rgb) / 0.85)); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .clock-weather:hover [data-move='spin'] { transform: rotate(90deg); } /* cranks like the gear */
-  .clock-weather:hover [data-move='sway'] { animation: weather-sway 1.6s ease-in-out infinite; }
-  .clock-weather:hover [data-move='drift'] { animation: weather-drift 1.8s var(--wait) ease-in-out infinite; }
-  .clock-weather:hover [data-move='fall'] { animation: weather-fall 0.7s var(--wait) ease-in infinite; }
-  .clock-weather:hover [data-move='flash'] { animation: weather-flash 1.1s steps(1) infinite; }
+  .clock-weather:is(:hover, [data-day]) [data-move='spin'] { transform: rotate(90deg); } /* cranks like the gear */
+  .clock-weather:is(:hover, [data-day]) [data-move='sway'] { animation: weather-sway 1.6s ease-in-out infinite; }
+  .clock-weather:is(:hover, [data-day]) [data-move='drift'] { animation: weather-drift 1.8s var(--wait) ease-in-out infinite; }
+  .clock-weather:is(:hover, [data-day]) [data-move='fall'] { animation: weather-fall 0.7s var(--wait) ease-in infinite; }
+  .clock-weather:is(:hover, [data-day]) [data-move='flash'] { animation: weather-flash 1.1s steps(1) infinite; }
 }
 @keyframes weather-sway { 50% { transform: rotate(-14deg); } }
 @keyframes weather-drift { 25% { transform: translateX(1.3px); } 75% { transform: translateX(-1.3px); } }
@@ -742,6 +742,24 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .gallery-ground { position: absolute; inset: 0; background: var(--color-ink); }
 .gallery-hint { position: absolute; left: 50%; bottom: 1.25rem; translate: -50%; padding: 0.4rem 0.9rem; font-size: 0.9375rem; color: var(--color-cream); background: rgb(var(--ink-rgb) / 0.88); white-space: nowrap; }
 @media (max-height: 500px) { .gallery-hint { display: none; } }
+
+/* ── Contact ── the camp, over the last of the Gallery (Contact.tsx) */
+.contact { position: relative; height: 100vh; }
+.contact-pin { position: absolute; inset: -100vh 0 0; pointer-events: none; }
+.contact-screen { position: sticky; top: 0; height: 100vh; overflow: clip; color: var(--color-cream); }
+.camp { position: absolute; top: 0; left: 0; max-width: none; image-rendering: pixelated; }
+.camp-plain { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 100%; }
+.contact-screen[data-there] .camp-plain { pointer-events: auto; } /* so the nav finds it (data-nav-tone) */
+.contact-words { position: absolute; left: 1.5rem; top: clamp(4.75rem, 11vh, 8rem); }
+.contact-screen[data-there] .contact-words, .contact-screen[data-there] .camp-fire { pointer-events: auto; }
+.contact-words h2 { width: max-content; font-size: var(--text-section); line-height: 0.95; letter-spacing: -0.03em; }
+.contact-mail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.25rem; margin-top: clamp(1.25rem, 3vh, 2rem); font-size: clamp(1.25rem, 2vw, 1.875rem); line-height: 1.2; }
+.contact-mail button { padding: 0.5rem 0.25rem; font-size: 0.9375rem; color: rgb(var(--bone-rgb) / 0.72); }
+.contact-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; font-size: 1.0625rem; }
+.contact-links a { display: inline-block; padding: 0.625rem 0; }
+.contact-words :is(a, button):focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; }
+.camp-dogs { position: absolute; inset: 0 0 auto; }
+.camp-fire { position: absolute; cursor: pointer; }
 
 .wall { position: absolute; inset: 0; overflow: clip; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .wall[data-held] { cursor: grabbing; }
@@ -1117,9 +1135,6 @@ html[data-viewing] .wall-nav { opacity: 0; visibility: hidden; }
 }
 .riot-range:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; border-radius: 0; }
 
-
-/* The pixel dog is drawn white for the dark About tile; on Contact's bone
-   ground it walks in ink instead. */
 
 /* Type drawn inside the background shader (FluidGradient): the DOM letters
    stay for screen readers, hit-testing and their springs, but paint nothing. */

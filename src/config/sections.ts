@@ -37,7 +37,7 @@ export const SECTIONS: Section[] = [
   // Named Work for visitors; the id stays, so old links to #projects still land.
   { id: 'projects', label: 'Work',     themeRgb: [238, 236, 231], scrollOffsetVh: 0 },
   { id: 'gallery',  label: 'Gallery',  themeRgb: [8, 8, 9],       scrollOffsetVh: 0 },
-  { id: 'contact',  label: 'Contact',  themeRgb: [238, 236, 231], scrollOffsetVh: 0 },
+  { id: 'contact',  label: 'Contact',  themeRgb: [8, 8, 9], scrollOffsetVh: 0 },
 ]
 
 /** Sections shown in the global SiteHeader nav (everything except Home itself). */

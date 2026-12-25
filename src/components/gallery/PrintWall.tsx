@@ -13,7 +13,8 @@ import { frame, cancelFrame, useReducedMotion } from 'framer-motion'
 import { createWallScene, type Outline, type Picture, type Trail } from '../about/wallScene'
 import { createCursorTrail } from '../style/cursorTrail'
 import { artworks } from '../../data/galleryData'
-import { departureOf, exitOf, fillAt, formAt, leaving, outlineAt } from './departure'
+import { departureOf, exitOf, fillAt, formAt, outlineAt } from './departure'
+import { printLeft } from '../contact/arrival'
 import { capped, farOf, flatAt, glide, makeWall, openedAt, placesOf, startOf, towards, type Vec } from './wallGrid'
 
 const DRIFT = 9          // px/s
@@ -287,12 +288,11 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
         }
       }
       if (!scene) {
-        el.style.opacity = String(Math.min(clamp01((k - 0.55) / 0.4), clamp01(1 - exit / 0.6)))
+        el.style.opacity = String(Math.min(clamp01((k - 0.55) / 0.4), clamp01(1 - exit / 0.4)))
         settled = k >= 1
         return
       }
 
-      const clock = Math.min(k, leaving(exit))
       const apart = up ? smooth(up.t) : 0 // the others, while one is up
       settled = loaded.size === artworks.length && (!up || up.hidden)
       const pictures: Picture[] = []
@@ -304,14 +304,15 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
         const mine = up?.id === p.id && up.from.y === p.y
         const far = farOf(p, wall.view)
         const at = { x: p.x + p.w / 2, y: p.y + p.h / 2 }
-        const line = outlineAt(clock, far) * (1 - clamp01(apart * 1.4)) * (1 - clamp01(orb * 4))
+        const left = printLeft(exit, at.y / wall.view.h)
+        const line = Math.min(outlineAt(k, far), left.line) * (1 - clamp01(apart * 1.4)) * (1 - clamp01(orb * 4))
         if (line > 0) outlines.push({ ...at, w: p.w, h: p.h, alpha: line })
         const tex = loaded.get(p.id)
         if (!tex || mine) continue
         const late = clamp01((now - tex.at) / (LOAD_S * 1000))
         if (late < 1) settled = false
-        const form = Math.min(formAt(clock, far), clamp01(late / 0.6), clamp01((1 - apart) / 0.6))
-        const fill = Math.min(fillAt(clock, far), clamp01((late - 0.4) / 0.6), clamp01((1 - apart - 0.4) / 0.6))
+        const form = Math.min(formAt(k, far), left.form, clamp01(late / 0.6), clamp01((1 - apart) / 0.6))
+        const fill = Math.min(fillAt(k, far), left.fill, clamp01((late - 0.4) / 0.6), clamp01((1 - apart - 0.4) / 0.6))
         if (form <= 0) continue
         pictures.push({ ...look, ...at, w: p.w, h: p.h, texture: tex.texture, ratio: ratioOf(p.id), form, fill, route: { kind: 'place', ...at, w: p.w * SMALL, h: p.h * SMALL } })
       }

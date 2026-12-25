@@ -123,8 +123,7 @@ assembled, sr-only Gallery heading, aria labels on all icon-only controls,
 100vh, transparent. "PORTFOLIO 2026" eyebrow (one-shot) + the
 "ANDREW JIANG" wordmark: an inlined SVG (one `<path>` per letter, exported from
 the design file — no font dependency) with per-glyph mouse repulsion in SVG
-user space and an dither entrance. The same component is reused in
-Contact. To change the wordmark you must re-export the letter paths into
+user space and an dither entrance. To change the wordmark you must re-export the letter paths into
 `LETTERS` (viewBox 1440×151).
 
 ### About (`About.tsx` + `about/*`) — the big one
@@ -266,12 +265,30 @@ Visitors see it as "Work"; the id and file names stay `projects`.
   Reduced motion: plain images, fades and an ink panel; no WebGL2: plain images.
 
 ### Contact (`Contact.tsx`)
-Min-100vh, transparent. Mail / tagline / socials row (DitherReveal) above the
-reused `HeroWordmark`, where the dogs form and roam its one floor. Socials come from `SOCIALS` in aboutData — one edit
-updates the bento tile and the footer.
+A camp at night: the words in the sky, a fire with Chanel and Coco about it. Pinned
+from one screen before its own box, over the Gallery's wall, which holds still.
+- **Scene** (`contact/campScene.ts`, run by `CampCanvas.tsx`): one WebGL2 canvas, one px per
+  dot (`DOT`). PixelLab art in `public/animation/camp/`, a normal map in the same
+  file (R the painted light, G and B the way the surface faces, x and y), so the moon and the
+  fire light only what faces them; the tent shades what is behind it. Lit in the shader and printed through the 8×8 Bayer matrix. Only the fire has colour, and what
+  it shines on, fading to moonlight (`lightOf`): `fire.png` is
+  8 frames, R heat, G light on the logs, B where the logs are and their rim; printed in three tones with
+  a red/cyan split at its edges. Stars, moon, sparks and smoke are drawn by code,
+  and a shooting star every 5 to 11 seconds (`STREAK`). The cursor
+  bends it and stirs sparks near the fire; pressing the fire makes it flare.
+- **Layout** (`contact/campLayout.ts`): where each piece goes, wide and portrait.
+- **Way in** (`contact/arrival.ts` has every timing): the prints come apart from the top,
+  their dots fall in the prints' colours and land on the camp's own dots, from the ground
+  up (`CampFall.tsx`, read back from the scene), then the fire catches and the words form.
+- **Dogs** keep near `[data-warm]` (`World.warm` in `about/dogBrain.ts`). They and their ball are lit by it and the
+  moon as if round (`about/dogLight.ts`), and shade the ground and the tent (`onGround`, `onThings`).
+- Reduced motion: one still frame, which fades. No WebGL2: `still.webp` / `still-tall.webp`;
+  take them again if the scene changes. Links come from `SOCIALS` in aboutData.
 
 ### API (`api/`, Vercel functions)
 `/api/weather` reads New York's temperature from Open-Meteo (no key).
+`/api/weather-month` has every day of this month for the calendar: as it was, the forecast
+(15 days ahead), and past that the average of ten years, which the tile labels "Usually".
 `/api/contributions` reads GitHub's public contribution calendar (no token) →
 monthly totals per year since 2023.
 `/api/playlist` harvests the public Spotify embed's `__NEXT_DATA__` (no auth) →
@@ -286,14 +303,14 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 
 | Piece | Files |
 | --- | --- |
-| Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects/Contact, ink About/Gallery) |
-| Type | `--font-display` = Grenze (headings, menu, project titles); Instrument Sans body; IBM Plex Mono only for running times and counters. The Hero/Contact wordmark is Gutenberg Textura, outlined by `node scripts/build-wordmark.mjs <path to GutenbergTextura.ttf>` → `hero/wordmarkGlyphs.ts`. Its licence allows personal and commercial use but not publishing the font file: **never add it to this repo**. In the shader the wordmark is ink on light grounds and bone on dark ones, changing over through the dither (`typeColor` in `COMPOSITE`) |
+| Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects, ink About/Gallery/Contact) |
+| Type | `--font-display` = Grenze (headings, menu, project titles); Instrument Sans body; IBM Plex Mono only for running times and counters. The Hero wordmark is Gutenberg Textura, outlined by `node scripts/build-wordmark.mjs <path to GutenbergTextura.ttf>` → `hero/wordmarkGlyphs.ts`. Its licence allows personal and commercial use but not publishing the font file: **never add it to this repo**. In the shader the wordmark is ink on light grounds and bone on dark ones, changing over through the dither (`typeColor` in `COMPOSITE`) |
 | Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar |
 | Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons) |
-| Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
+| Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`) |
 | Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
 | About → Projects | Over the last screen of About, which stays put (its sticky wrapper is a screen longer than the section). `projects/arrival.ts` has every timing, 0..1. Tiles dissolve (`Assemble`, `ditherTo`), `Handoff.tsx` (`DotFlight.tsx`) + `frameDots.ts` fly one GL point per dot from `[data-frame]` and the photo's dither to `[data-rule]`, `COMPOSITE` `uRise` brings the light ground up, and `Projects.tsx` forms the lines and type. Reduced motion: fades, no dots. |
-| Work → Gallery | About → Projects told backwards, over one screen in which the end of Work holds still (sticky by its lower edge, `.projects-hold`). `gallery/departure.ts` has every timing. Type and lines go (`Projects.tsx`), `uRise` runs back so the light ground drains from the top, the lines' dots fly to the prints (`projects/DotFlight.tsx`, clock reversed), and the prints gather and fill (`PrintWall.tsx`). The same clock runs back a little for the way out to Contact. |
+| Work → Gallery | About → Projects told backwards, over one screen in which the end of Work holds still (sticky by its lower edge, `.projects-hold`). `gallery/departure.ts` has every timing. Type and lines go (`Projects.tsx`), `uRise` runs back so the light ground drains from the top, the lines' dots fly to the prints (`projects/DotFlight.tsx`, clock reversed), and the prints gather and fill (`PrintWall.tsx`). The way out to Contact is `contact/arrival.ts`. |
 | Ornament | AJ monogram (`/favicon/logo.svg`, pen-drawn; header and loading screen) |
 
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026

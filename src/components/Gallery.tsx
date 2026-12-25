@@ -7,7 +7,8 @@
  *
  * It is pinned to the screen from one screen before its own box arrives, so that
  * it can form over the end of Work: the dots of Work's lines settle round the
- * prints (gallery/departure.ts has the timings). It leaves by coming apart again.
+ * prints (gallery/departure.ts has the timings). It stays pinned while Contact forms
+ * over it out of its prints (contact/arrival.ts).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMotionValue, useReducedMotion } from 'framer-motion'
@@ -22,6 +23,7 @@ import GalleryLightbox from './gallery/GalleryLightbox'
 import PrintWall, { type WallHandle } from './gallery/PrintWall'
 import Slider from './gallery/Slider'
 import { departureOf, fillAt, galleryScreens, leaveStart, light, lineLeft, restsFor } from './gallery/departure'
+import { hintLeft } from './contact/arrival'
 import { farOf } from './gallery/wallGrid'
 import { ditherTo } from './style/ditherMask'
 
@@ -86,7 +88,7 @@ export default function Gallery() {
     const update = () => {
       const k = departureOf(section.current!.getBoundingClientRect(), phone)
       raw.set(k)
-      if (hint.current) ditherTo(hint.current, moved ? 0 : fillAt(k, 1), still)
+      if (hint.current) ditherTo(hint.current, moved ? 0 : Math.min(fillAt(k, 1), hintLeft(k - galleryScreens(phone))), still)
       // Reduced motion keeps the background still, so the dark ground is a panel.
       if (ground.current) ground.current.style.opacity = String(1 - light(k))
     }
@@ -120,8 +122,8 @@ export default function Gallery() {
   return (
     <section id="gallery" ref={section} aria-labelledby="gallery-title" className="gallery" style={{ height: `${screens * 100}vh` }}>
       <h2 id="gallery-title" className="sr-only">Gallery</h2>
-      {/* A screen taller than the section, and that much higher up. */}
-      <div className="gallery-pin" style={{ height: `${(screens + 1) * 100}vh` }}>
+      {/* From a screen above the section to a screen below it. */}
+      <div className="gallery-pin" style={{ height: `${(screens + 2) * 100}vh` }}>
         <div className="gallery-screen">
           {still && <div ref={ground} aria-hidden="true" className="gallery-ground" />}
           {phone

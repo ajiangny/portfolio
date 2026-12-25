@@ -1,4 +1,4 @@
-// departure.ts — when each part of Work → Gallery → Contact happens
+// departure.ts — when each part of Work → Gallery happens
 //
 // `k` runs 0..1 over the one screen of scroll in which the Gallery comes up over
 // Work, which stays where it is: its type dissolves (Projects.tsx), the light ground
@@ -50,7 +50,3 @@ export const fillAt = (k: number, far: number) => through(k, 0.73 + 0.08 * far, 
 
 /** The slider's print has no grains of its own: it comes in as the dots land. */
 export const sliderAt = (k: number) => through(k, 0.56, 0.9)
-
-const GONE = 0.62
-/** The clock on the way out: k run back from 1 to where nothing is left of the prints. */
-export const leaving = (exit: number) => 1 - through(exit, 0.04, GONE) * 0.45

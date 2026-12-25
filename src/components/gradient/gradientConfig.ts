@@ -30,7 +30,7 @@ export const SECTION_PALETTES: Record<string, SectionPalette> = {
   about: { base: [rgb(30, 30, 33), rgb(10, 10, 11)], ink: rgb(150, 152, 160), energy: 0.32 },
   projects: { base: [rgb(240, 238, 233), rgb(234, 232, 227)], ink: rgb(120, 120, 126), energy: 0.18, dye: 0 },
   gallery: { base: [rgb(16, 16, 18), rgb(4, 4, 5)], ink: rgb(120, 122, 130), energy: 0.34 },
-  contact: { base: [rgb(238, 236, 231), rgb(230, 228, 223)], ink: rgb(70, 70, 76), energy: 0.5 },
+  contact: { base: [rgb(12, 12, 14), rgb(4, 4, 5)], ink: rgb(110, 112, 120), energy: 0.3, dye: 0.25 },
 }
 
 // Stable-fluids sim tuning.

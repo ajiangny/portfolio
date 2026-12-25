@@ -2,9 +2,11 @@
 //
 // It is made of loose dots: they fly in from all round to form it, a few at its
 // edge keep coming and going, and it sheds some behind it when it moves fast.
-// Left lying, it crumbles where it is, from the top down.
+// Left lying, it crumbles where it is, from the top down. By a fire it is lit by that
+// and the moon, as the dogs are (dogLight.ts).
 
 import { bayer } from '../style/dither'
+import { COOL, fireOn, moonOn, toneOf, WARM, type Fire } from './dogLight'
 import type { Ball } from './dogGame'
 
 export const BALL = 13   // across, in art pixels
@@ -20,6 +22,10 @@ const DARK = 'rgb(140 8 12)'
 const RED = 'rgb(238 14 16)'
 const BONE = '#eeece7'
 const CYAN = 'rgb(14 236 231)'
+const css = (tones: number[][]) => tones.map((c) => `rgb(${c.join(' ')})`)
+// By the moon and by a fire, from the shade up.
+const REDS = [css([[62, 10, 20], [118, 14, 26], [176, 20, 30], [218, 58, 60]]), css([[96, 16, 10], [200, 40, 16], [255, 88, 36], [255, 190, 120]])]
+const WHITES = [css(COOL), css(WARM)]
 
 interface Dot {
   x: number; y: number // from the middle
@@ -90,7 +96,7 @@ export function createBall(el: HTMLElement, px: number) {
     ctx!.fillRect(mid + Math.round(dx), mid + Math.round(dy), 1, 1)
   }
 
-  const paint = () => {
+  const paint = (fire: Fire | null) => {
     if (!ctx) return
     ctx.clearRect(0, 0, FIELD, FIELD)
     for (const c of crumbs) put((c.x - x) / px, (c.y - y) / px, c.ink)
@@ -114,7 +120,13 @@ export function createBall(el: HTMLElement, px: number) {
       const loose = out > 0.8
       // The stripe goes round with it, and is dithered into the red.
       const stripe = Math.max(0, 1 - Math.abs(d.y * cos - d.x * sin) / 2.1)
-      const ink = loose ? DOT_INKS(d.beat)
+      const lit = () => {
+        const [nx, ny] = [d.x / (BALL / 2), -d.y / (BALL / 2)]
+        const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
+        const { warm, tone } = toneOf(fireOn(nx, ny, nz, fire!.x - x - d.x * px, y + d.y * px - fire!.y, fire!.power), moonOn(nx, ny, nz), d.grain - 0.5)
+        return (stripe > 0.35 + d.grain * 0.3 ? WHITES : REDS)[+warm][tone]
+      }
+      const ink = loose ? DOT_INKS(d.beat) : fire ? lit()
         : d.light * 1.15 - 0.62 + stripe * 0.4 > d.grain * 0.9 ? BONE
           : d.light * 1.1 + 0.3 > d.grain ? RED
             : d.edge ? DARK : INK
@@ -122,7 +134,10 @@ export function createBall(el: HTMLElement, px: number) {
     }
   }
 
-  return (b: Ball, dt: number) => {
+  /** Where it is (its lowest point), and how much of it is there. */
+  const now = () => ({ x, y: y + r, solid: crumbling >= 0 ? 1 - crumbling / CRUMBLE_S : k })
+
+  return (b: Ball, dt: number, fire: Fire | null = null) => {
     const shown = b.mode !== 'none'
     if (shown && !there) { k = 0; crumbs.length = 0; crumbling = -1 }
     if (!shown && there && !b.swept) crumbling = 0
@@ -132,7 +147,7 @@ export function createBall(el: HTMLElement, px: number) {
     else k = Math.max(0, Math.min(1, k + (shown ? dt : -dt) / FORM_S))
     if (k <= 0) {
       if (was > 0) { el.style.visibility = 'hidden'; crumbs.length = 0 }
-      return
+      return now()
     }
     if (was <= 0) { el.style.visibility = 'visible'; x = b.x; y = b.y - r }
     t += dt
@@ -169,11 +184,12 @@ export function createBall(el: HTMLElement, px: number) {
       if ((c.left -= dt) <= 0) crumbs.splice(i, 1)
     }
     squash = Math.max(0, squash - dt / SQUASH_S)
-    paint()
+    paint(fire)
     const to = `translate(${snap(x)}px, ${snap(y)}px)`
     if (to !== at) el.style.transform = at = to
     const s = Math.sin(squash * Math.PI) * hit
     const sq = s > 0.01 ? `${(1 + s * 0.2).toFixed(3)} ${(1 - s * 0.26).toFixed(3)}` : ''
     if (sq !== shape) canvas.style.scale = shape = sq
+    return now()
   }
 }

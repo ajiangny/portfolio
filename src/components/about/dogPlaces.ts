@@ -64,8 +64,8 @@ const ALWAYS: Record<PlaceId, Lines> = {
     coco: ['Follow Andrew! And me!', 'Say hi on LinkedIn! Say Coco sent you!'],
   },
   contact: {
-    chanel: ['You reached the end. Well done.', 'Write to Andrew. Mention steak.', 'I like this wall. It is quiet.'],
-    coco: ['Send an email! I love mail!', 'Do not go yet! Stay a bit!', 'Say hi to Andrew for me!'],
+    chanel: ['You reached the end. Well done.', 'Write to Andrew. Mention steak.', 'I guard this fire. It is mine.', 'The tent is also mine.', 'Steak goes on the fire. Just saying.'],
+    coco: ['Send an email! I love mail!', 'Do not go yet! Stay a bit!', 'So many stars! I counted ten!', 'The fire is so warm! And bright!', 'Can we have marshmallows? Please?', 'Say hi to Andrew for me!'],
   },
 }
 

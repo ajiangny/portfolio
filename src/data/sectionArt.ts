@@ -50,6 +50,6 @@ export const SECTION_ART: Record<string, ArtFrame> = {
   projects: { src: '/art/art17-wide.webp', focus: [0.61, 0.5], at: [0.61, 0.5], zoom: 1, tall: { at: [0.5, 0.5], zoom: 1 }, strength: 0.6 },
   // A white bust on black, like a piece in a dark room.
   gallery: { src: '/art/art7.webp', focus: [0.6, 0.42], at: [0.84, 0.32], zoom: 0.72 },
-  // Company round a campfire.
-  contact: { src: '/art/art16.webp', focus: [0.5, 0.45], at: [0.5, 0.45], zoom: 1, strength: 0.5 },
+  // Company round a campfire, turned over like About's. For the nav alone: the page has a camp of its own.
+  contact: { src: '/art/art16-night.webp', focus: [0.5, 0.45], at: [0.5, 0.45], zoom: 1, strength: 0.6 },
 }

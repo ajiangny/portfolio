@@ -47,3 +47,25 @@ export async function readWeather(): Promise<Weather | null> {
     return last
   } catch { return null }
 }
+
+export interface MonthWeather {
+  /** 'YYYY-MM' */
+  month: string
+  /** `usual`: too far ahead for a forecast, so what past years were like. */
+  days: ({ f: number; look: Weather['look']; usual: boolean } | null)[]
+}
+
+/** Every day of this month, by its average temperature (/api/weather-month). */
+export async function readMonth(): Promise<MonthWeather | null> {
+  try {
+    const r = await fetch('/api/weather-month')
+    if (!r.ok) return null
+    const { month, days } = (await r.json()) as { month?: unknown; days?: unknown }
+    if (typeof month !== 'string' || !Array.isArray(days)) return null
+    return {
+      month,
+      days: days.map((d: { f?: unknown; code?: unknown; usual?: unknown } | null) =>
+        (typeof d?.f === 'number' ? { f: d.f, look: lookOf(d.code, true), usual: !!d.usual } : null)),
+    }
+  } catch { return null }
+}

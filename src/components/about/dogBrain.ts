@@ -50,6 +50,8 @@ export interface World {
   quiet: boolean
   /** Where the pointer is. */
   eye: { x: number; y: number } | null
+  /** Where along the ground there is a fire to sit by. */
+  warm?: number
 }
 
 export interface Dog {
@@ -337,6 +339,11 @@ function think(d: Dog, o: Dog, w: World, rng: Rng) {
     if (atEase(o)) rest(o, 'dance', d.left)
     return
   }
+  // Back to the fire, from wherever it has got to.
+  if (w.warm !== undefined && Math.abs(w.warm - d.x) > d.half * 6 && rng() < 0.6) {
+    const to = spotIn(f, d.half, near, rng, w.warm)
+    if (Math.abs(to - d.x) > d.half) { go(d, 'walk', to); return }
+  }
   // Sleepier with nobody about, or beside one that is asleep already.
   if (rng() < (w.quiet ? 0.35 : near !== null && asleep(o) ? 0.25 : 0.06)) { rest(d, 'doze', DOZE_S); return }
   if (d.stay <= 0 && rng() < 0.6 && hop(d, o, w, rng)) return
@@ -358,7 +365,8 @@ function think(d: Dog, o: Dog, w: World, rng: Rng) {
   }
   if (r > 0.96) { trick(d); return }
   if (r > 0.86) { rest(d, 'bark', BARK_S * (rng() < 0.5 ? 1 : 2)); return }
-  if (near !== null && rng() < 0.5) d.face = near > d.x ? 1 : -1
+  const at = w.warm ?? near
+  if (at !== null && rng() < (w.warm === undefined ? 0.5 : 0.8)) d.face = at > d.x ? 1 : -1
   rest(d, 'idle', 1.6 + rng() * 2.6)
 }
 

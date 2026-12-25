@@ -18,6 +18,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { createDust, type Dust } from './dogDust'
 import { BALL, createBall } from './dogBall'
+import { createLight, type Fire, type Lit } from './dogLight'
 import { createMarks } from './dogMarks'
 import { createBubble } from './dogBubble'
 import { createDish, DISH } from './dogDish'
@@ -95,12 +96,19 @@ interface DogsProps {
   layerRef: RefObject<HTMLDivElement | null>
   /** The ball, flying or rolling, has gone from one point of the screen to another. */
   onBall?: (x0: number, y0: number, x1: number, y1: number) => void
+  /** A fire that lights them, in px of the layer (dogLight.ts). */
+  fire?: () => Fire | null
+  /** Where they and then the ball are, every frame, for the shadows they cast. */
+  onShade?: (all: Shade[]) => void
 }
 
-export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps) {
+/** A dog or the ball in the way of the light: its lowest point, in px of the layer, how far they are off the ground, its size, and 0..1 there. */
+export interface Shade { x: number; y: number; lift: number; half: number; tall: number; solid: number }
+
+export default function Dogs({ frames, cue, scale, layerRef, onBall, fire, onShade }: DogsProps) {
   const still = !!useReducedMotion()
-  const live = useRef({ frames, cue, onBall })
-  useEffect(() => { live.current = { frames, cue, onBall } }, [frames, cue, onBall])
+  const live = useRef({ frames, cue, onBall, fire, onShade })
+  useEffect(() => { live.current = { frames, cue, onBall, fire, onShade } }, [frames, cue, onBall, fire, onShade])
 
   useEffect(() => {
     const layer = layerRef.current
@@ -128,6 +136,8 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
           return makeFrame(box(el, String(i)), links, tall, ledge ? box(ledge) : undefined)
         }),
       }
+      const warm = list[0].querySelector('[data-warm]')
+      if (warm) { const b = box(warm); world.warm = (b.x0 + b.x1) / 2 }
       firstId = world.frames[0].id
     }
     measure()
@@ -150,7 +160,8 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
         b, el, pose, strips,
         d: makeDog((b.body.w / 2) * px, b.walk * px, b.run * px, b.trickS, firstId),
         hand: null as { id: number; x: number; y: number; moved: boolean } | null,
-        dust: createDust(pose.querySelector('canvas')!, b, px) as Dust,
+        dust: createDust(pose.querySelector<HTMLCanvasElement>('.dog-dust')!, b, px) as Dust,
+        light: createLight(pose.querySelector<HTMLCanvasElement>('.dog-light')!, b, px),
         marks: createMarks(el.querySelector<HTMLCanvasElement>('.dog-mark')!, px),
         rub: { x: 0, dir: 0, turns: 0, at: 0 },
         from: '', // the frame it was picked up in, until it has had its say on the new one
@@ -165,6 +176,7 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
     const ball = makeBall()
     const ballEl = layer.querySelector<HTMLElement>('.dog-ball')!
     const drawBall = createBall(ballEl, px)
+    let ballAt = { x: 0, y: 0, solid: 0 }
     let flew: { x: number; y: number } | null = null // where it was, while it flies or rolls
     const pair: [Dog, Dog] = [dogs[0].d, dogs[1].d]
     // One each: both may be fed at once.
@@ -423,10 +435,12 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
       const whole = p.solid >= 1
       const sheet = SHEET_OF[d.mode]
       const back = d.mode === 'wake'
+      const glow = away ? null : live.current.fire?.()
+      const lit: Lit | null = glow ? { right: (glow.x - d.x) * d.face, up: d.y - glow.y, power: glow.power, side: d.face } : null
       const shown = away ? '' : `${sheet} ${whole} ${back}`
       if (shown !== p.shown) {
         // The dots start from the frame that was showing.
-        if (!away && !whole) p.dust.pose(sheet, frameOf(p.strips[sheet]))
+        if (!away && !whole) p.dust.pose(sheet, frameOf(p.strips[sheet]), lit ? (data, w) => p.light.tint(data, w, lit) : undefined)
         p.shown = shown
         p.el.style.visibility = away ? 'hidden' : 'visible'
         for (const [name, s] of Object.entries(p.strips)) {
@@ -441,6 +455,7 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
         }
       }
       p.dust.draw(away || whole ? null : p.solid)
+      p.light.draw(sheet, still && sheet === 'trick' ? 2 : lit && whole ? frameOf(p.strips[sheet]) : 0, whole ? lit : null)
       const mark = away || !whole || still ? null : d.loved > 0 ? 'love' : d.mode === 'nap' ? 'nap' : d.mode === 'dance' ? 'dance' : null
       const low = d.mode === 'nap'
       p.marks.draw(mark, d.face * (low ? b.lying.x : 4), low ? b.lying.up : b.body.h, b.body.w / 2, dt)
@@ -497,7 +512,7 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
           // One after the other.
           if (still || i === 0 || (p.wait += dt) > APART_S) {
             const f = w.frames.find((g) => g.id === d.home) ?? w.frames[0]
-            if (arrive(d, o, w, Math.random, p.met ? undefined : f.lo + d.half * (i === 0 ? 3.7 : 1.2))) {
+            if (arrive(d, o, w, Math.random, p.met ? w.warm : w.warm === undefined ? f.lo + d.half * (i === 0 ? 3.7 : 1.2) : w.warm + (i === 0 ? 150 : -150))) {
               d.greets = !p.met && i === 1 && !still
               p.met = true
               p.wait = 0
@@ -521,6 +536,14 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
         if (p.barked && Math.floor((was - BARK_AT) / BARK_S) < Math.floor((p.barked - BARK_AT) / BARK_S)) bark(p.b.id)
       })
 
+      const floorAt = (home: string, y: number) => w.frames.find((f) => f.id === home)?.floor ?? y
+      live.current.onShade?.([
+        ...dogs.map(({ d, b, solid }) => ({
+          x: d.x, y: d.y, solid: d.mode === 'away' ? 0 : solid, lift: Math.max(0, floorAt(d.home, d.y) - d.y),
+          half: (b.body.w / 2) * px * (d.mode === 'nap' ? 1.5 : 1), tall: (d.mode === 'nap' ? b.lying.up : b.body.h) * px,
+        })),
+        { ...ballAt, lift: Math.max(0, floorAt(dogs[0].d.home, ballAt.y) - ballAt.y), half: (BALL / 2) * px, tall: BALL * px },
+      ])
       if (wants && !airborne(wants.d)) { const p = wants; wants = null; ask(p) }
       if (host && (host.going || !host.d.busy || c === 'out' || c === 'hide')) leave()
       if (host && bubble.mode === 'menu' && (asked += dt) > ASK_S && !bubbleEl.contains(document.activeElement)) leave()
@@ -547,7 +570,7 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
       if (c === 'out' || c === 'hide' || dogs.some((p) => p.going)) { dropBall(); hide(ball, pair) }
       else if (ballHand) moveBall(ball, ballHand.x - at.left, ballHand.y - at.top + (BALL / 2) * px, dt)
       if (dogs.every((p) => p.solid >= 1)) stepGame(ball, pair, w, dt, Math.random)
-      drawBall(ball, dt)
+      ballAt = drawBall(ball, dt, live.current.fire?.() ?? null)
       const loose = ball.mode === 'air' || (ball.mode === 'loose' && (ball.vx !== 0 || ball.vy !== 0))
       const is = loose ? { x: at.left + ball.x, y: at.top + ball.y - (BALL / 2) * px } : null
       if (is && flew) live.current.onBall?.(flew.x, flew.y, is.x, is.y)
@@ -587,7 +610,8 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps
             {(Object.keys(SHEETS) as Sheet[]).map((s) => (
               <span key={s} data-sheet={s}><i style={{ backgroundImage: `url(/animation/${b.id}/${s}.png)` }} /></span>
             ))}
-            <canvas />
+            <canvas className="dog-light" />
+            <canvas className="dog-dust" />
           </span>
           <canvas className="dog-mark" />
         </button>

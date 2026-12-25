@@ -90,7 +90,7 @@ export default function FluidGradient() {
     const onTouchEnd = () => { pointer.down = false }
 
     // ── Type in the shader ────────────────────────────────────────────
-    // Elements marked [data-gl-text] (the Hero/Contact wordmark) are traced
+    // Elements marked [data-gl-text] (the Hero's wordmark) are traced
     // into a canvas every frame at their live on-screen position (including
     // each letter's elastic offset) and composited inside the shader, so the
     // flow bends and splits the letters like the background. The DOM copy
@@ -322,7 +322,7 @@ export default function FluidGradient() {
       const box = name?.getBoundingClientRect()
       const top = hero?.getBoundingClientRect().top ?? -h
       if (!name || !box || top < -h / 2) {
-        // Off the hero (Contact shows the name too): no morph, no fade.
+        // Off the hero: no morph, no fade.
         if (nameForm < 1) {
           nameForm = 1
           wordShown = ''
@@ -425,8 +425,8 @@ export default function FluidGradient() {
       const id = hoverSignal.section > 0 ? ORDER[hoverSignal.section] : sectionInView()
       const k = arrival()
       const away = departure()
-      // No picture while About turns into Projects, nor from there on into the Gallery, whose wall is all pictures.
-      const between = hoverSignal.section <= 0 && ((k > 0.02 && k < 0.98) || (away > 0.02 && id !== 'contact'))
+      // No picture while About turns into Projects, nor from there on: the Gallery is all pictures, and Contact is one.
+      const between = hoverSignal.section <= 0 && ((k > 0.02 && k < 0.98) || away > 0.02)
       const want = between ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : (id && SECTION_ART[id]) || null
       if (loading) loading = document.querySelector('[data-loading]') !== null
       else if (!heroPiece) {

@@ -16,7 +16,7 @@ interface Dot { x: number; y: number; ink: string; tint: string; from: number; d
 
 export interface Dust {
   /** Take the dots from a frame of a sheet. */
-  pose(sheet: string, frame: number): void
+  pose(sheet: string, frame: number, tint?: (data: Uint8ClampedArray, w: number) => void): void
   /** 0..1 formed, or null for nothing. */
   draw(k: number | null): void
 }
@@ -33,7 +33,7 @@ export function createDust(canvas: HTMLCanvasElement, sprite: Sprite, px: number
   }
   load('idle')
   let dots: Dot[] = []
-  let want: { sheet: string; frame: number } | null = null
+  let want: { sheet: string; frame: number; tint?: (data: Uint8ClampedArray, w: number) => void } | null = null
   let blank = true
 
   const read = () => {
@@ -47,6 +47,7 @@ export function createDust(canvas: HTMLCanvasElement, sprite: Sprite, px: number
     pen.canvas.height = sprite.h
     pen.drawImage(img, -want.frame * (img.naturalWidth / FRAMES), 0)
     const { data } = pen.getImageData(0, 0, w, sprite.h)
+    want.tint?.(data, w) // as it is lit
     dots = []
     for (let y = 0; y < sprite.h; y++) {
       for (let x = 0; x < w; x++) {
@@ -75,7 +76,7 @@ export function createDust(canvas: HTMLCanvasElement, sprite: Sprite, px: number
   }
 
   return {
-    pose(sheet, frame) { want = { sheet, frame }; read() },
+    pose(sheet, frame, tint) { want = { sheet, frame, tint }; read() },
     draw(k) {
       if (!ctx || (k === null && blank)) return
       if (k !== null) read()

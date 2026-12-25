@@ -120,14 +120,16 @@ export default function SiteHeader() {
       window.addEventListener('scroll', onScroll, { passive: true })
       return () => window.removeEventListener('scroll', onScroll)
     }
+    // Without WebGL nobody asks, and the ground is the page's own, which is light.
+    const alone = setInterval(() => paint(parts().map(() => 1)), 300)
     toneSignal.probe = {
       points: () => parts().map((el) => {
         const r = el.getBoundingClientRect()
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
       }),
-      answer: paint,
+      answer: (tones) => { clearInterval(alone); return paint(tones) },
     }
-    return () => { toneSignal.probe = null }
+    return () => { clearInterval(alone); toneSignal.probe = null }
   }, [reduce, isMobile, section.id])
 
   const [hoveredId, setHoveredId] = useState<string | null>(null)

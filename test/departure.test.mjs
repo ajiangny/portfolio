@@ -19,11 +19,6 @@ test('the lines go as the dots leave them, and prints gather once dots have land
   for (const far of [0, 1]) { assert.equal(d.light(d.landed(far)), 0); assert.ok(d.fillAt(d.landed(far), far) < 0.05) }
 })
 
-test('nothing is left of the prints on the way out', () => {
-  assert.equal(d.leaving(0), 1)
-  for (const far of [0, 1]) assert.equal(d.formAt(d.leaving(0.7), far), 0)
-})
-
 test('the box on screen gives the clocks', () => {
   const height = 900 * d.GALLERY_SCREENS.DESKTOP
   assert.equal(d.departureOf({ top: 900, height }, false), 0)

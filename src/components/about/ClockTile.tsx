@@ -5,7 +5,8 @@
  * temperature comes from /api/weather and is left out if
  * that fails. Pointing at a day names it on the date line, with its holiday if
  * it has one (holidays.ts), which the dogs may remark on; pointing at the weather
- * puts it in words there.
+ * puts it in words there. The weather is that day's while one is pointed at
+ * (/api/weather-month), with its average temperature.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from 'framer-motion'
@@ -13,7 +14,7 @@ import { createClockFace, FACE_RATIO } from './clockFace'
 import DitherName from './DitherName'
 import { daysAway, holidayOn, pointAt } from './holidays'
 import { newYorkAt, weeksOf } from './newYork'
-import { readWeather, type Weather } from './weather'
+import { readMonth, readWeather, type MonthWeather, type Weather } from './weather'
 import WeatherIcon from './WeatherIcon'
 
 const WEATHER_MS = 30 * 60_000
@@ -26,12 +27,14 @@ export default function ClockTile() {
   const still = !!useReducedMotion()
   const [now, setNow] = useState(() => new Date())
   const [weather, setWeather] = useState<Weather | null>(null)
+  const [month, setMonth] = useState<MonthWeather | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
     let gone = false
     const read = () => {
       void readWeather().then((w) => { if (!gone && w) setWeather(w) })
+      void readMonth().then((m) => { if (!gone && m) setMonth(m) })
     }
     read()
     const id = window.setInterval(() => { if (!document.hidden) read() }, WEATHER_MS)
@@ -85,6 +88,8 @@ export default function ClockTile() {
   const today = occasion(ny.day)
   const shown = occasion(cells[over] ?? 0)
   const line = sky && weather?.look ? weather.look.name : shown ? `${shown.name}, ${daysAway(shown.days)}` : dateOf(cells[over] || ny.day)
+  const then = month?.month === `${ny.year}-${String(ny.month + 1).padStart(2, '0')}` ? month.days[(cells[over] ?? 0) - 1] ?? null : null
+  const outside = then ?? weather
   const far = (a: number, b: number) => Math.hypot((a % 7) - (b % 7), Math.floor(a / 7) - Math.floor(b / 7))
 
   const point = (i: number) => {
@@ -119,13 +124,14 @@ export default function ClockTile() {
         <DitherName text={line} align="left" />
         <p
           className="clock-weather"
+          data-day={then ? '' : undefined}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') { point(-1); setSky(true) } }}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') setSky(false) }}
           onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType === 'touch') tapSky() }}
         >
-          New York{' '}
-          {weather?.look && <><WeatherIcon glyph={weather.look.glyph} /><span className="sr-only">{weather.look.name}</span>{' '}</>}
-          {weather && <span>{weather.f}°F</span>}
+          {then?.usual ? 'Usually' : 'New York'}{' '}
+          {outside?.look && <><WeatherIcon key={then ? over : 'now'} glyph={outside.look.glyph} /><span className="sr-only">{outside.look.name}</span>{' '}</>}
+          {outside && <span>{outside.f}°F</span>}
         </p>
       </div>
       <div className="clock-month" aria-hidden="true" onPointerLeave={(e) => { if (e.pointerType === 'mouse') point(-1) }}>

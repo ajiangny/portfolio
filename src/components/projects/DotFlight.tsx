@@ -2,7 +2,8 @@
  * DotFlight.tsx — dots flying between frames and lines, over the page
  *
  * A canvas that is only there while one section turns into the next: About into
- * Work (Handoff.tsx) and Work into the Gallery (Gallery.tsx). `read` measures the
+ * Work (Handoff.tsx), Work into the Gallery (Gallery.tsx), and its prints into
+ * Contact's camp (contact/CampFall.tsx). `read` measures the
  * frames and lines as they are each frame, so it holds through resizes and panning.
  */
 import { useEffect, useRef } from 'react'
@@ -19,6 +20,11 @@ export interface Flight {
   k: number
   /** How far up the light ground is. */
   light: number
+  /** Points to go to instead of the lines, those to land first coming first; a new array when they change. */
+  points?: Float32Array
+  /** The pictures the frames' `cell`s are in; likewise. */
+  atlas?: HTMLCanvasElement | null
+  sweep?: readonly number[]
 }
 
 interface Props {
@@ -36,6 +42,8 @@ export default function DotFlight({ read, photo }: Props) {
     const dots = canvas && createFrameDots(canvas)
     if (!dots) return // the frames just dissolve, and the lines come up by themselves
     let on = false
+    let points: Flight['points']
+    let atlas: Flight['atlas']
     const render = () => {
       const now = read()
       if (!!now !== on) {
@@ -46,7 +54,9 @@ export default function DotFlight({ read, photo }: Props) {
       }
       if (!now) return
       dots.resize(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio || 1, 2))
-      dots.draw(now.frames, now.lines, now.solid, now.k, now.light, performance.now() / 1000)
+      if (now.points && now.points !== points) dots.points(points = now.points)
+      if (now.atlas && now.atlas !== atlas) dots.atlas(atlas = now.atlas)
+      dots.draw(now.frames, now.lines, now.solid, now.k, now.light, performance.now() / 1000, now.sweep)
     }
     frame.postRender(render, true)
     return () => { cancelFrame(render); dots.dispose() }
