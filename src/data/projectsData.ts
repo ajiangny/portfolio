@@ -35,7 +35,7 @@ export const works: Work[] = [
     role: 'Lead developer, team of four',
     text: 'An action roguelike with a cozy animal village to rebuild between runs. I programmed the core combat, saving, interface and a two-phase boss, and a map generator that joins hand-painted rooms into a new layout each run. I also wrote more than 1,400 of its 1,700 automated tests.',
     tech: ['Unity', 'C#', 'Python', 'Claude Code', 'PixelLab', 'ElevenLabs'],
-    pictures: ['burrow-fight.webp', 'burrow-title.webp', 'burrow-boons.webp'],
+    pictures: ['burrow-fight.webp', 'burrow-boss.mp4', 'burrow-intro.mp4', 'burrow-thorns.webp', 'burrow-village.webp'],
     motion: 'burrow-fight.mp4',
     live: { href: 'https://anjujiang.itch.io/burrow-blade', label: 'Play in browser' },
   },
