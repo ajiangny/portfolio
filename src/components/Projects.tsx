@@ -2,15 +2,16 @@
  * Projects.tsx — the work as a list of names on thin lines
  *
  * Hovering a row dims the others and shows its picture beside the cursor
- * (WorkPreview.tsx); pressing it opens it in place (WorkRow.tsx), one at a time.
+ * (WorkPreview.tsx). It forms on the way in from About (arrival.ts); pressing it opens it in place (WorkRow.tsx), one at a time.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import WorkRow from './projects/WorkRow'
 import WorkPreview from './projects/WorkPreview'
-import DitherReveal from './style/DitherReveal'
+import { arrivalOf, lineSolid, linesFor, typeFormed } from './projects/arrival'
 import { ditherTo } from './style/ditherMask'
 import { works, MORE_WORK } from '../data/projectsData'
+import useMediaQuery from '../hooks/useMediaQuery'
 import { useLenisContext } from '../context/LenisContext'
 
 const FOLD_S = 0.6     // as .work-fold's transition
@@ -27,6 +28,7 @@ export default function Projects() {
   const names = useRef<(HTMLElement | null)[]>([])
   const lenisRef = useLenisContext()
   const still = !!useReducedMotion()
+  const phone = useMediaQuery('(max-width: 767px)')
   const stopHold = useRef(() => {})
 
   // The names' italic is only drawn on canvas, which doesn't fetch it by itself.
@@ -35,20 +37,36 @@ export default function Projects() {
 
   const section = useRef<HTMLElement | null>(null)
   useEffect(() => {
+    const about = document.getElementById('about')
+    const rules = [...section.current!.querySelectorAll<HTMLElement>('[data-rule]')]
+    let was = -1
     const lines = [...section.current!.querySelectorAll<HTMLElement>('h2, header p, .work-head, .work-role, .work-text, .work-tech, .work-links')]
+    // The heading, its text, then row by row
+    const rows = [...section.current!.querySelectorAll('.work-row')]
+    const order = lines.map((el, i) => (i < 2 ? i : 2 + Math.max(0, rows.indexOf(el.closest('.work-row')!))))
     const update = () => {
       const s = section.current!.getBoundingClientRect()
-      if (s.top > UNDER_NAV[1] || s.bottom < 0) return
+      const k = about ? Math.max(0, Math.min(1, arrivalOf(about.getBoundingClientRect(), phone))) : 1
+      if ((k === was && s.top > UNDER_NAV[1]) || s.bottom < 0) return
+      was = k
+      if (k < 1 || rules[0].style.opacity) {
+        const at = rules.map((el) => el.getBoundingClientRect())
+        const first = at.indexOf(at.find((r) => linesFor([r], k, window.innerHeight).length)!)
+        rules.forEach((el, i) => { el.style.opacity = k < 1 ? String(lineSolid(k, i - Math.max(0, first))) : '' })
+      }
       const boxes = lines.map((el) => el.getBoundingClientRect())
       lines.forEach((el, i) => {
         // The middle of its last line, so a paragraph goes only once all of it is there.
         const y = boxes[i].bottom - Math.min(boxes[i].height, 80) / 2
-        ditherTo(el, Math.max(0, Math.min(1, (y - UNDER_NAV[0]) / (UNDER_NAV[1] - UNDER_NAV[0]))), still)
+        const clear = Math.max(0, Math.min(1, (y - UNDER_NAV[0]) / (UNDER_NAV[1] - UNDER_NAV[0])))
+        ditherTo(el, Math.min(clear, typeFormed(k, order[i])), still)
       })
     }
+    update()
     window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [still])
+    window.addEventListener('resize', update)
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
+  }, [still, phone])
 
   // While rows fold and unfold, keep the pressed one where it is on screen. If
   // what opened would end up out of sight, bring it up as far as it needs.
@@ -97,14 +115,12 @@ export default function Projects() {
         setOpen(null)
       }}
     >
-      <DitherReveal>
-        <header>
-          <h2 className="font-display text-ink leading-[0.95] tracking-[-0.03em]" style={{ fontSize: 'var(--text-section)' }}>
-            Selected Projects
-          </h2>
-          <p>Websites, games and tools I&rsquo;ve designed and built, alone and with teams.</p>
-        </header>
-      </DitherReveal>
+      <header>
+        <h2 className="font-display text-ink leading-[0.95] tracking-[-0.03em]" style={{ fontSize: 'var(--text-section)' }}>
+          Selected Projects
+        </h2>
+        <p>Websites, games and tools I&rsquo;ve designed and built, alone and with teams.</p>
+      </header>
 
       <ul className="work-list" data-over={over !== null || undefined}>
         {works.map((work, i) => (

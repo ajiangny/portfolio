@@ -20,6 +20,8 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { frame, cancelFrame, type MotionValue } from 'framer-motion'
 import { layoutWall, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, type WallCell } from './wallLayout'
 import { createPageWarp } from './pageWarp'
+import { ditherTo } from '../style/ditherMask'
+import { BREAK_LEN, broken } from '../projects/arrival'
 import { createWallScene, TRAIL_MAX, type Frame, type Picture, type Trail } from './wallScene'
 
 const NAV_PX = 80        // kept clear above the wall
@@ -49,6 +51,8 @@ interface Props {
   raw: MotionValue<number>
   /** 0..1 as the tiles fill in. */
   build: MotionValue<number>
+  /** 0..1 as the page turns into Projects. */
+  leave: MotionValue<number>
   /** The photo's tile in the bento. */
   tileRef: RefObject<HTMLDivElement | null>
   /** Keep drawing the photo once it has formed there. */
@@ -56,7 +60,7 @@ interface Props {
   onUnavailable: () => void
 }
 
-export default function ArtWall({ images, cols, profileIndex, raw, build, tileRef, keepPhoto, onUnavailable }: Props) {
+export default function ArtWall({ images, cols, profileIndex, raw, build, leave, tileRef, keepPhoto, onUnavailable }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
 
@@ -208,6 +212,12 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
       return out
     }
 
+    // The photo goes from under its dither just before that breaks up.
+    const bared = (k: number) => broken(k + BREAK_LEN * 0.4, -1)
+    const under = (k: number) => { ditherTo(canvas, 1 - bared(k)) }
+    const offLeave = leave.on('change', under)
+    under(leave.get())
+
     const page = createPageWarp(canvas.parentElement!, scene)
 
     let lastV = NaN
@@ -219,7 +229,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
       const { wall: cells, size: s } = live.current
       const v = raw.get()
       const fixed = v < FIXED_UNTIL
-      const onScreen = v > -0.12 && canvas.parentElement!.getBoundingClientRect().bottom > 0
+      const onScreen = v > -0.12 && bared(leave.get()) < 1 && canvas.parentElement!.getBoundingClientRect().bottom > 0
       const position = fixed ? 'fixed' : 'absolute'
       if (canvas.style.position !== position) canvas.style.position = position
       const visibility = onScreen ? 'visible' : 'hidden'
@@ -241,7 +251,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
       const pictures = cells.flatMap((c, i) => (c.isProfile ? photosOf(c, v, now) : pictureOf(c, i, v, now, frames) ?? []))
       moving = loaded.size < new Set(images).size || pictures.some((p) => p.fill < 1 && !(p.route.kind === 'frames' && p.form <= 0))
       // The page bends once it has finished building.
-      const bent = page.update(live.current.keepPhoto && b >= 1 ? trail : STILL, canvasTop)
+      const bent = page.update(live.current.keepPhoto && b >= 1 && leave.get() <= 0 ? trail : STILL, canvasTop)
       scene.draw([...pictures, ...bent.pictures], bent.outlines, trail, (now - start) / 1000)
     }
     // After Framer has moved the tiles for this frame.
@@ -249,13 +259,14 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, tileRe
 
     return () => {
       gone = true
+      offLeave()
       cancelFrame(render)
       window.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('webglcontextlost', onLost)
       page.dispose()
       scene.dispose()
     }
-  }, [images, profileIndex, raw, build, tileRef, onUnavailable])
+  }, [images, profileIndex, raw, build, leave, tileRef, onUnavailable])
 
   return (
     <canvas

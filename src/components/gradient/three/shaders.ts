@@ -2,6 +2,7 @@
 // GLSL ES 1.00 for RawShaderMaterial (no version directive; WebGL2 compiles it).
 // RawShaderMaterial injects nothing, so each stage declares its own precision
 // and the vertex stage declares the `position` attribute supplied by the plane.
+import { RISE_GLSL } from '../../projects/arrival'
 
 export const VERT = /* glsl */ `
 precision highp float;
@@ -142,6 +143,9 @@ uniform vec2 uWordShift;    // how far each word has scrolled since it was drawn
 uniform vec4 uPulses[3];    // ripples: xy = origin in uv, z = progress 0..1, w = strength (0 = none)
 uniform vec3 uPulseLook;    // push, red/cyan split (both in screen heights), ink
 uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
+uniform float uRise;        // 0..1 About → Projects: the light ground coming up (projects/arrival.ts)
+uniform vec3 uRiseColor;
+uniform vec2 uScreen;       // css px
 uniform vec2 uFloodOrigin;  // where the flood starts (the name), in uv
 varying vec2 vUv;
 
@@ -164,6 +168,7 @@ float dithered(float v, vec2 a) {
   return step(bayer8(a) + 1.0 / 128.0, v);
 }
 
+${RISE_GLSL}
 float vnoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -394,6 +399,12 @@ void main() {
     float m = clamp(f / 0.16, 0.0, 1.0);
     float flooded = dithered(m, frag / max(uDitherPx, 1.0));
     color = mix(color, uTextColor, flooded);
+  }
+
+  if (uRise > 0.0) {
+    vec2 at = cell / uRes;
+    float up = riseAt(vec2(at.x, 1.0 - at.y) * uScreen, uScreen, uRise);
+    color = mix(color, uRiseColor, dithered(up, frag / max(uDitherPx, 1.0)));
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);

@@ -16,6 +16,9 @@ export interface Rest {
   to: number
   /** Where a glide lands, within from..to. */
   at: number
+  /** The same for a glide back up from below, if not `at`. A scroll that had
+   *  only just set off then goes back to `to`, no further. */
+  back?: number
 }
 
 const WAIT_MS = 420       // stillness before gliding
@@ -44,7 +47,7 @@ export default function useRestSnap(rests: Rest[], at: MotionValue<number>, toSc
       const [a, b] = [rests[i], rests[i + 1]]
       const way = (p - a.to) / (b.from - a.to)
       const next = down ? way > SET_OFF : way > 1 - SET_OFF
-      const y = toScroll((next ? b : a).at)
+      const y = toScroll(next ? b.at : a.back === undefined ? a.at : down ? a.to : a.back)
       const screens = Math.abs(y - lenis.scroll) / window.innerHeight
       gliding = true
       lenis.scrollTo(y, {

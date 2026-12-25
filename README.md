@@ -33,7 +33,7 @@ filling in one more dot of each cell at a time.
 
 | File | Use |
 | --- | --- |
-| `src/components/style/DitherReveal.tsx` | Wrapper: drive it with `t` or `on`, or let it run once on scroll-into-view. Projects, Gallery's stage, Contact. |
+| `src/components/style/DitherReveal.tsx` | Wrapper: drive it with `t` or `on`, or let it run once on scroll-into-view. Gallery's stage, Contact. |
 | `src/components/style/ditherMask.ts` | The masks behind it, for any element (the wordmark). |
 | `src/components/about/ditherLine.ts` | A line of text that dissolves into another. |
 | `src/components/about/inkMask.ts` | The About tiles, soaking in. |

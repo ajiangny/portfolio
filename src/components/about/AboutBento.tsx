@@ -35,6 +35,8 @@ import SocialTile from './SocialTile'
 import PhotoDither, { type Wiper } from './PhotoDither'
 import ProximityGlow from './ProximityGlow'
 import Dogs, { type Cue } from './Dogs'
+import { ditherTo } from '../style/ditherMask'
+import { broken } from '../projects/arrival'
 import { useTransitionContext } from '../../context/TransitionContext'
 import { BIO_PARAGRAPHS } from '../../data/aboutData'
 
@@ -45,16 +47,18 @@ import { BIO_PARAGRAPHS } from '../../data/aboutData'
 
 interface AssembleProps {
   build: MotionValue<number>
+  leave: MotionValue<number>
   /** Its turn in the stagger. */
   turn: number
   area: string
   children: ReactNode
 }
 
-function Assemble({ build, turn, area, children }: AssembleProps) {
+function Assemble({ build, leave, turn, area, children }: AssembleProps) {
   const reduce = useReducedMotion()
   const start = turn * BUILD.STEP
-  const t = useTransform(build, (b) => 1 - (1 - through(b, [start, start + BUILD.SPAN])) ** 2)
+  // In by the clock, and out again by the scroll as the page turns into Projects
+  const t = useTransform([build, leave], ([b, k]: number[]) => Math.min(1 - (1 - through(b, [start, start + BUILD.SPAN])) ** 2, 1 - broken(k, turn)))
   const inkRef = useRef<HTMLDivElement | null>(null)
   const edgeRef = useRef<HTMLDivElement | null>(null)
   const opacity = useTransform(t, (v) => (reduce ? v : v > 0 ? 1 : 0))
@@ -101,17 +105,21 @@ export interface AboutBentoProps {
   progress: MotionValue<number>
   /** 0..1 as the tiles fill in (BUILD in wallLayout.ts). */
   build: MotionValue<number>
+  /** 0..1 as the page turns into Projects (projects/arrival.ts). */
+  leave: MotionValue<number>
   isMobile: boolean
   profileTileRef: RefObject<HTMLDivElement | null>
   /** ArtWall is drawing the pictures. */
   wallDrawn: boolean
 }
 
-export default function AboutBento({ progress, build, isMobile, profileTileRef, wallDrawn }: AboutBentoProps) {
+export default function AboutBento({ progress, build, leave, isMobile, profileTileRef, wallDrawn }: AboutBentoProps) {
   // The photo's tile: its ink ground arrives first, then the photo forms on it.
   // ArtWall draws that; the <img> takes over on phones, stays clear on desktop
   // (where ArtWall keeps drawing, so the cursor can bend it), and simply fades
   // in when there is no ArtWall.
+  const still = useReducedMotion()
+  const dogLayerRef = useRef<HTMLDivElement | null>(null)
   const photoTileOpacity = useTransform(progress, (v) => through(v, PHOTO.TILE))
   const photoOpacity = useTransform(progress, (v) =>
     !wallDrawn ? through(v, PHOTO.FILL) : isMobile && v >= PHOTO.FILL[1] ? 1 : 0)
@@ -123,12 +131,25 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
   const [bioActive, setBioActive] = useState(false)
   // Likewise the logos, which form out of dots.
   const [iconsShown, setIconsShown] = useState(false)
+  const canUse = () => setInteractive(build.get() > 0.3 && leave.get() < 0.02)
+  useMotionValueEvent(leave, 'change', canUse)
   useMotionValueEvent(build, 'change', (b) => {
-    const on = b > 0.3
-    setInteractive((prev) => (prev === on ? prev : on))
+    canUse()
     if (!bioActive && b > 0.3) setBioActive(true)
     if (!iconsShown && b > 0.6) setIconsShown(true)
   })
+
+  // The photo's tile and its dither break up last.
+  useEffect(() => {
+    const go = (k: number) => {
+      const v = 1 - broken(k, -1)
+      if (profileTileRef.current) ditherTo(profileTileRef.current, v, !!still)
+      const dither = dogLayerRef.current?.querySelector<HTMLElement>('.photo-dither')
+      if (dither && !still) ditherTo(dither, v)
+    }
+    go(leave.get())
+    return leave.on('change', go)
+  }, [leave, profileTileRef, still])
 
   // ── Mobile vertical pan ─────────────────────────────────────────────────────
   // The mobile bento is taller than the viewport; the leftover section scroll
@@ -167,13 +188,12 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
   // neither: they are just there, or not.
   const { phase } = useTransitionContext()
   const snug = useMediaQuery('(max-width: 1100px), (max-height: 780px)')
-  const dogLayerRef = useRef<HTMLDivElement | null>(null)
   const wiperRef = useRef<Wiper | null>(null)
   const onBall = useCallback<Wiper['wipe']>((...way) => wiperRef.current?.wipe(...way), [])
   const dogFrames = useCallback(() => [
     ...(gridRef.current?.querySelectorAll<HTMLElement>('[data-frame], .ab-profile') ?? []),
   ], [])
-  const glowReady = useCallback(() => build.get() === 1 && progress.get() < 1, [build, progress])
+  const glowReady = useCallback(() => build.get() === 1 && leave.get() <= 0, [build, leave])
   const dogCue = useCallback((): Cue => {
     const p = progress.get()
     const b = build.get()
@@ -198,7 +218,7 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
       >
 
         {/* ── Contribution bonsai + tagline ────────────────────────────────── */}
-        <Assemble build={build} turn={0} area="ab-bonsai">
+        <Assemble build={build} leave={leave} turn={0} area="ab-bonsai">
           <BonsaiTile build={build} />
         </Assemble>
 
@@ -215,32 +235,32 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
         </motion.div>
 
         {/* ── New York clock + calendar ────────────────────────────────────── */}
-        <Assemble build={build} turn={1} area="ab-clock">
+        <Assemble build={build} leave={leave} turn={1} area="ab-clock">
           <ClockTile />
         </Assemble>
 
         {/* ── Tech stack ───────────────────────────────────────────────────── */}
-        <Assemble build={build} turn={2} area="ab-tech">
+        <Assemble build={build} leave={leave} turn={2} area="ab-tech">
           <TechTile shown={iconsShown} />
         </Assemble>
 
         {/* ── About description ────────────────────────────────────────────── */}
-        <Assemble build={build} turn={3} area="ab-about">
+        <Assemble build={build} leave={leave} turn={3} area="ab-about">
           <BioTile paragraphs={BIO_PARAGRAPHS} active={bioActive} />
         </Assemble>
 
         {/* ── Status (rotating) ────────────────────────────────────────────── */}
-        <Assemble build={build} turn={4} area="ab-status">
+        <Assemble build={build} leave={leave} turn={4} area="ab-status">
           <StatusTicker />
         </Assemble>
 
         {/* ── Spotify (custom player) ──────────────────────────────────────── */}
-        <Assemble build={build} turn={5} area="ab-spotify">
+        <Assemble build={build} leave={leave} turn={5} area="ab-spotify">
           <SpotifyCard />
         </Assemble>
 
         {/* ── Resume + socials ──────────────────────────────────────────────────────── */}
-        <Assemble build={build} turn={6} area="ab-social">
+        <Assemble build={build} leave={leave} turn={6} area="ab-social">
           <SocialTile shown={iconsShown} />
         </Assemble>
 

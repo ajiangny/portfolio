@@ -129,7 +129,7 @@ Contact. To change the wordmark you must re-export the letter paths into
 `LETTERS` (viewBox 1440×151).
 
 ### About (`About.tsx` + `about/*`) — the big one
-A **580vh** container; `progress` rises by 1 per 600vh of scroll (0→0.8 while
+A **412vh** container (580vh on phones, `ABOUT_END`); `progress` rises by 1 per 600vh of scroll (0→0.52, phones 0.8, while
 pinned) via a Lenis listener; a sticky 100vh child renders everything. Phases:
 
 1. **-0.105→0.08** Pictures form (`ArtWall`; below 0 the Hero is still
@@ -145,6 +145,8 @@ pinned) via a Lenis listener; a sticky 100vh child renders everything. Phases:
 A scroll that stops between resting places (Hero, wall, finished page: `RESTS`
 in `About.tsx`) glides on to the next, or back if it had barely set off
 (`hooks/useRestSnap.ts`). Wheel, touch, press or key takes over at any time.
+On desktop a swipe that would fly past the page as it arrives lands on it
+(`hooks/useCatch.ts`).
 
 The wall is one WebGL2 canvas (`wallScene.ts`), fixed to the screen until About
 pins; layout and timing are in `wallLayout.ts`. A mouse drags the pictures like
@@ -267,6 +269,7 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 | Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons, gallery prints) |
 | Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
 | Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
+| About → Projects | Over the last screen of About, which stays put (its sticky wrapper is a screen longer than the section). `projects/arrival.ts` has every timing, 0..1. Tiles dissolve (`Assemble`, `ditherTo`), `Handoff.tsx` + `frameDots.ts` fly one GL point per dot from `[data-frame]` and the photo's dither to `[data-rule]`, `COMPOSITE` `uRise` brings the light ground up, and `Projects.tsx` forms the lines and type. Reduced motion: fades, no dots. |
 | Ornament | AJ monogram (`/favicon/logo.svg`, pen-drawn; header and loading screen) |
 
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026

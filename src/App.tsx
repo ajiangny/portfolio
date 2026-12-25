@@ -9,7 +9,7 @@
  *   • TransitionProvider — page-transition state
  *   • LoadingContext — signals the loading screen when the gradient is warm
  *
- * Below-fold sections are heavy to mount (580vh About, Gallery pieces, API
+ * Below-fold sections are heavy to mount (the tall About, Gallery pieces, API
  * calls), so they come one at a time behind the loading screen, after the
  * WebGL prewarm. It lifts once they are all in and frames run on time again.
  */

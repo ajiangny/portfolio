@@ -16,6 +16,7 @@ import { FluidScene } from './three/FluidScene'
 import { SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
 import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
+import { arrivalOf, rise } from '../projects/arrival'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
 import { introOpened } from './introSignal'
@@ -180,7 +181,14 @@ export default function FluidGradient() {
         const r = el.getBoundingClientRect()
         return { top: r.top, bottom: r.bottom, height: r.height }
       })
-      const pal = selectPalette(rects, centerY, ORDER, SECTION_PALETTES, GRADIENT.SEAM_FADE)
+      let pal = selectPalette(rects, centerY, ORDER, SECTION_PALETTES, GRADIENT.SEAM_FADE)
+      // About doesn't fade into Projects: the light ground comes up over it (updateRise).
+      const about = rects[ORDER.indexOf('about')]
+      const k = about ? arrivalOf(about, isMobile) : -1
+      if (k > -1 && k < 1) {
+        const { base, ink, energy = 1, dye = 1 } = SECTION_PALETTES[rise(k) < 1 ? 'about' : 'projects']
+        pal = { base0: base[0], base1: base[1], ink, energy, dye }
+      }
 
       // Hover preview only while Hero (section 0) holds the centre, so it can't
       // bleed into other sections. hoverSignal.section is the destination
@@ -358,7 +366,9 @@ export default function FluidGradient() {
       const dt = Math.min(now - artAt, 50) / 1000
       artAt = now
       const id = hoverSignal.section > 0 ? ORDER[hoverSignal.section] : sectionInView()
-      const want = id === 'hero' ? heroPiece : (id && SECTION_ART[id]) || null
+      const k = arrival()
+      const between = hoverSignal.section <= 0 && k > 0.02 && k < 0.98 // no picture while About turns into Projects
+      const want = between ? null : id === 'hero' ? heroPiece : (id && SECTION_ART[id]) || null
       if (loading) loading = document.querySelector('[data-loading]') !== null
       else if (!heroPiece) {
         heroNext ??= drawPiece()
@@ -433,6 +443,15 @@ export default function FluidGradient() {
       scene.setFlood(k, ox, oy)
     }
 
+    const arrival = () => {
+      const r = document.getElementById('about')?.getBoundingClientRect()
+      return r ? arrivalOf(r, isMobile) : -1
+    }
+    function updateRise() {
+      const up = rise(arrival())
+      scene.setRise(up < 1 ? up : 0, SECTION_PALETTES.projects.base[0], w, h)
+    }
+
     function draw(now: number) {
       rafId = requestAnimationFrame(draw)
       if (frameMs && now - lastDraw < frameMs) return
@@ -441,6 +460,7 @@ export default function FluidGradient() {
       if (now - pointer.lastMove > 90) { pointer.dx = 0; pointer.dy = 0; pointer.down = false }
       drawText()
       updateFlood()
+      updateRise()
       updateArt(now)
       updatePulses(now)
       updateWords(now)

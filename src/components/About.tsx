@@ -1,7 +1,7 @@
 /**
  * About.tsx — About Section
  *
- * A 580vh scroll-driven section. The Hero hands off through an ink flood,
+ * A scroll-driven section, 412vh tall (580vh on phones, to pan the tiles). The Hero hands off through an ink flood,
  * then the journey resolves into a bento grid (AboutBento):
  *
  * Hand-off — Ink flood (Hero scroll):
@@ -28,10 +28,10 @@
  *   a clear moment when About is there. A scroll that stops part-way glides on
  *   to the wall or to the finished page (useRestSnap).
  *
- * Leave (progress 0.8):
- *   No exit effect. The settled bento holds, then the sticky releases and the
- *   whole stack scrolls up flush (Projects sits -2px beneath) as the gradient
- *   crossfades to the next section.
+ * Leave (the last screen, from ABOUT_END in projects/arrival.ts):
+ *   While Projects comes up from below, the page stays where it is and its
+ *   tiles break into dots, which stream down and become the lines of the list
+ *   (projects/Handoff.tsx). The ground turns to bone from the bottom up.
  */
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, useReducedMotion } from 'framer-motion'
@@ -44,21 +44,26 @@ import {
 import ArtWall from './about/ArtWall'
 import GridMontage from './about/GridMontage'
 import AboutBento from './about/AboutBento'
-import { BUILD } from './about/wallLayout'
+import { BUILD, DOGS_OUT } from './about/wallLayout'
+import Handoff from './projects/Handoff'
+import { ALL_BROKEN, UNIT, aboutEnd, aboutScreens } from './projects/arrival'
+import useCatch from '../hooks/useCatch'
 import useRestSnap, { type Rest } from '../hooks/useRestSnap'
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
-const UNIT_VH = 6 // screens of scroll per unit of progress
-const END = 0.8   // progress at which the pinned page lets go
 
 // Where the page looks finished, in progress (the Hero's top is one screen
-// before 0): the Hero, the art wall, and the finished About page.
-const RESTS: Rest[] = [
-  { from: -1, to: -1 / UNIT_VH + 0.004, at: -1 / UNIT_VH },
+// before 0): the Hero, the art wall, the finished About page, and Projects.
+// Back from Projects lands just early enough for the dogs to return.
+const restsFor = (end: number, dogsOut: number): Rest[] => [
+  { from: -1, to: -1 / UNIT + 0.004, at: -1 / UNIT },
   { from: 0.085, to: 0.15, at: 0.115 },
-  { from: BUILD.AT + 0.01, to: 9, at: 0.45 },
+  { from: BUILD.AT + 0.01, to: end + 0.002, at: 0.45, back: dogsOut - 0.005 },
+  { from: end + 1 / UNIT - 0.002, to: 9, at: end + 1 / UNIT },
 ]
+const RESTS = restsFor(aboutEnd(false), DOGS_OUT.DESKTOP)
+const RESTS_MOBILE = restsFor(aboutEnd(true), DOGS_OUT.MOBILE)
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function About() {
@@ -68,6 +73,11 @@ export default function About() {
   // The same, but running below 0 while the Hero is still scrolling away.
   const raw = useMotionValue(-1)
   const isMobile = useMediaQuery('(max-width: 767px)')
+  const end = aboutEnd(isMobile)
+  const screens = aboutScreens(isMobile)
+  // 0..1 as the page turns into Projects.
+  const leave = useTransform(raw, (p) => clamp01((p - end) * UNIT))
+  const stageVisibility = useTransform(leave, (k) => (k > ALL_BROKEN ? 'hidden' : 'visible'))
   const reduced = useReducedMotion()
   const [wallFailed, setWallFailed] = useState(false)
   const onWallUnavailable = useCallback(() => setWallFailed(true), [])
@@ -84,8 +94,8 @@ export default function About() {
       const calc = (scroll: number) => {
         const el = containerRef.current
         if (!el) return
-        const vh = window.innerHeight
-        const activeHeight = vh * UNIT_VH
+        // Its own screens, as phones change the window's height while they scroll
+        const activeHeight = el.offsetHeight / screens * UNIT
         const p = (scroll - el.offsetTop) / activeHeight
         raw.set(p)
         progress.set(Math.max(0, Math.min(1, p)))
@@ -96,13 +106,18 @@ export default function About() {
       unlisten = () => lenis.off('scroll', onScroll)
     }, 0)
     return () => { clearTimeout(t); unlisten() }
-  }, [lenisRef, progress, raw])
+  }, [lenisRef, progress, raw, screens])
 
   const toScroll = useCallback(
-    (p: number) => (containerRef.current?.offsetTop ?? 0) + p * window.innerHeight * UNIT_VH,
-    [],
+    (p: number) => {
+      const el = containerRef.current
+      return el ? el.offsetTop + p * el.offsetHeight / screens * UNIT : 0
+    },
+    [screens],
   )
-  useRestSnap(RESTS, raw, toScroll, !!reduced)
+  useRestSnap(isMobile ? RESTS_MOBILE : RESTS, raw, toScroll, !!reduced)
+  // Phones have the panning to slow down in.
+  useCatch(raw, BUILD.AT, 0.45, toScroll, BUILD.S * 1000, !isMobile)
 
   // ── The tiles fill in by themselves once the photo has formed ─────────────
   const build = useMotionValue(0)
@@ -121,10 +136,6 @@ export default function About() {
   // on — the honest dissolve is a straight fade.
   const panelOpacity = useTransform(progress, (p) => 1 - clamp01((p - 0.30) / 0.12))
 
-  // Leave: no exit effect. The settled bento holds through the tail of the
-  // scroll, then the sticky releases and the whole stack scrolls up flush into
-  // Projects (which sits -2px beneath) — one continuous handoff.
-
   const grid = isMobile
     ? { images: GRID_IMAGES_MOBILE, cols: GRID_COLS_MOBILE, profileIndex: GRID_PROFILE_INDEX_MOBILE }
     : { images: GRID_IMAGES, cols: GRID_COLS, profileIndex: GRID_PROFILE_INDEX }
@@ -134,10 +145,11 @@ export default function About() {
       id="about"
       ref={containerRef}
       className="relative"
-      style={{ height: `${100 + END * UNIT_VH * 100}vh`, backgroundColor: 'transparent' }}
+      style={{ height: `${screens * 100}vh` }}
     >
-
-      <div className="sticky top-0 overflow-hidden" style={{ height: '100vh' }}>
+      {/* One screen longer than the section, so the page holds still while Projects comes up over it */}
+      <div className="pointer-events-none absolute inset-x-0 top-0" style={{ height: `${(screens + 1) * 100}vh` }}>
+      <motion.div className="pointer-events-auto sticky top-0 overflow-hidden" style={{ height: '100vh', visibility: stageVisibility }}>
         <div style={{ width: '100%', height: '100%' }}>
 
           {/* ── Ink ground (reduced motion only) ──────────────────────────────── */}
@@ -162,6 +174,7 @@ export default function About() {
               {...grid}
               raw={raw}
               build={build}
+              leave={leave}
               tileRef={profileTileRef}
               keepPhoto={!isMobile}
               onUnavailable={onWallUnavailable}
@@ -176,10 +189,12 @@ export default function About() {
           )}
 
           {/* ── Bento grid ──────────────────────────────────────────────────── */}
-          <AboutBento progress={progress} build={build} isMobile={isMobile} profileTileRef={profileTileRef} wallDrawn={drawn} />
+          <AboutBento progress={progress} build={build} leave={leave} isMobile={isMobile} profileTileRef={profileTileRef} wallDrawn={drawn} />
 
         </div>
+      </motion.div>
       </div>
+      {!reduced && <Handoff leave={leave} about={containerRef} isMobile={isMobile} />}
     </motion.div>
   )
 }

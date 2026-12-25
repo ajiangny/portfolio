@@ -92,6 +92,9 @@ export class FluidScene {
         uArtFromB: { value: new Vector3(0, 0, 0) },
         uFlood: { value: 0 },
         uFloodOrigin: { value: new Vector2(0.3, 0.3) },
+        uRise: { value: 0 },
+        uRiseColor: { value: new Vector3() },
+        uScreen: { value: new Vector2(1, 1) },
       },
     })
     this.supported = true
@@ -134,6 +137,15 @@ export class FluidScene {
     const u = this.composite.uniforms
     u.uFlood.value = k
     u.uFloodOrigin.value.set(x, y)
+  }
+
+  // About → Projects: how far the light ground has come up over the dark one.
+  setRise(k: number, color: readonly number[], w: number, h: number) {
+    if (!this.supported) return
+    const u = this.composite.uniforms
+    u.uRise.value = k
+    u.uRiseColor.value.set(color[0], color[1], color[2])
+    u.uScreen.value.set(w, h)
   }
 
   private art: (CanvasTexture | null)[] = [null, null]
