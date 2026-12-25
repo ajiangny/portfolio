@@ -23,6 +23,7 @@ import {
   type MotionValue, type Transition,
 } from 'framer-motion'
 import useInkFilter from '../../hooks/useInkFilter'
+import { BUILD, PHOTO, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
 import DogPet from './DogPet'
@@ -261,28 +262,29 @@ function TypewriterBio({ paragraphs, isActive, skip }: TypewriterBioProps) {
   )
 }
 
-// ── Staggered assembly wrapper — transparent grid child, scroll-driven ───────
+// ── Staggered assembly wrapper — transparent grid child, driven by `build` ───
 // Each tile INK-DISSOLVES into place (shared InkDissolve filter: opacity leads,
 // turbulence displacement + blur settle to 0 across the window), matching the
 // gallery cards. The filter drops to 'none' at rest, restoring the tiles'
 // glass backdrop-blur once settled.
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
-const ASSEMBLE_SPAN = 0.05 // progress units for one tile's reveal dissolve
 
 interface AssembleProps {
-  progress: MotionValue<number>
-  start: number
+  build: MotionValue<number>
+  /** Its turn in the stagger. */
+  turn: number
   area: string
   children: ReactNode
 }
 
-function Assemble({ progress, start, area, children }: AssembleProps) {
+function Assemble({ build, turn, area, children }: AssembleProps) {
   const reduce = useReducedMotion()
-  const t = useTransform(progress, (p) => clamp01((p - start) / ASSEMBLE_SPAN))
+  const start = turn * BUILD.STEP
+  const t = useTransform(build, (b) => 1 - (1 - through(b, [start, start + BUILD.SPAN])) ** 2)
   const { defs, filter } = useInkFilter(t, { maxScale: 50, maxBlur: 8, octaves: 3 })
   const opacity = useTransform(t, [0, 0.3], [0, 1])
   return (
-    <motion.div className={area} style={{ opacity, filter: reduce ? 'none' : filter }}>
+    // data-frame: where ArtWall's grains draw this tile's outline, and when they let go
+    <motion.div className={area} data-frame={start} style={{ opacity, filter: reduce ? 'none' : filter }}>
       {defs}
       {children}
     </motion.div>
@@ -291,31 +293,29 @@ function Assemble({ progress, start, area, children }: AssembleProps) {
 
 export interface AboutBentoProps {
   progress: MotionValue<number>
+  /** 0..1 as the tiles fill in (BUILD in wallLayout.ts). */
+  build: MotionValue<number>
   isMobile: boolean
   profileTileRef: RefObject<HTMLDivElement | null>
+  /** ArtWall is drawing the pictures. */
+  wallDrawn: boolean
 }
 
-export default function AboutBento({ progress, isMobile, profileTileRef }: AboutBentoProps) {
+export default function AboutBento({ progress, build, isMobile, profileTileRef, wallDrawn }: AboutBentoProps) {
   const reduceMotion = useReducedMotion()
 
-  // Mobile only: the in-grid profile photo crossfades in as the flying overlay
-  // fades out at landing, so the photo pans with the bento. Desktop keeps the
-  // overlay as the settled card, leaving this grid cell an empty placeholder.
-  const profileOpacity = useTransform(progress, (v) => v >= 0.48 ? 1 : 0)
-  // The overlay (About.jsx) carries its own border during the flight/fade. Keep
-  // the in-grid tile border transparent while the overlay is still visible, then
-  // fade it in once the overlay is fully gone — prevents two 0.18-alpha borders
-  // stacking to ~0.33 and flashing brighter than every other tile.
-  const profileBorderColor = useTransform(
-    progress,
-    [0.51, 0.53],
-    ['rgb(var(--bone-rgb) / 0)', 'rgb(var(--bone-rgb) / 0.16)'],
-  )
+  // The photo's tile: its ink ground arrives first, then the photo forms on it.
+  // ArtWall draws that; the <img> takes over on phones, stays clear on desktop
+  // (where ArtWall keeps drawing, so the cursor can bend it), and simply fades
+  // in when there is no ArtWall.
+  const photoTileOpacity = useTransform(progress, (v) => through(v, PHOTO.TILE))
+  const photoOpacity = useTransform(progress, (v) =>
+    !wallDrawn ? through(v, PHOTO.FILL) : isMobile && v >= PHOTO.FILL[1] ? 1 : 0)
 
   // Disable pointer + keyboard on the tiles until they've assembled, so hidden
   // links aren't clickable/focusable during Hero and the portrait flight.
   const [interactive, setInteractive] = useState(false)
-  // Fire the typewriter as soon as the About tile starts its dissolve-in (p > 0.54).
+  // Fire the typewriter as soon as the About tile starts its dissolve-in.
   const [bioActive, setBioActive] = useState(false)
   // The resume icon self-draws via SVG SMIL, which (like the Spotify play
   // button) only ever plays on its FIRST decode of a given URL — mounted this
@@ -324,11 +324,11 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
   // fresh cache-busting token so it draws when the user actually sees it.
   const [resumeRevealed, setResumeRevealed] = useState(false)
   const [resumeToken, setResumeToken] = useState('resume-0')
-  useMotionValueEvent(progress, 'change', (p) => {
-    const on = p > 0.52
+  useMotionValueEvent(build, 'change', (b) => {
+    const on = b > 0.3
     setInteractive((prev) => (prev === on ? prev : on))
-    if (!bioActive && p > 0.54) setBioActive(true)
-    if (!resumeRevealed && p > 0.52) {
+    if (!bioActive && b > 0.3) setBioActive(true)
+    if (!resumeRevealed && b > 0.1) {
       setResumeRevealed(true)
       setResumeToken(`resume-${Math.round(performance.now())}`)
     }
@@ -337,7 +337,7 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
   // ── Mobile vertical pan ─────────────────────────────────────────────────────
   // The mobile bento is taller than the viewport; the leftover section scroll
   // pans it up so every tile is reachable. Overflow is measured (recomputed on
-  // resize); pan holds at 0 while the portrait lands, then runs 0 → −overflow.
+  // resize); pan holds at 0 while the tiles fill in, then runs 0 → −overflow.
   const gridRef = useRef<HTMLDivElement | null>(null)
   const overflowRef = useRef(0)
   useEffect(() => {
@@ -361,7 +361,7 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
 
   const panY = useTransform(progress, (p) => {
     if (!isMobile) return 0
-    const t = Math.max(0, Math.min(1, (p - 0.52) / 0.36))
+    const t = Math.max(0, Math.min(1, (p - 0.47) / 0.3))
     return -overflowRef.current * t
   })
 
@@ -406,7 +406,7 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
       >
 
         {/* ── Tagline + resume ─────────────────────────────────────────────── */}
-        <Assemble progress={progress} start={0.50} area="ab-tagline">
+        <Assemble build={build} turn={0} area="ab-tagline">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col justify-between p-4 md:p-8">
             <p
               className="ab-tagline-text text-cream"
@@ -435,48 +435,44 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
           </div>
         </Assemble>
 
-        {/* ── Profile photo — journey landing site ─────────────────────────── */}
-        {/* Desktop: an empty placeholder; the flying overlay (About.jsx) settles */}
-        {/* here as the card. Mobile: the photo lives in the grid so it pans.     */}
-        <div className="ab-profile" ref={profileTileRef} style={isMobile ? undefined : { pointerEvents: 'none' }}>
-          {isMobile && (
-            <motion.div className="ab-tile relative h-full w-full" style={{ opacity: profileOpacity, borderColor: profileBorderColor }}>
-              <img
-                src="/art/profile.webp"
-                alt="Andrew Jiang"
-                className="absolute inset-0 h-full w-full object-cover"
-                style={{ objectPosition: 'top center' }}
-              />
-            </motion.div>
-          )}
-        </div>
+        {/* ── Profile photo ────────────────────────────────────────────────── */}
+        <motion.div className="ab-profile" ref={profileTileRef} style={{ opacity: photoTileOpacity }}>
+          <div className="ab-tile ab-tile-hover relative h-full w-full">
+            <motion.img
+              src="/art/profile.webp"
+              alt="Andrew Jiang"
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ objectPosition: 'top center', opacity: photoOpacity }}
+            />
+          </div>
+        </motion.div>
 
         {/* ── Tech stack — mini-bento mosaic ───────────────────────────────── */}
-        <Assemble progress={progress} start={0.52} area="ab-tech">
+        <Assemble build={build} turn={1} area="ab-tech">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col p-4 md:p-5">
             <TechMosaic isMobile={isMobile} />
           </div>
         </Assemble>
 
         {/* ── About description ────────────────────────────────────────────── */}
-        <Assemble progress={progress} start={0.54} area="ab-about">
+        <Assemble build={build} turn={2} area="ab-about">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col gap-2.5 p-5 md:p-6">
             <TypewriterBio paragraphs={BIO_PARAGRAPHS} isActive={bioActive} skip={reduceMotion} />
           </div>
         </Assemble>
 
         {/* ── Status (rotating) ────────────────────────────────────────────── */}
-        <Assemble progress={progress} start={0.56} area="ab-status">
+        <Assemble build={build} turn={3} area="ab-status">
           <StatusTicker />
         </Assemble>
 
         {/* ── Spotify (custom player) ──────────────────────────────────────── */}
-        <Assemble progress={progress} start={0.58} area="ab-spotify">
+        <Assemble build={build} turn={4} area="ab-spotify">
           <SpotifyCard />
         </Assemble>
 
         {/* ── Socials ──────────────────────────────────────────────────────── */}
-        <Assemble progress={progress} start={0.60} area="ab-social">
+        <Assemble build={build} turn={5} area="ab-social">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col justify-start gap-4 p-5 md:p-6">
             <div className="flex flex-1 items-center justify-evenly">
               {SOCIALS.map((s) => (

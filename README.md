@@ -47,17 +47,12 @@ rendering; hidden elements cost nothing. Reduced motion gets a plain fade, no
 filter, on every one of them.
 
 Tuning rule of thumb: full sections use the defaults (`maxScale` 70, `maxBlur`
-10, 4 octaves); smaller elements scale down (grid cards 40/8/2, bento tiles
+10, 4 octaves); smaller elements scale down (bento tiles
 50/8/3, hero eyebrow 30/8) so type stays legible and filters stay cheap.
 
 ### Where it's applied
 
 - **Hero** — `PORTFOLIO 2026` eyebrow, one-shot on load.
-- **About** (`GridMontage`) — each gallery card dissolves in on its own
-  viewport entry and dissolves out ring-by-ring on scroll; one ink value
-  `min(reveal, dissolve)` drives both. The white panel is a full-bleed flat
-  fill, so its "dissolve" is an honest opacity fade (displacement has no
-  interior detail to chew on).
 - **About bento** (`AboutBento`) — tiles ink-dissolve into place, staggered,
   scrubbed by section progress.
 - **Spotify tile** — transport buttons use blur+fade (the ink treatment at
@@ -66,9 +61,11 @@ Tuning rule of thumb: full sections use the defaults (`maxScale` 70, `maxBlur`
 - **Gallery** — ONE stage-wide filter scrubbed by the seam progress; the
   staggered pieces drift in through resolving ink.
 
-Perf note: SVG filters rasterize on the CPU. The per-cell dissolves in
-`GridMontage` are the heaviest spot — if low-end devices drop frames there,
-lower `octaves`/`maxScale` first, then consider sharing one filter per ring.
+Perf note: SVG filters rasterize on the CPU. If low-end devices drop frames,
+lower `octaves`/`maxScale` first.
+
+The About art wall forms from dither grains in WebGL instead; see
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### The full-screen covers
 

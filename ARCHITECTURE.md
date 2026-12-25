@@ -131,23 +131,32 @@ Contact. To change the wordmark you must re-export the letter paths into
 `LETTERS` (viewBox 1440×151).
 
 ### About (`About.tsx` + `about/*`) — the big one
-A **700vh** container whose first 600vh drive `progress` 0→1 via a Lenis
-listener; a sticky 100vh child renders everything. Phases:
+A **580vh** container; `progress` rises by 1 per 600vh of scroll (0→0.8 while
+pinned) via a Lenis listener; a sticky 100vh child renders everything. Phases:
 
-1. **0→0.15** Gallery wall: white panel + `GridMontage` (art grid, profile
-   dead-centre; per-ring size/opacity/tilt, per-card ink reveal on viewport
-   entry).
-2. **0.15→0.32** Outer cards ink-dissolve away ring by ring; the white panel
-   fades (flat fill → honest opacity fade).
-3. **0.30→0.48** Portrait flight: an overlay `<img>` takes over the centre
-   cell's exact rect and morphs (real box, not transform scale) to the measured
-   bento profile-tile rect, shell (radius/border/shadow) interpolating
-   cell-look → tile-look.
-4. **0.50→0.66** `AboutBento` tiles assemble (staggered scrubbed ink dissolves,
-   `Assemble` wrapper, starts 0.50/0.52/…/0.60).
+1. **-0.105→0.08** Pictures form (`ArtWall`; below 0 the Hero is still
+   leaving): grains fall out of the ink and gather into the profile, then the
+   artworks ring by ring, 1-bit first and then in full tone.
+2. **0.15→0.35** They come apart ring by ring and their grains draw the bento
+   tiles' outlines (`data-frame`), which thin out as each tile assembles.
+3. **0.16→0.39** The photo breaks into grains right after the outermost ring, crosses over and re-forms
+   in its bento tile (`PHOTO` in `wallLayout.ts`).
+4. **Past 0.39** The other tiles fill in by themselves in 1.3 s, staggered
+   (`BUILD` in `wallLayout.ts`), instead of following the scroll.
+
+A scroll that stops between resting places (Hero, wall, finished page: `RESTS`
+in `About.tsx`) glides on to the next, or back if it had barely set off
+(`hooks/useRestSnap.ts`). Wheel, touch, press or key takes over at any time.
+
+The wall is one WebGL2 canvas (`wallScene.ts`), fixed to the screen until About
+pins; layout and timing are in `wallLayout.ts`. A mouse drags the pictures like
+wet ink with red/cyan fringes: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
+and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
+its tile; phones hand over to the tile's `<img>`. It only redraws when something changes. Reduced motion or no
+WebGL2: `GridMontage`, the same layout as plain images that fade.
 
 Bento tiles: tagline + resume + **DogPet** (sprite-sheet pixel dog, compositor
-`steps()` animation, click to pet) · profile (flight landing site) ·
+`steps()` animation, click to pet) · profile photo ·
 **TechMosaic** (packed icon grid; click a small cell to promote it to 2×2) ·
 **TypewriterBio** · **StatusTicker** (rotating status) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
@@ -203,7 +212,7 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 | Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar, `ProjectCard` |
 | Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons, gallery prints) |
 | Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`); Contact keeps the one-line, springy version |
-| Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall then develops out of the dither, scrubbed by scroll (`about/DitherDevelop.tsx`, `DEVELOP_*` in `GridMontage.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
+| Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
 | Ornament | AJ monogram (`/favicon/logo.svg`, pen-drawn; header and loading screen) |
 
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026

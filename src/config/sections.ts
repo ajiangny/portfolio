@@ -13,8 +13,8 @@
  *   scrollOffsetVh — extra scroll offset (in viewport-heights) past the
  *                    section top, so navigation lands on the section's
  *                    "settled" state:
- *                      about    +4.5vh → progress 0.75, bento assembled
- *                                        (mobile: ~half-way through the pan)
+ *                      about    +2.7vh → progress 0.45, where the
+ *                                        tiles fill in
  *                      projects +0     → normal-flow section; land on the
  *                                        heading with the first card below
  *                      contact  +0     → content fits one viewport exactly
@@ -33,7 +33,7 @@ export interface Section {
 
 export const SECTIONS: Section[] = [
   { id: 'hero',     label: 'Home',     themeRgb: [238, 236, 231],   scrollOffsetVh: 0 },
-  { id: 'about',    label: 'About',    themeRgb: [14, 14, 16],   scrollOffsetVh: 4.5 },
+  { id: 'about',    label: 'About',    themeRgb: [14, 14, 16],   scrollOffsetVh: 2.7 },
   { id: 'projects', label: 'Projects', themeRgb: [238, 236, 231], scrollOffsetVh: 0 },
   { id: 'gallery',  label: 'Gallery',  themeRgb: [8, 8, 9],       scrollOffsetVh: 0 },
   { id: 'contact',  label: 'Contact',  themeRgb: [238, 236, 231], scrollOffsetVh: 0 },

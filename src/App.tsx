@@ -10,7 +10,7 @@
  *   • LoadingContext — signals the loading screen when the gradient is warm
  *
  * Below-fold sections are deferred until the loading screen dismisses so
- * their heavy mount cost (700vh About, Gallery pieces, API calls) doesn't
+ * their heavy mount cost (580vh About, Gallery pieces, API calls) doesn't
  * compete with the WebGL prewarm for main-thread time.
  */
 import { useState, useEffect, useCallback } from 'react'

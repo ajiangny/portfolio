@@ -1,0 +1,358 @@
+// wallScene.ts — draws the About art wall in WebGL
+//
+// Each picture is drawn twice. First as grains: one point per dither cell,
+// lit where the picture's 1-bit dither is lit, flying home out of the ink (and
+// on to the outlines of the About tiles when it leaves). Then as the picture itself, which fills
+// in cell by cell over the landed grains. Both bend with the cursor's trail,
+// and the picture splits into red and cyan along it.
+import { GRADIENT } from '../gradient/gradientConfig'
+
+export const TRAIL_MAX = 16
+
+const WARP = {
+  RADIUS: 95,     // px around the cursor's path that bends
+  LIMIT: 46,      // px the picture can be pulled at most
+  SPLIT: 0.5,     // red/cyan split, as a share of the pull
+  DITHER: 0.9,    // how readily the bent part breaks into dither cells
+}
+
+const COMMON = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 uRes;            // canvas, css px
+uniform vec2 uCentre;         // picture centre, css px, y down
+uniform vec2 uSize;
+uniform vec2 uTilt;           // radians
+uniform vec4 uCrop;           // offset, extent of the cover crop
+uniform sampler2D uPic;
+uniform float uCell;          // css px per dither cell
+uniform vec4 uTrail[${TRAIL_MAX}]; // cursor path: x, y, pull x, pull y
+uniform int uTrailN;
+
+float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
+float bayer8(vec2 a) { a = mod(floor(a), 8.0); return bayer2(a * 0.25) * 0.0625 + bayer2(a * 0.5) * 0.25 + bayer2(a); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+// How far the cursor's trail has pulled the point at p.
+vec2 pull(vec2 p) {
+  vec2 d = vec2(0.0);
+  for (int i = 0; i < uTrailN; i++) {
+    vec2 r = (p - uTrail[i].xy) / ${WARP.RADIUS.toFixed(1)};
+    d += uTrail[i].zw * exp(-dot(r, r) * 2.0);
+  }
+  return d / (1.0 + length(d) / ${WARP.LIMIT.toFixed(1)});
+}
+
+// Local px (from the centre) to the screen, matching a CSS perspective of
+// 1000px. z holds 1 / scale, for perspective-correct interpolation.
+vec3 place(vec2 l) {
+  float z = -l.x * sin(uTilt.y);
+  float x = l.x * cos(uTilt.y);
+  float y = l.y * cos(uTilt.x) - z * sin(uTilt.x);
+  z = l.y * sin(uTilt.x) + z * cos(uTilt.x);
+  float w = 1.0 - z / 1000.0;
+  return vec3(uCentre + vec2(x, y) / w, w);
+}
+vec4 toClip(vec3 s) {
+  vec2 c = s.xy / uRes * 2.0 - 1.0;
+  return vec4(vec2(c.x, -c.y) * s.z, 0.0, s.z);
+}
+vec2 toUv(vec2 l) { return uCrop.xy + (l / uSize + 0.5) * uCrop.zw; }
+`
+
+const GRAIN_VERT = `${COMMON}
+uniform ivec2 uGrid;
+uniform float uForm;    // 0 scattered .. 1 landed
+uniform int uRoute;     // 0 in from the ink, 1 out to the frames, 2 to or from uOther
+uniform vec4 uOther;    // the photo's other place: centre, size
+uniform vec4 uFrames[2]; // left, top, width, height
+uniform vec2 uHold;     // how much of each frame's outline is still grains
+uniform float uTime;
+uniform float uDpr;
+uniform float uAlpha;
+const float TRAVEL = 0.6; // share of the whole one grain spends moving
+out float vAlpha;
+
+// A point on the frame's outline, on the grain grid. d runs 0..1 around it.
+vec2 outline(vec4 f, float d) {
+  vec2 s = f.zw - uCell;
+  float p = floor(d * 2.0 * (s.x + s.y) / uCell) * uCell;
+  vec2 q = p < s.x ? vec2(p, 0.0)
+    : p < s.x + s.y ? vec2(s.x, p - s.x)
+    : p < 2.0 * s.x + s.y ? vec2(2.0 * s.x + s.y - p, s.y)
+    : vec2(0.0, 2.0 * (s.x + s.y) - p);
+  return f.xy + q + uCell * 0.5;
+}
+
+void main() {
+  vec2 g = vec2(gl_VertexID % uGrid.x, gl_VertexID / uGrid.x);
+  vec2 home = (g + 0.5) * uCell - uSize * 0.5;
+  vec3 rgb = textureLod(uPic, toUv(home), 1.0).rgb;
+  float lum = pow(dot(rgb, vec3(0.299, 0.587, 0.114)), 0.8);
+  gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+  gl_PointSize = 0.0;
+  vAlpha = 0.0;
+  if (lum <= bayer8(g) + 0.02) return;
+
+  float a = hash(g + 3.7);
+  float b = hash(g.yx + 91.3);
+  float k = clamp((uForm - (bayer8(g) * 0.5 + b * 0.5) * (1.0 - TRAVEL)) / TRAVEL, 0.0, 1.0);
+  // Unseen at the start of the path, then a thin dust that thickens.
+  if (uRoute == 0 && (k <= 0.0 || a > k * 5.0)) return;
+  // The photo crosses as two sets of grains, one of each place's dither. One
+  // thins out in mid-air as the other thickens.
+  if (uRoute == 2 && a >= smoothstep(0.15, 0.65, k)) return;
+  float away = pow(1.0 - k, 2.2);
+
+  // In: out of the ink around and above, falling and swirling home.
+  float ang = b * 6.2831853 + away * 2.2;
+  float far = uSize.y * (0.35 + 1.25 * a);
+  vec2 from = home + vec2(cos(ang), sin(ang) * 0.8 - 0.55) * far * away;
+  // Out: over to a tile's frame on a curve. The frame's cells let go in
+  // dither order once the real tile is there.
+  bool second = hash(g + 57.1) > 0.5;
+  vec2 spot = outline(second ? uFrames[1] : uFrames[0], fract(a * 7.0 + b));
+  if (uRoute > 0) away = smoothstep(0.0, 1.0, 1.0 - k);
+  if (uRoute == 1) {
+    if (hash(floor(spot / uCell)) >= (second ? uHold.y : uHold.x)) return;
+    // Landed, every other cell goes out: a dotted line, not a solid rule.
+    vec2 c = floor(spot / uCell);
+    if (away > 0.99 && mod(c.x + c.y, 2.0) > 0.5) return;
+  }
+  vec2 to = (uRoute == 2 ? uOther.xy + home / uSize * uOther.zw : spot) - uCentre;
+  vec2 path = mix(home, to, away);
+  vec2 across = vec2(-(to - home).y, (to - home).x);
+  path += across * sin(away * 3.1416) * (0.12 + 0.2 * b);
+  vec2 l = uRoute == 0 ? from : path;
+
+  // Grains in flight keep drifting while the scroll rests.
+  l += vec2(sin(uTime * 0.9 + a * 40.0), cos(uTime * 0.7 + b * 40.0)) * 9.0 * min(away * 4.0, 1.0) * (uRoute == 1 ? 1.0 - smoothstep(0.7, 1.0, away) : 1.0);
+
+  vec3 s = place(l);
+  s.xy += pull(s.xy) * (1.0 + a * 1.5);
+  gl_Position = toClip(s);
+  gl_PointSize = max(1.0, floor(uCell * uDpr + 0.5));
+  vAlpha = mix(1.0, uAlpha, smoothstep(0.6, 1.0, k));
+}
+`
+const GRAIN_FRAG = `#version 300 es
+precision highp float;
+in float vAlpha;
+out vec4 o;
+void main() { o = vec4(vec3(0.933, 0.925, 0.906) * vAlpha, vAlpha); }
+`
+
+const PIC_VERT = `${COMMON}
+uniform float uPad;
+out vec2 vLocal;
+void main() {
+  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5;
+  vLocal = c * (uSize + 2.0 * uPad);
+  gl_Position = toClip(place(vLocal));
+}
+`
+const PIC_FRAG = `${COMMON}
+uniform float uDpr;
+uniform float uFill;    // 0 grains only .. 1 the whole picture
+uniform float uAlpha;
+uniform vec3 uShadow;   // y offset, blur, alpha
+in vec2 vLocal;
+out vec4 o;
+
+float inside(vec2 l) {
+  vec2 d = uSize * 0.5 - abs(l);
+  return clamp(min(d.x, d.y) + 0.5, 0.0, 1.0);
+}
+// Premultiplied sample, empty beyond the picture's edge.
+vec4 pic(vec2 l) { float a = inside(l); return vec4(texture(uPic, toUv(l), -0.5).rgb * a, a); }
+
+void main() {
+  vec2 at = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
+  vec2 cell = floor(at / uCell);
+  float t = bayer8(cell) + 1.0 / 128.0;
+
+  vec2 d = pull(at);
+  float bend = length(d) / ${WARP.LIMIT.toFixed(1)};
+  // Where it bends hardest it breaks into the page's dither: one tone per cell.
+  float coarse = step(t, (bend - 0.12) * ${WARP.DITHER.toFixed(2)});
+  vec2 l = vLocal - d + ((cell + 0.5) * uCell - at) * coarse;
+
+  vec2 s = d * ${WARP.SPLIT.toFixed(2)};
+  vec4 r = pic(l - s), g = pic(l), b = pic(l + s);
+  vec3 col = vec3(r.r, g.g, b.b);
+  float a = max(g.a, max(r.a, b.a));
+  float n = 4.0;
+  col = mix(col, clamp(floor(col * n + t) / n, 0.0, 1.0), coarse);
+  // Past the picture's edge only the fringes' light shows, never black.
+  a = max(g.a, min(a, max(col.r, col.b)));
+
+  // A hairline of ink around the print.
+  vec2 e = uSize * 0.5 - abs(l);
+  col *= 1.0 - 0.25 * (1.0 - step(1.0, min(e.x, e.y))) * g.a;
+
+  // The picture fills in cell by cell, in its own grid.
+  vec2 own = floor((l + uSize * 0.5) / uCell);
+  float on = step(mix(bayer8(own), hash(own), 0.6) + 0.001, uFill);
+  col *= on; a *= on;
+
+  vec2 q = abs(vLocal - vec2(0.0, uShadow.x)) - uSize * 0.5;
+  float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+  float shade = uShadow.z * uFill * (1.0 - smoothstep(-0.5 * uShadow.y, 0.6 * uShadow.y, sd));
+  o = vec4(col, a + shade * (1.0 - a)) * uAlpha;
+}
+`
+
+export interface Frame { x: number; y: number; w: number; h: number; hold: number } // left, top
+
+export interface Picture {
+  texture: WebGLTexture
+  /** Natural width / height. */
+  ratio: number
+  /** Cover-crop focus, 0..1. */
+  focus: [number, number]
+  x: number; y: number; w: number; h: number // centre and size, css px
+  tiltX: number; tiltY: number               // degrees
+  opacity: number
+  form: number
+  fill: number
+  /** Where its grains fly: in from the ink, out to two tile frames, or to and
+   *  from another place (centre and size). */
+  route: { kind: 'ink' } | { kind: 'frames'; frames: [Frame, Frame] } | { kind: 'place'; x: number; y: number; w: number; h: number }
+  shadow: { y: number; blur: number; a: number }
+}
+
+export interface Trail { data: Float32Array; count: number }
+
+export interface WallScene {
+  resize: (w: number, h: number, dpr: number) => void
+  upload: (bitmap: ImageBitmap) => WebGLTexture | null
+  /** Pictures back to front. */
+  draw: (pictures: Picture[], trail: Trail, time: number) => void
+  dispose: () => void
+}
+
+function program(gl: WebGL2RenderingContext, vert: string, frag: string) {
+  const prog = gl.createProgram()
+  for (const [type, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]] as const) {
+    const s = gl.createShader(type)
+    if (!s) return null
+    gl.shaderSource(s, src)
+    gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error('[wallScene]', gl.getShaderInfoLog(s))
+      return null
+    }
+    gl.attachShader(prog, s)
+    gl.deleteShader(s)
+  }
+  gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.error('[wallScene]', gl.getProgramInfoLog(prog))
+    return null
+  }
+  const cache = new Map<string, WebGLUniformLocation | null>()
+  const at = (name: string) => {
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(prog, name))
+    return cache.get(name) ?? null
+  }
+  return { prog, at }
+}
+
+/** Set the canvas up; null when WebGL2 is unavailable. */
+export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false })
+  if (!gl || gl.isContextLost()) return null
+  const grains = program(gl, GRAIN_VERT, GRAIN_FRAG)
+  const pics = program(gl, PIC_VERT, PIC_FRAG)
+  if (!grains || !pics) return null
+  const vao = gl.createVertexArray() // no attributes: points come from gl_VertexID
+  const textures: WebGLTexture[] = []
+  const cell = Math.max(1, GRADIENT.DITHER_CSS_PX)
+  let W = 1
+  let H = 1
+  let D = 1
+
+  return {
+    resize(w, h, dpr) {
+      W = w; H = h; D = dpr
+      const pw = Math.round(w * dpr)
+      const ph = Math.round(h * dpr)
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph }
+    },
+    upload(bitmap) {
+      const tex = gl.createTexture()
+      if (!tex) return null
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      textures.push(tex)
+      return tex
+    },
+    draw(pictures, trail, time) {
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.bindVertexArray(vao)
+      gl.activeTexture(gl.TEXTURE0)
+
+      const common = (p: Picture, at: (n: string) => WebGLUniformLocation | null) => {
+        const picW = p.h * p.ratio > p.w ? p.h * p.ratio : p.w // cover
+        const fx = p.w / picW
+        const fy = p.h / (picW / p.ratio)
+        gl.uniform2f(at('uRes'), W, H)
+        gl.uniform2f(at('uCentre'), p.x, p.y)
+        gl.uniform2f(at('uSize'), p.w, p.h)
+        gl.uniform2f(at('uTilt'), p.tiltX * Math.PI / 180, p.tiltY * Math.PI / 180)
+        gl.uniform4f(at('uCrop'), (1 - fx) * p.focus[0], (1 - fy) * p.focus[1], fx, fy)
+        gl.uniform1i(at('uPic'), 0)
+        gl.uniform1f(at('uCell'), cell)
+        gl.uniform1f(at('uDpr'), D)
+        gl.uniform1f(at('uAlpha'), p.opacity)
+        gl.uniform1i(at('uTrailN'), trail.count)
+        if (trail.count) gl.uniform4fv(at('uTrail'), trail.data, 0, trail.count * 4)
+      }
+
+      for (const p of pictures) {
+        gl.bindTexture(gl.TEXTURE_2D, p.texture)
+        if (p.fill < 1) {
+          const gw = Math.max(1, Math.floor(p.w / cell))
+          const gh = Math.max(1, Math.floor(p.h / cell))
+          gl.useProgram(grains.prog)
+          common(p, grains.at)
+          gl.uniform2i(grains.at('uGrid'), gw, gh)
+          gl.uniform1f(grains.at('uForm'), p.form)
+          const r = p.route
+          gl.uniform1i(grains.at('uRoute'), r.kind === 'ink' ? 0 : r.kind === 'frames' ? 1 : 2)
+          if (r.kind === 'frames') {
+            const [f, s] = r.frames
+            gl.uniform4fv(grains.at('uFrames'), [f.x, f.y, f.w, f.h, s.x, s.y, s.w, s.h])
+            gl.uniform2f(grains.at('uHold'), f.hold, s.hold)
+          } else if (r.kind === 'place') {
+            gl.uniform4f(grains.at('uOther'), r.x, r.y, r.w, r.h)
+          }
+          gl.uniform1f(grains.at('uTime'), time)
+          gl.drawArrays(gl.POINTS, 0, gw * gh)
+        }
+        if (p.fill > 0) {
+          gl.useProgram(pics.prog)
+          common(p, pics.at)
+          gl.uniform1f(pics.at('uPad'), 80)
+          gl.uniform1f(pics.at('uFill'), p.fill)
+          gl.uniform3f(pics.at('uShadow'), p.shadow.y, p.shadow.blur, p.shadow.a)
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        }
+      }
+    },
+    dispose() {
+      textures.forEach((t) => gl.deleteTexture(t))
+      gl.deleteProgram(grains.prog)
+      gl.deleteProgram(pics.prog)
+      gl.deleteVertexArray(vao)
+    },
+  }
+}
