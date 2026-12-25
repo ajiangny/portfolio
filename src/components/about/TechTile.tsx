@@ -70,6 +70,7 @@ export default function TechTile({ shown }: { shown: boolean }) {
             aria-label={LOGOS[id].label}
             data-big={i < BIG ? i : undefined}
             data-sfx
+            data-pulse // the background ripples (FluidGradient.tsx)
             data-cursor-pill="outline"
             onPointerEnter={(e) => { if (e.pointerType === 'mouse') enter(i) }}
             onFocus={(e) => { if (e.target.matches(':focus-visible')) enter(i) }}

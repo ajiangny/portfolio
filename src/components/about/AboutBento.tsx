@@ -32,7 +32,8 @@ import ClockTile from './ClockTile'
 import BioTile from './BioTile'
 import TechTile from './TechTile'
 import SocialTile from './SocialTile'
-import PhotoEdge from './PhotoEdge'
+import PhotoDither, { type Wiper } from './PhotoDither'
+import ProximityGlow from './ProximityGlow'
 import Dogs, { type Cue } from './Dogs'
 import { useTransitionContext } from '../../context/TransitionContext'
 import { BIO_PARAGRAPHS } from '../../data/aboutData'
@@ -167,9 +168,12 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
   const { phase } = useTransitionContext()
   const snug = useMediaQuery('(max-width: 1100px), (max-height: 780px)')
   const dogLayerRef = useRef<HTMLDivElement | null>(null)
+  const wiperRef = useRef<Wiper | null>(null)
+  const onBall = useCallback<Wiper['wipe']>((...way) => wiperRef.current?.wipe(...way), [])
   const dogFrames = useCallback(() => [
     ...(gridRef.current?.querySelectorAll<HTMLElement>('[data-frame], .ab-profile') ?? []),
   ], [])
+  const glowReady = useCallback(() => build.get() === 1 && progress.get() < 1, [build, progress])
   const dogCue = useCallback((): Cue => {
     const p = progress.get()
     const b = build.get()
@@ -243,11 +247,12 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
       </motion.div>
     </div>
 
-    {/* Over ArtWall (6), which draws the photo: its edge, and the dogs */}
+    {/* Over ArtWall (6), which draws the photo: its dither, and the dogs */}
     <div className="dog-layer" style={{ zIndex: 7 }}>
       <motion.div ref={dogLayerRef} className="dog-layer text-cream" style={{ y: panY }}>
-        <PhotoEdge src="/art/profile.webp" progress={progress} tileRef={profileTileRef} />
-        <Dogs frames={dogFrames} cue={dogCue} scale={isMobile ? 1.25 : snug ? 1.5 : 2} layerRef={dogLayerRef} />
+        <ProximityGlow within={gridRef} ready={glowReady} />
+        <PhotoDither ref={wiperRef} src="/art/profile.webp" progress={progress} tileRef={profileTileRef} />
+        <Dogs frames={dogFrames} cue={dogCue} scale={isMobile ? 1.25 : snug ? 1.5 : 2} layerRef={dogLayerRef} onBall={onBall} />
       </motion.div>
     </div>
     </>

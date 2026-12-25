@@ -126,12 +126,12 @@ export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
     <div className="ab-tile ab-tile-hover bonsai" data-now={`${year} ${total}`}>
       <div className="bonsai-head">
         <div>
-          <p className="ab-tagline-text bonsai-tagline" data-warp="type">{TAGLINE}</p>
+          <p className="ab-tagline-text bonsai-tagline" data-glow>{TAGLINE}</p>
           <p className="sr-only">
             {total.toLocaleString('en-US')} GitHub contributions in {year}: bonsai level {levelOf(total)} of {LEVEL_FROM.length}.
           </p>
           <div aria-hidden="true">
-            <span className="bonsai-count" data-warp="type" ref={countRef} />
+            <span className="bonsai-count" data-glow ref={countRef} />
             <span className="bonsai-caption">
               {month === null ? <>contributions<br />in {year}</> : <>in {MONTHS[month]}<br />level {level} tree</>}
             </span>

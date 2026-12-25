@@ -18,6 +18,7 @@ import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
+import { introOpened } from './introSignal'
 import { pulseSignal } from './pulseSignal'
 import { artCloseup } from './artCloseup'
 import { WORDS } from '../hero/wordmarkGlyphs'
@@ -37,13 +38,14 @@ export default function FluidGradient() {
     const canvas = canvasRef.current
     if (!canvas) return
     const scene = new FluidScene(canvas)
-    if (!scene.supported) { scene.dispose(); return } // CSS cream fallback
+    if (!scene.supported) { scene.dispose(); onReady(); return } // CSS cream fallback
     scene.setSimRes(isMobile ? SIM.RES_MOBILE : SIM.RES)
     scene.setDyeScale(isMobile ? GRADIENT.MOBILE_DYE_SCALE : 1)
 
     let w = 0
     let h = 0
     let rafId: number | null = null
+    let warm = false // prewarmed, and somebody can see it
     let lastDraw = 0
     const start = performance.now()
     const frameMs = isMobile ? GRADIENT.FRAME_MS_MOBILE : 0
@@ -206,11 +208,14 @@ export default function FluidGradient() {
     const words = [0, 1].map(() => ({ id: '', form: 0, top: 0, canvas: document.createElement('canvas') }))
     let nameForm = 1
     let wordWanted = ''
-    let wordShown = '' // '' = the name
+    let wordShown = '' // '' = the name, BETWEEN = nothing, while a slot clears
+    const BETWEEN = '-'
     let wordSince = 0
     let wordAt = 0
-    const WORD_DWELL = 80   // ms on an entry before the name lets go
-    const NAME_DWELL = 180  // ms off the nav before it returns, so crossing a gap does nothing
+    const LET_GO = 2.6      // times faster a word goes than comes, so it never lingers under the next
+    const WORD_DWELL = 40   // ms on an entry before the name lets go
+    const HURRY = 4         // times faster the fainter word goes when another is waiting for its slot
+    const HOME = 1.7        // times faster all of it goes once the pointer has left the nav: the name comes straight back
 
     function drawWord(slot: 0 | 1, id: string, name: SVGGElement, box: DOMRect) {
       const word = words[slot]
@@ -256,18 +261,25 @@ export default function FluidGradient() {
       }
       const want = hoverSignal.section > 0 && top > -h * 0.2 ? ORDER[hoverSignal.section] : ''
       if (want !== wordWanted) { wordWanted = want; wordSince = now }
-      if (wordWanted !== wordShown && now - wordSince > (wordWanted ? WORD_DWELL : NAME_DWELL)) {
+      if (wordWanted !== wordShown && (!wordWanted || now - wordSince > WORD_DWELL)) {
         if (!wordWanted || words.some((word) => word.id === wordWanted && word.form > 0)) wordShown = wordWanted
         else {
           const free = words.findIndex((word) => word.form === 0)
           if (free >= 0) { drawWord(free as 0 | 1, wordWanted, name, box); wordShown = wordWanted }
+          else wordShown = BETWEEN // both busy: what is up lets go at once
         }
       }
       if (nameForm === 1 && !wordShown) return
-      const step = dt / GRADIENT.MORPH_S
-      const move = (form: number, on: boolean) => Math.max(0, Math.min(1, form + (on ? step : -step * 1.25)))
+      const step = (dt / GRADIENT.MORPH_S) * (wordShown ? 1 : HOME)
+      const move = (form: number, on: boolean) => Math.max(0, Math.min(1, form + (on ? step : -step * LET_GO)))
       nameForm = move(nameForm, !wordShown)
-      for (const word of words) word.form = move(word.form, word.id === wordShown)
+      const faint = words[0].form < words[1].form ? 0 : 1
+      words.forEach((word, i) => {
+        word.form = move(word.form, !!wordShown && word.id === wordShown) // '' is the name, never an empty slot
+        if (wordShown === BETWEEN && i === faint) word.form = Math.max(0, word.form - step * HURRY)
+        // Forgotten once gone: with the same word in both, neither would ever come free.
+        if (!word.form) word.id = ''
+      })
       const shift = (i: number) => (words[i].top - box.top) / h
       scene.setMorph(nameForm, words[0].form, words[1].form, shift(0), shift(1))
     }
@@ -374,8 +386,14 @@ export default function FluidGradient() {
       scene.setArtForm(slots[0].form, slots[1].form)
     }
     function onClick(e: MouseEvent) {
-      if (reduceMotion || !(e.target instanceof Element) || e.target.closest('a, button, input, label, [role="button"], [role="dialog"], [data-loading]')) return
-      const at = { x: e.clientX / w, y: 1 - e.clientY / h }
+      if (reduceMotion || !(e.target instanceof Element)) return
+      // Controls keep still, but for those that ask for it.
+      const own = e.target.closest('[data-pulse]')
+      if (!own && e.target.closest('a, button, input, label, [role="button"], [role="dialog"], [data-loading]')) return
+      const box = own && e.detail === 0 ? own.getBoundingClientRect() : null // pressed with a key: from its middle
+      const at = box
+        ? { x: (box.left + box.width / 2) / w, y: 1 - (box.top + box.height / 2) / h }
+        : { x: e.clientX / w, y: 1 - e.clientY / h }
       pulse(at.x, at.y, 1)
       if (!artOn || sectionInView() !== 'hero' || artWanted !== artShown) return // one change at a time
       artFrom = at
@@ -464,14 +482,17 @@ export default function FluidGradient() {
       }).then(() => {
         if (disposed) return // unmounted mid-warm-up (StrictMode does this in dev)
         onReady()
-        rafId = requestAnimationFrame(draw)
+        void introOpened.then(() => {
+          warm = true
+          if (!disposed && !rafId && !document.hidden) rafId = requestAnimationFrame(draw)
+        })
       })
     }
 
     const onVisibility = () => {
       if (document.hidden) {
         if (rafId) { cancelAnimationFrame(rafId); rafId = null }
-      } else if (!rafId && !reduceMotion) {
+      } else if (!rafId && !reduceMotion && warm) {
         rafId = requestAnimationFrame(draw)
       }
     }

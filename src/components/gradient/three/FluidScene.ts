@@ -246,19 +246,27 @@ export class FluidScene {
   // is invisible, but the GPU headroom lets the CSS/JS animations stay smooth.
   prewarm({ steps, iters, palette }: PrewarmOptions): Promise<void> {
     if (!this.supported) return Promise.resolve()
-    const BATCH = 8                     // ~8 steps × ~17 draws ≈ 136 GPU calls/frame → smooth 60fps
+    // Steps a frame: few enough to leave the GPU room for the loading screen,
+    // fewer still while frames come late. Out of time, it is developed enough.
+    let batch = 4
+    const LIMIT_MS = 1600
+    const began = performance.now()
+    let last = began
     const warmIters = Math.max(4, Math.ceil(iters / 2))  // half the runtime Jacobi
     const pointer: PointerState = { x: -1, y: -1, dx: 0, dy: 0, down: false }
     let done = 0
 
     return new Promise((resolve) => {
       const tick = () => {
-        const end = Math.min(done + BATCH, steps)
+        const now = performance.now()
+        if (done) batch = now - last > 22 ? Math.max(1, batch - 1) : Math.min(5, batch + 1)
+        last = now
+        const end = Math.min(done + batch, steps)
         for (let i = done; i < end; i++) {
           this.sim.step({ pointer, ambient: true, time: i / 30, iters: warmIters, energy: palette.energy ?? 1 })
         }
         done = end
-        if (done < steps) {
+        if (done < steps && now - began < LIMIT_MS) {
           requestAnimationFrame(tick)
         } else {
           // Final composite with full-quality Jacobi on the last step so the

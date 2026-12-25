@@ -48,8 +48,8 @@ const ALWAYS: Record<PlaceId, Lines> = {
     coco: ['So many shiny logos!', 'I can code too! Woof world!', 'Which one makes the snacks?'],
   },
   bio: {
-    chanel: ['I am not mentioned here. Odd.', 'It says cooking. I am available.', 'Long read. I did it twice.'],
-    coco: ['Andrew cooks! I taste test!', 'So many words! Is my name there?', 'I helped write this! With my paws!'],
+    chanel: ['I am not mentioned here. Odd.', 'It says cooking. I am available.', 'Long read. I did it twice.', 'Hiking. I prefer to be carried.'],
+    coco: ['Andrew cooks! I taste test!', 'So many words! Is my name there?', 'I helped write this! With my paws!', 'We go hiking! I sniff every tree!'],
   },
   status: {
     chanel: ['My status? Unimpressed.', 'Status: lying down soon.'],

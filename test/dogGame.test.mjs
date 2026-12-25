@@ -89,3 +89,32 @@ test('put away, the dogs are free', () => {
   assert.ok(s.dogs.every((d) => !d.playing))
   assert.equal(s.ball.mode, 'none')
 })
+
+test('they throw further apart, over the photo too, and the ball gets there', () => {
+  const photo = BOXES[1]
+  let longest = 0
+  let over = 0
+  let games = 0
+  for (let seed = 1; seed < 25; seed++) {
+    const s = scene(world(), seed)
+    let was = 'none'
+    for (let t = 0; t < 180; t += 1 / 60) {
+      s.tick()
+      const { ball, dogs } = s
+      if (ball.mode === 'air' && was !== 'air') {
+        const long = Math.hypot(dogs[0].x - dogs[1].x, dogs[0].y - dogs[1].y)
+        assert.ok(long < TALL * 9.2, `${long}`)
+        longest = Math.max(longest, long)
+      }
+      if (was === 'air' && ball.mode === 'paw') assert.ok(Math.hypot(ball.px, ball.py) < 90, `caught from ${ball.px},${ball.py}`)
+      if (ball.mode === 'air' && ball.x > photo.x0 + 80 && ball.x < photo.x1 && ball.y > photo.top && ball.y < photo.bottom) over++
+      if (ball.mode === 'air') assert.ok(ball.y > 0, `off the top: ${ball.y}`)
+      if (was !== 'none' && ball.mode === 'none') games++
+      was = ball.mode
+    }
+  }
+  assert.ok(longest > TALL * 5, `longest ${longest}`)
+  assert.ok(over > 1200, `over the photo ${over}`)
+  assert.ok(games > 20, `games ended ${games}`)
+  console.log(`# longest ${Math.round(longest)} px, ${(over / 60).toFixed(0)} s over the photo in ${24 * 3} min, ${games} games`)
+})

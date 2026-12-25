@@ -87,26 +87,19 @@ export default function SiteHeader() {
     const paint = (canvas: number[] | null) => {
       const els = parts()
       const nexts: [HTMLElement, Tone, Tone][] = []
-      // The opened list has its own plate: it follows the section and whatever
-      // passes under it, as one, and ignores the ink the cursor stirs up.
-      const inList = els.map((el) => header.dataset.plates === 'list' && el.matches('.wall-nav-link'))
       // 0 (dark) … 1 (light) behind each entry.
       const behind = els.map((el, i) => {
         const r = el.getBoundingClientRect()
         const over = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
           .map((e) => e.closest<HTMLElement>('[data-nav-tone]')).find(Boolean)
-        const tone = over?.dataset.navTone ?? (canvas && !inList[i] ? null : paletteTone(section.id))
+        el.toggleAttribute('data-over', !!over)
+        const tone = over?.dataset.navTone ?? (canvas ? null : paletteTone(section.id))
         return tone ? Number(tone === 'light') : canvas![i]
       })
-      const shared = behind.filter((_, i) => inList[i])
-      const mean = shared.reduce((a, b) => a + b, 0) / (shared.length || 1)
-      // It opens in the tone its caption already has: entries still sliding
-      // out are not yet over what they will end up covering.
-      const caption = els.find((el, i) => inList[i] && el.ariaCurrent === 'true')
       for (const [i, el] of els.entries()) {
-        const was = (inList[i] && caption ? caption : el).dataset.tone as Tone
+        const was = el.dataset.tone as Tone
         // Two thresholds, so an entry on a mid-grey does not flicker.
-        const seen: Tone = (inList[i] ? mean : behind[i]) > (was === 'light' ? 0.42 : 0.5) ? 'light' : 'dark'
+        const seen: Tone = behind[i] > (was === 'light' ? 0.42 : 0.5) ? 'light' : 'dark'
         nexts.push([el, was, seen])
       }
       for (const [el, was, seen] of nexts) {
@@ -189,7 +182,7 @@ export default function SiteHeader() {
   return (
     // Full-width, pointer-events-none strip so the fixed header never blocks
     // clicks across the top of the page; only the entries are interactive.
-    <header ref={headerRef} className="wall-nav" data-plates={index === 0 ? undefined : isMobile ? 'all' : expanded ? 'list' : undefined}>
+    <header ref={headerRef} className="wall-nav" data-plates={index > 0 && isMobile ? '' : undefined}>
       <button
         type="button"
         className="wall-nav-logo"
@@ -241,7 +234,7 @@ export default function SiteHeader() {
                     data-tone="light"
                     data-dim={lit === null || lit === s.id ? undefined : ''}
                     aria-current={s.id === section.id ? 'true' : undefined}
-                    data-cursor-pill
+                    data-cursor-pill="" // not bare: React would make that "true"
                     onClick={(e) => go(s.id, e)}
                     onMouseEnter={() => onEnter(s.id, i)}
                     onMouseLeave={onLeave}

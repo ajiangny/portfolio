@@ -64,6 +64,21 @@ test('fed, it goes for the food and eats all of it, at either end of a frame', (
   }
 })
 
+test('both fed, one just after the other, both finish', () => {
+  for (const gap of [0, 40, 150]) for (let seed = 1; seed < 8; seed++) {
+    const s = scene(seed)
+    const foods = [F.makeFood(), F.makeFood()]
+    const done = [false, false]
+    for (let t = 0; t < 900; t++) {
+      for (const who of [0, 1]) if (t === who * gap) { B.attend(s.dogs[who]); F.serve(foods[who], s.dogs, w, who, 20, s.rng) }
+      s.step()
+      foods.forEach((f, i) => { if (F.stepFood(f, s.dogs, w, 20, MOUTHS, 1 / 60)) done[i] = true })
+    }
+    assert.deepEqual(done, [true, true], `gap ${gap} seed ${seed}`)
+    assert.ok(s.dogs.every((d) => !d.busy))
+  }
+})
+
 test('picked up while eating, it drops the food', () => {
   const s = scene()
   const f = F.makeFood()

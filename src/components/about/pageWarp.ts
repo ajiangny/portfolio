@@ -1,10 +1,9 @@
 // pageWarp.ts — lets the About page itself bend under the cursor
 //
 // While the cursor's trail is near one, ArtWall's canvas draws a tile's outline
-// or something on the page (`data-warp`) in place of the element, which is
-// hidden for that moment: a canvas of dither dots ("dots"), another canvas
-// ("bend"), or lettering ("type"), which stays where it is and only loosens
-// into dither dots. Small text and icons are never touched.
+// or a canvas on the page (`data-warp`) in place of the element, which is hidden
+// for that moment: one of dither dots ("dots") or any other ("bend"). Lettering
+// is never touched; it glows instead (ProximityGlow.tsx).
 import type { Outline, Picture, Trail, WallScene } from './wallScene'
 
 const REACH = 140 // px from the trail at which its pull has faded to nothing
@@ -30,52 +29,6 @@ function snapped(r: DOMRect, top: number) {
   const [x0, y0, x1, y1] = [px(r.left), px(r.top), px(r.right), px(r.bottom)]
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - top, w: x1 - x0, h: y1 - y0 }
 }
-/** The element's box, and its letters where they run past it. */
-function reachOf(el: HTMLElement, box: DOMRect) {
-  if (el instanceof HTMLCanvasElement) return box
-  const range = document.createRange()
-  range.selectNodeContents(el)
-  const t = range.getBoundingClientRect()
-  if (!t.width) return box
-  const left = Math.min(box.left, t.left)
-  const top = Math.min(box.top, t.top)
-  return new DOMRect(left, top, Math.max(box.right, t.right) - left, Math.max(box.bottom, t.bottom) - top)
-}
-const BLEED = 12 // px round an element's box, for letters that reach out of it
-
-const keyOf = (el: HTMLElement, r: DOMRect) => `${el.textContent}|${r.width}|${r.height}|${window.devicePixelRatio}`
-
-/** The element's text as the page sets it, each letter where the page has it.
- *  False if the canvas can't get the same figures; then it's best left alone. */
-function setType(el: HTMLElement, box: DOMRect, canvas: HTMLCanvasElement) {
-  const dpr = window.devicePixelRatio || 1
-  const px = (v: number) => Math.round(v * dpr)
-  const left = px(box.left) - BLEED * dpr
-  const top = px(box.top) - BLEED * dpr
-  canvas.width = px(box.right) - px(box.left) + 2 * BLEED * dpr
-  canvas.height = px(box.bottom) - px(box.top) + 2 * BLEED * dpr
-  const ctx = canvas.getContext('2d')
-  const node = el.firstChild
-  if (!ctx || !(node instanceof Text)) return false
-  const css = getComputedStyle(el)
-  // A canvas only takes tabular figures from its own style, and only while in the page.
-  canvas.style.cssText = `position:fixed;visibility:hidden;font-variant-numeric:${css.fontVariantNumeric}`
-  document.body.append(canvas)
-  ctx.font = `${css.fontStyle} ${css.fontWeight} ${parseFloat(css.fontSize) * dpr}px ${css.fontFamily}`
-  ctx.fillStyle = css.color
-  const ascent = Math.round(ctx.measureText('A').fontBoundingBoxAscent)
-  const range = document.createRange()
-  let off = 0
-  for (let i = 0; i < node.length; i++) {
-    range.setStart(node, i)
-    range.setEnd(node, i + 1)
-    const r = range.getBoundingClientRect()
-    off += r.width * dpr - ctx.measureText(node.data[i]).width
-    ctx.fillText(node.data[i], r.left * dpr - left, px(r.top) + ascent - top)
-  }
-  canvas.remove()
-  return css.fontVariantNumeric === 'normal' || Math.abs(off) < box.height * dpr * 0.05
-}
 const alphaOf = (name: string) => Number(getComputedStyle(document.documentElement).getPropertyValue(name).match(/\/\s*([\d.]+)/)?.[1] ?? 0.16)
 
 export function createPageWarp(root: HTMLElement, scene: WallScene) {
@@ -84,7 +37,6 @@ export function createPageWarp(root: HTMLElement, scene: WallScene) {
   const hover = alphaOf('--panel-line-hover')
   const taken = new Set<HTMLElement>()
   const textures = new Map<HTMLElement, WebGLTexture>()
-  const sheets = new Map<HTMLElement, { key: string; canvas: HTMLCanvasElement; ok: boolean }>()
 
   const take = (el: HTMLElement) => {
     if (taken.has(el)) return
@@ -108,31 +60,15 @@ export function createPageWarp(root: HTMLElement, scene: WallScene) {
   }
 
   const pictureOf = (el: HTMLElement, r: DOMRect, top: number): Picture | null => {
-    let texture: WebGLTexture | null
-    let box = snapped(r, top)
-    if (el instanceof HTMLCanvasElement) {
-      if (!el.width) return null
-      texture = upload(el, el)
-    } else {
-      const sheet = sheets.get(el)
-      const key = keyOf(el, r)
-      if (sheet?.key !== key) {
-        const canvas = sheet?.canvas ?? document.createElement('canvas')
-        const ok = setType(el, r, canvas)
-        sheets.set(el, { key, canvas, ok })
-        if (ok) upload(el, canvas)
-      }
-      if (!sheets.get(el)?.ok) return null
-      texture = textures.get(el) ?? null
-      box = { ...box, w: box.w + 2 * BLEED, h: box.h + 2 * BLEED }
-    }
+    if (!(el instanceof HTMLCanvasElement) || !el.width) return null
+    const texture = upload(el, el)
+    const box = snapped(r, top)
     return texture && {
       texture, ratio: box.w / box.h, focus: [0.5, 0.5],
       ...box,
       tiltX: 0, tiltY: 0, opacity: 1, form: 1, fill: 1,
       route: { kind: 'ink' }, shadow: { y: 0, blur: 1, a: 0 },
       onPage: el.dataset.warp === 'dots' ? 'dots' : 'whole',
-      loose: el.dataset.warp === 'type' ? Math.min(0.55, Math.max(0.28, r.height / 90)) : 0, // small lettering has to stay readable
     }
   }
 
@@ -147,7 +83,7 @@ export function createPageWarp(root: HTMLElement, scene: WallScene) {
       }
       // Measure everything first, then change it.
       const found = [...tiles, ...root.querySelectorAll<HTMLElement>('[data-warp]')]
-        .map((el) => ({ el, r: isTile(el) ? el.getBoundingClientRect() : reachOf(el, el.getBoundingClientRect()), hot: el.matches(':hover') }))
+        .map((el) => ({ el, r: el.getBoundingClientRect(), hot: el.matches(':hover') }))
       const kept = new Set<HTMLElement>()
       for (const { el, r, hot } of found) {
         const pic = !isTile(el)

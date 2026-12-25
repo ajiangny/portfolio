@@ -23,12 +23,12 @@ Everything global is mounted once in `App.tsx`:
 | --- | --- | --- |
 | Smooth scroll | `hooks/useLenis.ts`, `context/LenisContext.ts` | One Lenis instance driven by rAF; a context ref (`useLenisContext()`) lets sections read `lenis.scroll`, listen to scroll events, `scrollTo()`, and `stop()/start()` (lightbox). Reduced motion keeps Lenis (sections depend on its events) but disables smoothing. |
 | Section registry | `config/sections.ts` | **Single source of truth** for section ids, nav labels, theme colours, and landing offsets. Header + Contact both navigate through `goToSection()`. |
-| Loading gate | `context/LoadingContext.ts`, `components/LoadingScreen.tsx` | `App.tsx` gates on two signals — `document.fonts.ready` and the fluid gradient's `onReady` callback (fired after `FluidScene.prewarm()`, or immediately under reduced motion). Below-fold sections (About/Projects/Gallery/Contact) don't mount until both fire, so their layout cost doesn't compete with the WebGL prewarm; `LoadingScreen` covers the page meanwhile: the monogram gathers out of dither grains (`logoGrains.ts`), then the cover fades into the page, which stays unscrollable until it is gone. |
+| Loading screen | `index.html`, `public/intro.js`, `components/LoadingScreen.tsx`, `App.tsx`, `gradient/introSignal.ts` | The cover is plain markup, and `intro.js` draws its logo out of dither grains in a worker (OffscreenCanvas; on the page where there is none), so it is up before the site's script and nothing the site does can hold it up. `App.tsx` waits for the fonts and the fluid gradient's `onReady` (after `FluidScene.prewarm()`), mounts the sections below one at a time, then waits for frames to run on time. `LoadingScreen` then lets the logo finish and fades the cover; the background only starts drawing at that point (`introOpened`). Reduced motion: a still logo |
 | Page transition | `context/TransitionProvider.tsx`, `context/TransitionContext.ts`, `components/PageTransition.tsx`, `components/rippleVeil.ts` | `navigate(href, opts, color, origin)` spreads a dithered ripple in the section's colour from the click, jumps with Lenis once it reports full cover, then opens a second ripple from the same point. The wordmark bends just ahead of it (`gradient/pulseSignal.ts`). No re-entry mid-transition. Reduced motion or no WebGL: a plain fade. |
 | Title morph | `WORDS` in `hero/wordmarkGlyphs.ts`, `updateWords()` in `FluidGradient.tsx`, `inkType` in `three/shaders.ts` | Over the hero, hovering a nav entry thins the name into ink and dither cells that gather into that section's name; leaving brings the name back. The DOM title stays "Andrew Jiang". `MORPH_S` in `gradientConfig.ts`. |
 | Pulse | `pulseAt` in `three/shaders.ts`, `pulse()` in `FluidGradient.tsx` | A ripple that bends and fringes the wordmark, liquid and artwork: in full from a click on empty ground, faintly from the centre when the artwork changes over the hero by itself. `PULSE_*` in `gradientConfig.ts`. |
 | Artwork in the background | `data/sectionArt.ts`, `gradient/artCloseup.ts`, `artTone` in `three/shaders.ts` | The dither gathers into a close-up chosen per section, or for the nav entry under the pointer. The hero opens clean for `ART_FIRST_S` (or until a click), then draws from `HERO_ART` at random every `ART_HOLD_S` or on a click, spreading from it. Off with reduced motion; strength and timing are `ART_*` in `gradientConfig.ts`. |
-| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (ProjectCard). Solid plates sit behind the opened list and the phone entries past Hero. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
+| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (ProjectCard). Nothing sits behind the type on desktop (a halo of the ground's tone, stronger over `data-nav-tone` content); phone entries get small solid plates past Hero. The entry the cursor's pill is under carries `data-inked` (`Cursor.tsx`), which turns its type over. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
 | Sound effects | `style/sfx.ts`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the nav panel and page transition. OFF until the visitor turns them on in Settings in the nav; choice persists in localStorage. Hooked in SiteHeader, PageTransition. |
 | Music + volume | `style/music.ts`, `components/style/SettingsPanel.tsx`, `public/audio/bgm.mp3` | One switch, Sound, covers everything: the site's track, the Spotify player and the effects. Under it are two remembered volumes: Music (`musicVolume`, 25% until the visitor changes it: the site's track and the Spotify player alike, and the same value as the slider on the player; `LEVEL` / `CLIP_LEVEL` keep the two equally loud) and Effects (`sfx.setVolume`). The site track (128 kbps, looped with a faded seam) fades with Web Audio gain; it steps aside while the player plays (`duck`) and while the tab is hidden. Sound off pauses the player, sound on resumes it. Pressing play with the sound off turns it on for this visit, for the player only (`soundForPlayer`): the site track stays out until the visitor flips the switch. |
 | Spotify playback | `components/about/previewPlayer.ts`, `spotifySdk.ts`, `spotifyAuth.ts`, `SpotifyPrompt.tsx`, `public/spotify-callback.html`, `api/spotify-client.ts` | Three players behind one interface. Usual: the 30-second clips from `/api/playlist`, played on the page (volume, fades). "Log in with Premium" (the first play asks; also Full songs in Settings, shown when a Client ID is set) runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed) and switches to the Web Playback SDK; not Premium / not allowlisted / revoked goes back to the clips with a notice. Spotify's hidden embed is left for a login on spotify.com when there is no Client ID, and for when a clip is missing or refused; it has no volume, so the slider hides. `onLinkChange` keeps Settings and the card in step. |
@@ -152,13 +152,14 @@ The wall is one WebGL2 canvas (`wallScene.ts`), fixed to the screen until About
 pins; layout and timing are in `wallLayout.ts`. A mouse drags the pictures like
 wet ink with red/cyan fringes: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
 and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
-its tile; phones hand over to the tile's `<img>`. The photo's edge there stays in
-grains until the cursor is on it (`PhotoEdge.tsx`, `edgeDots.ts`: a 2D canvas over this one). The rest of the finished page
+its tile; phones hand over to the tile's `<img>`. There the photo is hidden in
+its own 1-bit dots, which the cursor pushes aside (all of them right out of it,
+once `ENOUGH` are); they hover there and slowly drift home (`PhotoDither.tsx`, `photoDots.ts`: a 2D canvas over this one). The rest of the finished page
 bends too (`pageWarp.ts`): while the cursor's trail is near, the canvas draws the
 tiles' outlines and the `data-warp` elements and hides the page's own for that
-moment. The tree (`dots`) and the record (`bend`) bend; the large lettering
-(`type`: tagline, count, clock, status, song title) stays put and loosens into
-dither dots. Small text and icons are left alone. The canvas only redraws when something changes. Reduced motion or no
+moment. The tree (`dots`) and the record (`bend`) bend. The large lettering
+(`data-glow`: tagline, count, clock, status, song title) stays put and glows round the
+cursor instead (`ProximityGlow.tsx`). Small text and icons are left alone. The canvas only redraws when something changes. Reduced motion or no
 WebGL2: `GridMontage`, the same layout as plain images that fade.
 
 Bento tiles: **BonsaiTile** (GitHub contributions as a dithered tree: six
@@ -167,12 +168,13 @@ in the background's 2px Bayer dither by `bonsaiTree.ts`; grows month by month wh
 picked; numbers from `/api/contributions`) with the tagline · **ClockTile** (New York time and month, `newYork.ts`;
 `clockFace.ts` draws the time and dithers what changes, in Square Sans Serif 7 by Style-7,
 outlined to `clockGlyphs.ts` by `node scripts/build-clock-glyphs.mjs <font.ttf>`; the font file
-stays out of the repo; `/api/weather` for the temperature) · profile photo ·
+stays out of the repo; `/api/weather` for the weather, its icons in `weatherGlyphs.ts`) · profile photo ·
 **TechTile** (three large cells that change among twelve small ones; logos from
-`data/logos.ts` drawn and dissolved by `ditherIcon.ts`) ·
-**BioTile** (writes itself in dither, glides up as it goes and back to the top; stops for good once scrolled) · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
+`data/logos.ts` drawn and dissolved by `ditherIcon.ts`; `data-pulse` lets a click on one ripple the background, which other controls don't) ·
+**BioTile** (writes itself in dither, glides up as it goes and back to the top; stops for good once scrolled;
+`*marked*` words in `aboutData.ts` glow, `bioMarks.ts`, and the cursor melts into a pill round them) · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
-`/api/track`; `vinyl.ts` draws the record, which turns while playing and can be
+`/api/track`; `vinyl.ts` draws the record, a picture disc of the cover that glows while playing or hovered (the cursor's ring round it stays while playing, and `Cursor.tsx` takes it over when near: `data-ringed`, `data-held`), turns while playing and can be
 dragged round to seek; `PlayerSlider.tsx` is its bars) ·
 **SocialTile** (resume and socials, four alike). Layout is pure CSS grid (`.about-bento` in index.css) with
 desktop / portrait-tablet / mobile template variants; on mobile the
@@ -192,12 +194,16 @@ right, feet on the lowest row; sizes in `DOGS` in `Dogs.tsx`.
 Left alone they nap (sooner when the visitor is still), dance while `isMusicOn()`
 (`style/music.ts`) and play catch: `dogGame.ts` moves the ball and tells both dogs what
 to do while `playing` is set (tests in `test/dogGame.test.mjs`), `dogBall.ts` draws it as a dithered ball made of loose dots.
+They throw between frames too, up to `FAR`, and the one to
+catch may go further off first (`goLong`); a ball over the photo pushes its dots too (`onBall`).
 A ball nobody wants crumbles after `LIE_S`.
 Clicking a dog makes it wait (`attend`, `busy`) and pulls its name apart into three
 bubbles (`dogBubble.ts`, real buttons in the dogs' layer): **Play** brings the ball
 (`summon`), **Feed** drops something to eat (`dogFood.ts` moves it, `dogDish.ts` draws
 it, art in `public/animation/dog-food.png`), **Talk** says something about right now
-(`dogThoughts.ts`: weather from `weather.ts`, hour, music, last meal). They also comment on
+(`dogThoughts.ts`: weather from `weather.ts`, hour, music, last meal). They look forward to
+holidays (`holidays.ts`, `dogHolidays.ts`), dance on the day, and remark on one pointed at in the
+calendar (the `POINTED` event). They also comment on
 what they ate, and every so often one remarks on something by itself (`remark` in
 `Dogs.tsx`) and the other may answer; half of those are about the frame it is in
 (`dogPlaces.ts`, from what the tile has in `data-now`), as is the first after being put
@@ -292,7 +298,7 @@ full-screen menu that showed those figures was removed on Dec 25, 2026.
    and map the label → filename there. Prefer a one-colour [Simple Icons](https://simpleicons.org)
    path in the brand colour; for marks Simple Icons doesn't carry (Adobe,
    Flet), copy the blocky lettered box of `photoshop.svg`. Badges hop and tilt
-   on hover and tick via `data-sfx`.
+   on hover and tick via `data-sfx` (whatever the cursor melts into ticks by itself: `HOVER_SFX` in `sfx.ts`).
 4. Order in the array = order on the page. Keep the GitHub CTA card last.
 
 ### Add artwork to the Gallery

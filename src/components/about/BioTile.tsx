@@ -5,19 +5,21 @@
  * writing edge runs along each line in turn: ahead of it the faint text, behind
  * it the finished text, and at it the letters form out of the site's dots with
  * red and cyan parting. Only that line is on a canvas; the rest is real text.
+ * Once a line is written, its marked words (bioMarks.ts) light up.
  *
  * As the edge nears the bottom the text glides up under it, and once all is
  * written it glides back to the first line. Any scrolling, touch or key in the
  * tile ends the gliding for good.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { bayer, BONE, DOT } from '../style/dither'
+import { piecesOf, readMarks } from './bioMarks'
 
 const SPEED = 460        // px of line a second
 const EDGE = 90          // px over which letters form
 const SPLIT = 3          // px red and cyan part by, at the start of the edge
-const FULL = 0.78        // opacity of written text
+const FULL = 0.72        // opacity of written text
 const GHOST = 0.15       // …and of the text still to come
 const REST_MS = 1500     // at the end, before gliding back
 
@@ -51,7 +53,9 @@ function readLines(box: HTMLElement, paras: HTMLElement[]): Line[] {
   return lines
 }
 
-export default function BioTile({ paragraphs, active }: { paragraphs: string[]; active: boolean }) {
+export default function BioTile({ paragraphs: source, active }: { paragraphs: string[]; active: boolean }) {
+  const marked = useMemo(() => source.map(readMarks), [source])
+  const paragraphs = useMemo(() => marked.map((m) => m.text), [marked])
   const still = !!useReducedMotion()
   const boxRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -87,6 +91,23 @@ export default function BioTile({ paragraphs, active }: { paragraphs: string[]; 
     let hands = false // the visitor has taken over the scrolling
     let sheet: { alpha: Uint8ClampedArray; image: ImageData; w: number; h: number; dpr: number } | null = null
 
+    const inked = paras.map(() => 0) // how much of each has lit up
+    /** The written part, in pieces. Only what is new is added, so none lights up twice and the cursor keeps its word. */
+    const write = (into: HTMLElement, p: number, end: number) => {
+      let have = into.textContent!.length
+      if (have > end) { into.textContent = ''; have = 0 }
+      const breaks = lines.filter((l) => l.p === p).map((l) => l.from)
+      into.append(...piecesOf(marked[p], end, breaks).filter((piece) => piece.from >= have).map((piece) => {
+        if (!piece.marked) return document.createTextNode(piece.text)
+        const mark = document.createElement('mark')
+        mark.textContent = piece.text
+        mark.dataset.cursorPill = 'word'
+        if (piece.from >= inked[p]) mark.className = 'fresh'
+        return mark
+      }))
+      inked[p] = Math.max(inked[p], end)
+    }
+
     /** Give each paragraph's three stretches (written, being written, to come) their ink. */
     const paint = () => {
       paras.forEach((para, p) => {
@@ -95,7 +116,9 @@ export default function BioTile({ paragraphs, active }: { paragraphs: string[]; 
         const text = paragraphs[p]
         const [a, b] = !line || p < line.p ? [text.length, text.length] : p > line.p ? [0, 0] : [line.from, line.to]
         ;[text.slice(0, a), text.slice(a, b), text.slice(b)].forEach((t, i) => {
-          if (parts[i].textContent !== t) parts[i].textContent = t
+          if (parts[i].textContent === t) return
+          if (i) parts[i].textContent = t
+          else write(parts[i], p, a)
         })
       })
     }
@@ -126,6 +149,7 @@ export default function BioTile({ paragraphs, active }: { paragraphs: string[]; 
       const alpha = new Uint8ClampedArray(w * h)
       for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3]
       sheet = { alpha, image: ctx.createImageData(w, h), w, h, dpr }
+      draw() // at once, or the line just read flashes at full strength
     }
 
     const draw = () => {
@@ -231,12 +255,16 @@ export default function BioTile({ paragraphs, active }: { paragraphs: string[]; 
       canvas.style.visibility = 'hidden'
       paras.forEach((para, p) => { para.textContent = paragraphs[p] })
     }
-  }, [active, still, paragraphs])
+  }, [active, still, paragraphs, marked])
 
   return (
     <div className="ab-tile ab-tile-hover bio">
       <div ref={boxRef} data-lenis-prevent className="bio-text" tabIndex={0} role="region" aria-label="About Andrew">
-        {paragraphs.map((text) => <p key={text} style={{ color: ink(still ? FULL : GHOST) }}>{text}</p>)}
+        {marked.map((m) => (
+          <p key={`${still}${m.text}`} style={{ color: ink(still ? FULL : GHOST) }}>
+            {still ? piecesOf(m).map((x) => (x.marked ? <mark key={x.from} data-cursor-pill="word">{x.text}</mark> : x.text)) : m.text}
+          </p>
+        ))}
         <canvas ref={canvasRef} aria-hidden="true" />
       </div>
     </div>

@@ -4,8 +4,10 @@
 // last meal, the other dog) or nothing much. Chanel is unimpressed; Coco isn't.
 // Letters, digits and plain punctuation only: every character is spoken.
 
+import { wordsOn } from './dogHolidays.ts'
 import { remarksOn, type Place } from './dogPlaces.ts'
 import type { FoodName } from './dogFood'
+import type { Occasion } from './holidays'
 import type { Weather } from './weather'
 
 export type Speaker = 'chanel' | 'coco'
@@ -20,6 +22,8 @@ export interface Mood {
   ate: { food: string; ago: number } | null
   /** The other one is asleep. */
   alone: boolean
+  /** A holiday, today or soon. */
+  holiday?: Occasion | null
   /** Where it is standing. */
   place?: Place | null
 }
@@ -159,6 +163,7 @@ export function thoughts(who: Speaker, m: Mood): string[][] {
   return [
     ...(m.weather ? [[...(m.weather.sky ? SKY[m.weather.sky][who] : []), ...warmth(m.weather.f)[who]]] : []),
     time(m.hour)[who],
+    ...(m.holiday ? [wordsOn(who, m.holiday)] : []),
     full ? fed(m.ate!.food)[who] : HUNGRY[who],
     (m.music ? SONG : SILENCE)[who],
     (m.alone ? FRIEND_ASLEEP : FRIEND)[who],
@@ -182,5 +187,7 @@ export function think(who: Speaker, m: Mood, lately: string[], rng: Rng, here = 
   return oneOf(fresh && (here || rng() < 0.5) ? local : thoughts(who, m), lately, rng)
 }
 export const reply = (who: Speaker, lately: string[], rng: Rng) => oneOf([REPLY[who]], lately, rng)
+/** Of a holiday, today's or one pointed at. */
+export const cheer = (who: Speaker, h: Occasion, lately: string[], rng: Rng) => oneOf([wordsOn(who, h)], lately, rng)
 /** What it thought of what it has just eaten. */
 export const taste = (who: Speaker, food: FoodName, lately: string[], rng: Rng) => oneOf([TASTE[food][who]], lately, rng)

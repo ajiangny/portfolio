@@ -159,7 +159,6 @@ uniform float uFill;    // 0 grains only .. 1 the whole picture
 uniform float uAlpha;
 uniform vec3 uShadow;   // y offset, blur, alpha
 uniform float uDots;    // 1: the picture is dither dots itself, and they stay on its grid
-uniform float uLoose;   // above 0: stays put, but up to this share of it goes out in dither dots
 uniform float uCoarse;  // 1: breaks into dither where it bends hardest
 uniform float uEdge;    // 1: a hairline of ink around the print
 in vec2 vLocal;
@@ -189,13 +188,6 @@ void main() {
     coarse = 0.0;
   }
 
-  float gone = 0.0;
-  if (uLoose > 0.0) {
-    gone = step(t, smoothstep(0.02, 0.5, bend) * uLoose);
-    d = vec2(0.0);
-    l = vLocal;
-  }
-
   vec2 s = d * ${WARP.SPLIT.toFixed(2)};
   vec4 r = pic(l - s), g = pic(l), b = pic(l + s);
   if (uCoarse < 0.5) g = b; // red against cyan, as the dots themselves split
@@ -212,7 +204,6 @@ void main() {
   // The picture fills in cell by cell, in its own grid.
   vec2 own = floor((l + uSize * 0.5) / uCell);
   float on = step(mix(bayer8(own), hash(own), 0.6) + 0.001, uFill);
-  on *= 1.0 - gone;
   col *= on; a *= on;
 
   vec2 q = abs(vLocal - vec2(0.0, uShadow.x)) - uSize * 0.5;
@@ -280,8 +271,6 @@ export interface Picture {
   /** Part of the page, not a print: `dots` for one already in dither dots,
    *  `whole` for one that never breaks into them. */
   onPage?: 'whole' | 'dots'
-  /** Doesn't bend: up to this share of it goes out in dither dots instead. */
-  loose?: number
 }
 
 export interface Trail { data: Float32Array; count: number }
@@ -427,7 +416,6 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           gl.uniform1f(pics.at('uFill'), p.fill)
           gl.uniform3f(pics.at('uShadow'), p.shadow.y, p.shadow.blur, p.shadow.a)
           gl.uniform1f(pics.at('uDots'), p.onPage === 'dots' ? 1 : 0)
-          gl.uniform1f(pics.at('uLoose'), p.loose ?? 0)
           gl.uniform1f(pics.at('uCoarse'), p.onPage ? 0 : 1)
           gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : 1)
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)

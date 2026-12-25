@@ -9,11 +9,11 @@
  *   • TransitionProvider — blur/ink-dissolve page-transition state
  *   • LoadingContext — signals the loading screen when the gradient is warm
  *
- * Below-fold sections are deferred until the loading screen dismisses so
- * their heavy mount cost (580vh About, Gallery pieces, API calls) doesn't
- * compete with the WebGL prewarm for main-thread time.
+ * Below-fold sections are heavy to mount (580vh About, Gallery pieces, API
+ * calls), so they come one at a time behind the loading screen, after the
+ * WebGL prewarm. It lifts once they are all in and frames run on time again.
  */
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, startTransition } from 'react'
 import { MotionConfig } from 'framer-motion'
 import useLenis from './hooks/useLenis'
 import { LenisContext } from './context/LenisContext'
@@ -27,10 +27,16 @@ import Projects from './components/Projects'
 import Gallery from './components/Gallery'
 import Contact from './components/Contact'
 import FluidGradient from './components/gradient/FluidGradient'
+import { openIntro } from './components/gradient/introSignal'
 import SiteHeader from './components/SiteHeader'
 import Cursor from './components/Cursor'
 import { installHoverSfx } from './style/sfx'
 import { installMusic } from './style/music'
+
+const SECTIONS_BELOW = [About, Projects, Gallery, Contact]
+const FONTS_LIMIT_MS = 3000 // a font host this slow is not waited for
+const CALM_MS = 28       // a frame this short: the page has caught up
+const CALM_LIMIT_MS = 1200 // …or it is let in regardless
 
 function App() {
   const lenisRef = useLenis()
@@ -40,7 +46,14 @@ function App() {
   const [gradientReady, setGradientReady] = useState(false)
 
   useEffect(() => {
-    document.fonts.ready.then(() => setFontsReady(true))
+    // The stylesheet loads without holding the page up (index.html); its fonts come after it.
+    const sheet = document.querySelector<HTMLLinkElement>('link[data-fonts]')
+    const done = () => { void document.fonts.ready.then(() => setFontsReady(true)) }
+    if (!sheet || sheet.media === 'all') { done(); return }
+    sheet.addEventListener('load', done)
+    sheet.addEventListener('error', done)
+    const late = setTimeout(() => setFontsReady(true), FONTS_LIMIT_MS)
+    return () => { clearTimeout(late); sheet.removeEventListener('load', done); sheet.removeEventListener('error', done) }
   }, [])
 
   // Hover ticks for every opted-in surface (About tiles, project cards,
@@ -50,11 +63,31 @@ function App() {
   useEffect(() => installMusic(), [])
 
   const onGradientReady = useCallback(() => setGradientReady(true), [])
-  // Once true, never false again (both inputs only ever set true). Heavy
-  // below-fold sections mount the moment this flips — the 800ms dissolve-out
-  // gives them time to render before the veil clears, and their layout cost
-  // no longer blocks the prewarm animation.
   const siteReady = fontsReady && gradientReady
+
+  // ---- The sections below, one per breath ----
+  const [mounted, setMounted] = useState(0)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!siteReady) return
+    if (mounted < SECTIONS_BELOW.length) {
+      const id = setTimeout(() => startTransition(() => setMounted(mounted + 1)), 30)
+      return () => clearTimeout(id)
+    }
+    let raf = 0
+    let calm = 0
+    let last = performance.now()
+    const began = last
+    const watch = () => {
+      const now = performance.now()
+      calm = now - last < CALM_MS ? calm + 1 : 0
+      last = now
+      if (calm > 4 || now - began > CALM_LIMIT_MS) setSettled(true)
+      else raf = requestAnimationFrame(watch)
+    }
+    raf = requestAnimationFrame(watch)
+    return () => cancelAnimationFrame(raf)
+  }, [siteReady, mounted])
 
   return (
     <LenisContext.Provider value={lenisRef}>
@@ -68,17 +101,10 @@ function App() {
             <Cursor />
             <SiteHeader />
             <PageTransition />
-            <LoadingScreen ready={siteReady} />
+            <LoadingScreen ready={settled} onOpen={openIntro} />
             <main>
               <Hero />
-              {siteReady && (
-                <>
-                  <About />
-                  <Projects />
-                  <Gallery />
-                  <Contact />
-                </>
-              )}
+              {SECTIONS_BELOW.slice(0, mounted).map((Section, i) => <Section key={i} />)}
             </main>
           </div>
         </LoadingContext.Provider>

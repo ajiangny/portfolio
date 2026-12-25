@@ -174,31 +174,41 @@ export function stamp() {
 }
 
 // ── Hover sounds by delegation ──
-// One listener covers every hoverable surface, so sections opt in by markup
-// instead of each wiring its own handlers: `[data-sfx]` (value "stamp" plays
-// stamp(), anything else ticks) plus the riot hover classes already on the
-// About tiles and Gallery prints. Consecutive ticks walk up the pentatonic
-// scale, so sweeping across a grid plays a phrase rather than one repeated
-// click.
-const HOVER_SFX = '[data-sfx], .ab-tile-hover, .ab-flight-card, .gallery-piece'
+// One listener covers every hoverable surface: `[data-sfx]` (value "stamp" plays
+// stamp(), anything else ticks), the riot hover classes on the About tiles and
+// Gallery prints, and everything the cursor melts into (Cursor.tsx). The nav's
+// entries (an empty data-cursor-pill) play their own. Consecutive ticks walk up
+// the pentatonic scale, so sweeping across a grid plays a phrase rather than one
+// repeated click.
+const HOVER_SFX = '[data-sfx], .ab-tile-hover, .ab-flight-card, .gallery-piece, [data-cursor-pill]:not([data-cursor-pill=""]), [data-cursor-label]'
+const GAP_MS = 60 // between two, so a fast sweep doesn't machine-gun
 
 /** Install the delegated hover listener; returns the cleanup. */
 export function installHoverSfx() {
   let current: Element | null = null
   let step = 0
-  let last = 0
-  const onOver = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse') return // taps aren't hovers
-    const t = e.target instanceof Element ? e.target.closest(HOVER_SFX) : null
-    if (t === current) return
-    current = t
-    if (!t) return
-    const now = performance.now()
-    if (now - last < 60) return // a fast sweep shouldn't machine-gun
-    last = now
-    if (t.getAttribute('data-sfx') === 'stamp') stamp()
+  let last = -GAP_MS
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const play = () => {
+    if (!current?.isConnected) return
+    last = performance.now()
+    if (current.getAttribute('data-sfx') === 'stamp') stamp()
     else tick(step++)
   }
+  const onOver = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return // taps aren't hovers
+    if (document.documentElement.classList.contains('holding-dog')) return
+    const t = e.target instanceof Element ? e.target.closest(HOVER_SFX) : null
+    if (t === current) return
+    const back = !!current && !!t?.contains(current) // off a day, say, onto the tile it is in
+    current = t
+    clearTimeout(timer)
+    if (!t || back) return
+    // Too soon after the last: the one the cursor stops on still gets its tick.
+    const wait = last + GAP_MS - performance.now()
+    if (wait <= 0) play()
+    else timer = setTimeout(play, wait)
+  }
   document.addEventListener('pointerover', onOver, { passive: true })
-  return () => document.removeEventListener('pointerover', onOver)
+  return () => { clearTimeout(timer); document.removeEventListener('pointerover', onOver) }
 }

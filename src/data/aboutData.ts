@@ -37,10 +37,11 @@ export const GRID_IMAGES_MOBILE = [
 export const TAGLINE = 'Hi there! My name is Andrew';
 
 // ── About description tile ───────────────────────────────────────────────────
+// *Marked* words glow (bioMarks.ts).
 export const BIO_PARAGRAPHS = [
-  `I'm a computer science student at Queens College in New York, looking for software engineering internships.`,
-  `I'm President of Code For All, a coding community of over 2,000 on campus. We run HackKnight, a hackathon for 200+ people, and I lead development of the platform behind it. I'm always building something else too: lately a Unity roguelike with a small team, and a tool that matches any image to public-domain paintings.`,
-  `Outside of code, I'm sketching, cooking, or grinding Teamfight Tactics.`,
+  `I'm a computer science student at *Queens College* in New York, looking for *software engineering internships*.`,
+  `I'm *President of Code For All*, a coding community of over 2,000 on campus. We run *HackKnight*, a hackathon for 200+ people, and I *lead development* of the platform behind it. I'm always building something else too: lately a Unity roguelike with a small team, and a tool that matches any image to public-domain paintings.`,
+  `Outside of code, I'm *sketching*, *cooking*, *hiking*, or grinding *Teamfight Tactics*.`,
 ];
 
 // ── Resume (first in the socials tile) ─────────────────────────────────────────────

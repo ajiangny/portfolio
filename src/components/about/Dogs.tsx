@@ -24,7 +24,10 @@ import { createDish, DISH } from './dogDish'
 import { FOODS, makeFood, serve, stepFood, thank } from './dogFood'
 import { hide, makeBall, moveBall, pickUp, stepGame, summon, throwBall } from './dogGame'
 import { placeOf } from './dogPlaces'
-import { reply, taste, think } from './dogThoughts'
+import { SOLEMN } from './dogHolidays'
+import { nextHoliday, POINTED, type Occasion } from './holidays'
+import { newYorkAt } from './newYork'
+import { cheer, reply, taste, think } from './dogThoughts'
 import { weatherNow } from './weather'
 import { bark, speak, VOICES, warmDogs } from '../../style/dogSounds'
 import { isMusicOn } from '../../style/music'
@@ -69,6 +72,8 @@ const ASK_S = 9         // without an answer, the bubbles go
 const FIRST_REMARK_S = 9
 const REMARK_S = [14, 16] // between remarks: at least, and up to this much more
 const REPLIES = 0.4
+const AHEAD_DAYS = 7    // they look forward to a holiday this long
+const POINTED_S = 5     // between remarks on what is pointed at in the calendar
 const BARK_AT = 0.22    // into the bark, when the mouth is open
 const newYorkHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric' })
 const FORM_S = 0.95
@@ -88,12 +93,14 @@ interface DogsProps {
   /** Size of a pixel of the art, before rounding to the screen's own. */
   scale: number
   layerRef: RefObject<HTMLDivElement | null>
+  /** The ball, flying or rolling, has gone from one point of the screen to another. */
+  onBall?: (x0: number, y0: number, x1: number, y1: number) => void
 }
 
-export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
+export default function Dogs({ frames, cue, scale, layerRef, onBall }: DogsProps) {
   const still = !!useReducedMotion()
-  const live = useRef({ frames, cue })
-  useEffect(() => { live.current = { frames, cue } }, [frames, cue])
+  const live = useRef({ frames, cue, onBall })
+  useEffect(() => { live.current = { frames, cue, onBall } }, [frames, cue, onBall])
 
   useEffect(() => {
     const layer = layerRef.current
@@ -158,9 +165,13 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
     const ball = makeBall()
     const ballEl = layer.querySelector<HTMLElement>('.dog-ball')!
     const drawBall = createBall(ballEl, px)
+    let flew: { x: number; y: number } | null = null // where it was, while it flies or rolls
     const pair: [Dog, Dog] = [dogs[0].d, dogs[1].d]
-    const food = makeFood()
-    const dish = createDish(layer.querySelector<HTMLElement>('.dog-food')!, px)
+    // One each: both may be fed at once.
+    const foods = dogs.map(makeFood)
+    const dishes = [...layer.querySelectorAll<HTMLElement>('.dog-food')].map((el) => createDish(el, px))
+    const eating = () => foods.some((f) => f.mode !== 'none')
+    let served = 0
     const mouths = DOGS.map((b) => ({ x: b.mouth.x * px, up: b.mouth.up * px }))
     let ate: { food: string; at: number } | null = null
     const bubbleEl = layer.querySelector<HTMLElement>('.dog-bubble')!
@@ -172,6 +183,8 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
     let hush = () => {}
     let after: (() => void) | null = null // once it has said its piece
     let remarkIn = FIRST_REMARK_S
+    let feted = false // today's holiday
+    let pointedAt = 0
     const lately: string[] = []
     let ballHand: { id: number; x: number; y: number } | null = null
     let eye: { x: number; y: number } | null = null
@@ -200,14 +213,16 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
       host = p
       asked = 0
       warmDogs()
-      dish.warm()
+      dishes.forEach((dish) => dish.warm())
       p.el.removeAttribute('data-cursor-label')
       p.el.setAttribute('aria-expanded', 'true')
       // No ball without motion.
       bubble.ask(ASKS.map(([id]) => id).filter((id) => id !== 'play' || !still), `Ask ${p.b.name}`)
       if (byKey) bubble.focus()
     }
+    const holiday = () => { const t = newYorkAt(new Date()); return nextHoliday(t.year, t.month, t.day, AHEAD_DAYS) }
     const mood = (p: Pet) => ({
+      holiday: holiday(),
       hour: +newYorkHour.format(new Date()) % 24, weather: weatherNow(), music: isMusicOn(), alone: asleep(other(p).d),
       place: placeOf(live.current.frames()[Number(p.d.home)]),
       ate: ate && { food: ate.food, ago: (performance.now() - ate.at) / 1000 },
@@ -229,6 +244,14 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
       remarkIn = REMARK_S[0] + Math.random() * REMARK_S[1]
     }
     const atEase = (p: Pet) => p.solid >= 1 && !p.hand && p.d.mode === 'idle' && !p.d.playing && !p.d.busy && !p.d.leap && !p.d.chasing && !p.d.greets
+    /** A word on a holiday, and on the day itself they both dance. */
+    const celebrate = (p: Pet, h: Occasion) => {
+      if (!h.days) feted = true
+      utter(p, cheer(p.b.id, h, lately, Math.random), true, h.days || SOLEMN.includes(h.id) || still ? null : () => {
+        thank(p.d, Math.random)
+        if (atEase(other(p))) thank(other(p).d, Math.random)
+      })
+    }
     /** Something said by itself, to nobody or to the other one. */
     const remark = () => {
       // One just put somewhere new goes first, once it has settled.
@@ -240,6 +263,8 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
       const moved = put?.from ? put : null
       const p = moved ?? ready[Math.floor(Math.random() * ready.length)]
       p.from = ''
+      const today = holiday()
+      if (!moved && !feted && today?.days === 0) { celebrate(p, today); return }
       const o = other(p)
       utter(p, think(p.b.id, mood(p), lately, Math.random, !!moved), true, () => {
         if (Math.random() > REPLIES || !atEase(o) || o.d.home !== p.d.home) return
@@ -258,8 +283,11 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
         return
       }
       leave(false)
-      if (what === 'feed') serve(food, pair, world, i, (DISH / 2) * px, Math.random)
-      else if (ball.mode !== 'held') summon(ball, pair, world, i)
+      if (what === 'feed') {
+        foods[i].kind = served // whoever had it, something else now
+        serve(foods[i], pair, world, i, (DISH / 2) * px, Math.random)
+        served = foods[i].kind
+      } else if (ball.mode !== 'held') summon(ball, pair, world, i)
     }
 
     // ── Hands ────────────────────────────────────────────────────────────
@@ -289,6 +317,14 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
       if (host && !bubbleEl.contains(t) && !host.el.contains(t)) leave()
     }, on)
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && host) leave() }, on)
+    window.addEventListener(POINTED, (e) => {
+      const now = performance.now()
+      if (host || ballHand || eating() || live.current.cue() !== 'in' || now - pointedAt < POINTED_S * 1000) return
+      const up = dogs.filter((p) => p.solid >= 1 && !p.hand && !airborne(p.d) && !asleep(p.d) && !p.d.playing && !p.d.busy && !p.d.leap)
+      if (!up.length) return
+      pointedAt = now
+      celebrate(up[Math.floor(Math.random() * up.length)], (e as CustomEvent<Occasion>).detail)
+    }, on)
     for (const kind of ['scroll', 'keydown', 'pointerdown']) window.addEventListener(kind, () => { stirred = performance.now() }, { ...on, passive: true })
 
     const dropBall = () => {
@@ -494,23 +530,28 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
         const head = by.d.mode === 'nap' ? by.b.lying.up : by.b.body.h
         if (bubble.draw(by.d.x, by.d.y - head * px, at, dt)) { const then = after; leave(); then?.() }
       }
-      const eaten = food.kind
-      if (stepFood(food, pair, w, (DISH / 2) * px, mouths, dt)) {
-        const p = dogs[food.who]
-        ate = { food: FOODS[eaten], at: now }
+      foods.forEach((food, i) => {
+        if (!stepFood(food, pair, w, (DISH / 2) * px, mouths, dt)) return
+        const p = dogs[i]
+        const eaten = FOODS[food.kind]
+        ate = { food: eaten, at: now }
         const thanks = () => thank(p.d, Math.random)
-        if (host) thanks() // the visitor is with the other one
-        else utter(p, taste(p.b.id, FOODS[eaten], lately, Math.random), false, thanks)
-      }
+        if (host) thanks() // the visitor is with the other one, or that one is talking
+        else utter(p, taste(p.b.id, eaten, lately, Math.random), false, thanks)
+      })
       // Only to somebody who is there, and never over anything else going on.
       if (c === 'in' && !w.quiet && !host) remarkIn -= dt
-      if (!still && remarkIn <= 0 && c === 'in' && !w.quiet && !host && !ballHand && food.mode === 'none' && ball.mode === 'none') remark()
-      dish.draw(food, dt, still)
+      if (!still && remarkIn <= 0 && c === 'in' && !w.quiet && !host && !ballHand && !eating() && ball.mode === 'none') remark()
+      dishes.forEach((dish, i) => dish.draw(foods[i], dt, still))
       if (still) return
       if (c === 'out' || c === 'hide' || dogs.some((p) => p.going)) { dropBall(); hide(ball, pair) }
       else if (ballHand) moveBall(ball, ballHand.x - at.left, ballHand.y - at.top + (BALL / 2) * px, dt)
       if (dogs.every((p) => p.solid >= 1)) stepGame(ball, pair, w, dt, Math.random)
       drawBall(ball, dt)
+      const loose = ball.mode === 'air' || (ball.mode === 'loose' && (ball.vx !== 0 || ball.vy !== 0))
+      const is = loose ? { x: at.left + ball.x, y: at.top + ball.y - (BALL / 2) * px } : null
+      if (is && flew) live.current.onBall?.(flew.x, flew.y, is.x, is.y)
+      flew = is
     }
     // Only while the layer is on screen.
     const start = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame) } }
@@ -552,7 +593,7 @@ export default function Dogs({ frames, cue, scale, layerRef }: DogsProps) {
         </button>
       ))}
       <div className="dog-ball" aria-hidden="true" data-cursor-label={BALL_NAME}><canvas /></div>
-      <div className="dog-food" aria-hidden="true"><canvas /></div>
+      {DOGS.map((b) => <div key={b.id} className="dog-food" aria-hidden="true"><canvas /></div>)}
       <div className="dog-bubble" role="group" data-mode="none">
         <svg width={1} height={1} aria-hidden="true"><path /></svg>
         <p aria-live="polite"><span /><span /></p>

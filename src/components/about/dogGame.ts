@@ -1,11 +1,12 @@
 // dogGame.ts — catch: one ball, two dogs, and a visitor who may join in
 //
 // Now and then two dogs in the same frame take their places and throw the ball
-// to and fro; a missed one is run after. The visitor can pick the ball up and
+// to and fro, further and further apart, from one frame to another if they can;
+// a missed one is run after. The visitor can pick the ball up and
 // throw it anywhere, and whoever can get there fetches it and the game goes on.
 // Plain functions, like dogBrain.ts, which moves the dogs.
 
-import { BARK_S, airborne, asleep, clear, go, homeOf, hop, rest, spotIn, TOSS_S, wake, type Dog, type Rng, type World } from './dogBrain.ts'
+import { BARK_S, airborne, asleep, clear, go, homeOf, hop, inView, rest, spotIn, TOSS_S, wake, type Dog, type Rng, type World } from './dogBrain.ts'
 
 const G = 1500           // px/s²: a soft ball, slower than a dog
 const LET_GO = 0.36      // seconds of a toss left when the ball leaves the paw
@@ -18,6 +19,9 @@ const STEP = 1 / 240     // it bounces in small steps, the same at any frame rat
 const EDGE = 13         // its middle keeps this far from the ends of a floor
 const LIE_S = 3          // nobody wants it: it lies about this long, then crumbles
 const THROW_MAX = 1700
+const FAR = 9            // the longest throw, in dogs
+const FURTHER = 0.45     // how often the one to catch goes further off first
+const AND_ON = 0.75      // and once it is in another frame
 
 export interface Ball {
   /** none: put away. paw: with a dog. air: on its way to one. loose: anywhere. */
@@ -36,6 +40,8 @@ export interface Ball {
   by: 0 | 1
   left: number
   missed: boolean
+  /** The one to catch has had its chance to go further off. */
+  far: boolean
   /** Throws before they have had enough. */
   goes: number
   /** Nobody runs for it: the game is over. */
@@ -46,7 +52,7 @@ export interface Ball {
 type Pair = [Dog, Dog]
 
 export const makeBall = (): Ball => ({
-  mode: 'none', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, home: '', by: 0, left: 8, missed: false, goes: 0, over: false, swept: false,
+  mode: 'none', x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, home: '', by: 0, left: 8, missed: false, far: false, goes: 0, over: false, swept: false,
 })
 
 const free = (d: Dog) => !d.busy && !airborne(d) && !asleep(d) && !d.leap && !d.chasing && !d.greets
@@ -91,8 +97,33 @@ function quit(b: Ball, dogs: Pair) {
   drop(b, true)
 }
 
-/** Places a throw apart, facing. */
+/** One can throw to the other from where they are. */
+const inReach = (d: Dog, o: Dog, w: World) => d.home === o.home
+  || (Math.hypot(o.x - d.x, o.y - d.y) < FAR * w.tall && inView(homeOf(d, w), w) && inView(homeOf(o, w), w))
+
+/** Off to where the throw is longer: along its frame, or over to another. */
+function goLong(o: Dog, d: Dog, w: World, rng: Rng) {
+  const now = Math.abs(o.x - d.x)
+  const longer = (x: number) => Math.abs(x - d.x) > now + w.tall * 0.8 && Math.abs(x - d.x) < FAR * w.tall * 0.9
+  if (o.stay < 7) {
+    const ways = w.frames.filter((f) => f.id !== o.home && f.id !== d.home && longer((f.x0 + f.x1) / 2))
+      .map((f) => ({ f, by: rng() })).sort((p, q) => p.by - q.by)
+    if (ways.some(({ f }) => hop(o, d, w, rng, f.id))) return true
+  }
+  const f = homeOf(o, w)
+  const x = spotIn(f, o.half, null, rng, o.x > d.x ? f.hi : f.lo)
+  if (!longer(x) || !clear(f, o.half, x)) return false
+  go(o, 'run', x)
+  return true
+}
+
+/** Places a throw apart, facing; or from where they are, in two frames. */
 function begin(b: Ball, dogs: Pair, w: World, rng: Rng) {
+  if (dogs[0].home !== dogs[1].home) {
+    for (const d of dogs) { rest(d, 'idle', 0); d.playing = true }
+    serve(b, dogs, rng)
+    return
+  }
   const f = homeOf(dogs[0], w)
   const [l, r] = dogs[0].x < dogs[1].x ? dogs : [dogs[1], dogs[0]]
   const mid = (l.x + r.x) / 2
@@ -102,10 +133,15 @@ function begin(b: Ball, dogs: Pair, w: World, rng: Rng) {
   go(l, 'walk', xl)
   go(r, 'walk', xr)
   l.playing = r.playing = true
+  serve(b, dogs, rng)
+}
+
+function serve(b: Ball, dogs: Pair, rng: Rng) {
   b.by = rng() < 0.5 ? 0 : 1
   Object.assign(b, paw(dogs[b.by], 1.1))
   take(b, dogs[b.by])
   b.left = 0.6
+  b.far = false
   b.goes = 6 + Math.floor(rng() * 6)
 }
 
@@ -162,6 +198,7 @@ function fetch(b: Ball, dogs: Pair, w: World, rng: Rng) {
     take(b, d)
     b.by = near
     b.left = 0.7
+    b.far = false
     if (!b.goes) b.goes = 5 + Math.floor(rng() * 5)
     return true
   }
@@ -186,16 +223,17 @@ function hold(b: Ball, dogs: Pair, w: World, dt: number, rng: Rng) {
     b.missed = rng() < MISS
     b.goes--
     const to = paw(o, 1.3)
-    const s = 0.62 + Math.abs(to.x - b.x) / 900
+    const long = Math.hypot(to.x - b.x, to.y - b.y)
+    const s = 0.62 + Math.min(long, 350) / 900 + Math.max(0, long - 350) / 1700 // a long one goes flatter
     if (b.missed) fly(b, { x: o.x + d.face * w.tall * 0.6, y: o.y - o.half * 2.4 }, s)
     else fly(b, to, s)
     return
   }
   b.left -= dt
-  if (!o.playing || o.home !== d.home) {
+  if (!o.playing || (!o.leap && !airborne(o) && !inReach(d, o, w))) {
     // Alone with it: call the other one over, and give up if nobody comes.
     if (free(o) || o.playing) {
-      if (o.home === d.home) o.playing = true
+      if (inReach(d, o, w)) o.playing = true
       else if (!o.leap && !airborne(o) && hop(o, d, w, rng, d.home)) o.playing = true
     }
     if (b.left < -4) quit(b, dogs)
@@ -205,7 +243,7 @@ function hold(b: Ball, dogs: Pair, w: World, dt: number, rng: Rng) {
   d.face = o.x > d.x ? 1 : -1
   o.face = d.x > o.x ? 1 : -1
   if (b.left > 0) return
-  if (Math.abs(o.x - d.x) < w.tall) {
+  if (o.home === d.home && Math.abs(o.x - d.x) < w.tall) {
     // Too close to throw: the other one backs off.
     const f = homeOf(o, w)
     const right = (f.lo + f.hi) / 2 > d.x
@@ -221,6 +259,15 @@ function hold(b: Ball, dogs: Pair, w: World, dt: number, rng: Rng) {
     rest(o, 'bark', BARK_S)
     return
   }
+  if (!b.far) {
+    const apart = o.home !== d.home
+    b.far = true
+    if (rng() < (apart ? AND_ON : FURTHER) && goLong(o, d, w, rng)) {
+      b.far = apart // one that has just leapt over lands at the near side: it may go on
+      b.left = 0.3
+      return
+    }
+  }
   rest(d, 'toss', TOSS_S)
 }
 
@@ -233,7 +280,7 @@ export function stepGame(b: Ball, dogs: Pair, w: World, dt: number, rng: Rng) {
   if (b.mode === 'none') {
     b.left -= dt
     if (b.left > 0 || !free(dogs[0]) || !free(dogs[1])) return
-    if (dogs[0].home === dogs[1].home) { begin(b, dogs, w, rng); return }
+    if (inReach(dogs[0], dogs[1], w)) { begin(b, dogs, w, rng); return }
     // One goes over to the other, unless it was put where it is just now.
     const comes = ([0, 1] as const).some((i) => dogs[i].stay < 7 && hop(dogs[i], dogs[1 - i], w, rng, dogs[1 - i].home))
     if (!comes) b.left = 6
@@ -252,6 +299,7 @@ export function stepGame(b: Ball, dogs: Pair, w: World, dt: number, rng: Rng) {
     b.by = b.by ? 0 : 1
     take(b, o)
     b.left = 0.35 + rng() * 0.3
+    b.far = false
     o.squash = 0.8
     return
   }

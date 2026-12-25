@@ -360,6 +360,7 @@ export default function SpotifyCard() {
     return () => { v.destroy(); vinylRef.current = null }
   }, [])
   useEffect(() => { vinylRef.current?.art(cover, reduceMotion) }, [cover, reduceMotion])
+  useEffect(() => { vinylRef.current?.play(playing) }, [playing])
   useEffect(() => { vinylRef.current?.spin(playing && !turning && !reduceMotion) }, [playing, turning, reduceMotion])
 
   // ── The title, dissolving from song to song like the status line ─────────────
@@ -446,6 +447,7 @@ export default function SpotifyCard() {
           className="player-disc"
           aria-hidden="true"
           data-cursor-pill={canPlay ? 'ring' : undefined}
+          data-ringed={playing ? '' : undefined}
           onPointerDown={grab}
           onPointerMove={twist}
           onPointerUp={release}
@@ -458,7 +460,7 @@ export default function SpotifyCard() {
         <div className="player-side">
           <div className="player-head">
             <p className="sr-only" aria-live="polite">{songTitle}</p>
-            <div className="player-title" aria-hidden="true"><canvas ref={titleRef} data-warp="type" className="absolute inset-0 h-full w-full" /></div>
+            <div className="player-title" aria-hidden="true"><canvas ref={titleRef} data-glow className="absolute inset-0 h-full w-full" /></div>
             <p className="player-artist">{songArtist}</p>
           </div>
 

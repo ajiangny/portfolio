@@ -10,7 +10,8 @@
  * under the type. With the value "outline" (the bonsai's months) the drop opens
  * into a liquid line round the target's first child, leaving what is inside as it is;
  * with "blend" (its years) it is a solid pill that inverts the type itself, and with
- * "fill" (what a dog can be asked) the same, exactly the target's size. On the
+ * "fill" (what a dog can be asked) the same, exactly the target's size, or with
+ * "word" (the bio's keywords) just round a word in a line of text. On the
  * Spotify player, "disc" (buttons) is the same but round, "ring" (the record) a
  * liquid rim round the target that the drop runs into at the edge, and "bead"
  * (the bars) a strand from [data-cursor-thumb] to the drop, which keeps to the bar. 
@@ -34,10 +35,11 @@ const TRAIL = 7          // drops following the pointer
 const TRAIL_LAG = 0.012  // s each drop lags the one before it
 const TRAIL_MAX = 130    // px
 const PILL_HALF_H = 17   // px
+const WORD = { PAD_X: 4, PAD_Y: 1.5, R: 3 } // a pill in running text: px it stands out from its word, and the drop inside
 const PILL_INSET = 2     // px between the entry's box and its pill
 const OUTLINE = { PAD: 2, CORNER: 3, LINE: 1.5, R: 6 } // px; R: the drop inside it
 const DISC_PAD = 3       // px round a round button
-const RING = { PAD: 5, BAND: 2.25 } // px off the record; thickness
+const RING = { PAD: 5, BAND: 2.25, NEAR: 16 } // px off the record; thickness, inwards (both as in vinyl.ts); how near the drop runs into one that is already there
 const BEAD = { R: 6, LINE: 2.5 }    // px; LINE: half the strand's thickness
 const BUBBLE = { PAD: 13, HALF_H: 14, UP: 27, R: 5.5, GAP: 5, EDGE: 8 } // px; UP: off the drop; R: the drop, GAP above the target
 const SEAL_PAD = 8       // px round an icon ([data-cursor-pill="round"])
@@ -86,6 +88,11 @@ export default function Cursor() {
       readLabel()
       setClickable(!!t?.closest(INTERACTIVE) && !t.closest('[data-cursor-hold]')) // holding a dog
       mode.current.pill = t?.closest<HTMLElement>('[data-cursor-pill]') ?? null
+      if (!mode.current.pill) {
+        const near = t?.closest('.player')?.querySelector<HTMLElement>('[data-ringed]')
+        const b = near?.getBoundingClientRect()
+        if (b && Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) < b.width / 2 + RING.PAD + RING.NEAR) mode.current.pill = near!
+      }
       wake.current()
     }
     // A target can change its label while hovered (e.g. a toggle that flips
@@ -97,11 +104,14 @@ export default function Cursor() {
     const onLeave = () => { mode.current.pill = null; mode.current.label = null; setVisible(false) }
 
     window.addEventListener('mousemove', onMove, { passive: true })
+    // Things also slide under a pointer that is not moving (the nav's list as it opens).
+    window.addEventListener('mouseover', onMove, { passive: true })
     document.documentElement.addEventListener('mouseleave', onLeave)
     return () => {
       document.documentElement.classList.remove('has-custom-cursor')
       labelWatch.disconnect()
       window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseover', onMove)
       document.documentElement.removeEventListener('mouseleave', onLeave)
     }
   }, [enabled, x, y])
@@ -127,8 +137,10 @@ export default function Cursor() {
     let shown = false
     let boxed = false
     let navPath: Element | null = null
+    let inked: Element | null = null // the nav entry it is under, whose type turns over with it
     let isDrop = false // the pill is the drop itself, not ink under the nav's type
     let kind: string | undefined
+    let held: HTMLElement | null = null // the playing record whose ring is drawn here for now
     let outline = false // …and hollow
     const drops: Drop[] = Array.from({ length: TRAIL + 1 }, () => ({ x: x.get(), y: y.get(), r: 0 }))
     const radius = { v: 0, d: 0 }
@@ -148,7 +160,10 @@ export default function Cursor() {
       const py = y.get()
       // It may also go from under a pointer that is not moving (a dog's bubbles, once one is chosen).
       const pointed = mode.current.pill
-      const target = pointed?.isConnected && pointed.checkVisibility?.({ visibilityProperty: true }) !== false ? pointed : null
+      const seen = pointed?.isConnected && pointed.checkVisibility?.({ visibilityProperty: true }) !== false ? pointed : null
+      // …and text may scroll away under it.
+      const word = seen?.dataset.cursorPill === 'word' ? seen.getBoundingClientRect() : undefined
+      const target = word && (px < word.left - 3 || px > word.right + 3 || py < word.top - 3 || py > word.bottom + 3) ? null : seen
 
       // A dog may walk or leap out from under a pointer that is not moving.
       const named = target ? undefined : mode.current.label?.isConnected ? mode.current.label.getBoundingClientRect() : undefined
@@ -161,7 +176,16 @@ export default function Cursor() {
       shown = mode.current.radius > 0
       const hug = target?.dataset.cursorPill === 'outline' ? target.firstElementChild?.getBoundingClientRect() : undefined
       const on = target?.dataset.cursorPill
-      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' ? R_REST : R_PILL) : label ? BUBBLE.R : mode.current.radius
+      // A playing record has its ring already: it is taken over whole, for the drop to
+      // run into, and handed back the same way.
+      const ringed = on === 'ring' && target!.hasAttribute('data-ringed') ? target : null
+      if (ringed) { melt.v = 1; melt.d = 0 } else if (held && target !== held) { melt.v = melt.d = 0; boxed = false; kind = undefined }
+      if (ringed !== held) {
+        held?.removeAttribute('data-held')
+        ringed?.setAttribute('data-held', '')
+        held = ringed
+      }
+      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' ? R_REST : on === 'word' ? WORD.R : R_PILL) : label ? BUBBLE.R : mode.current.radius
       // Two half steps keep the springs steady at 30fps.
       for (let n = 0; n < 2; n++) {
         spring(radius, wantR, dt / 2, 550, 38)
@@ -229,7 +253,7 @@ export default function Cursor() {
           y: b.top + b.height / 2,
           hw: Math.abs(tx - drops[0].x) / 2 + BEAD.LINE,
           hh: BEAD.LINE,
-        } : on === 'fill' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2, hh: b.height / 2 } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
+        } : on === 'word' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2 + WORD.PAD_X, hh: b.height / 2 + WORD.PAD_Y } : on === 'fill' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2, hh: b.height / 2 } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
           x: b.left + b.width / 2,
           y: b.top + b.height / 2,
           hw: outline ? b.width / 2 + OUTLINE.PAD : seal || b.width / 2 - PILL_INSET,
@@ -284,6 +308,12 @@ export default function Cursor() {
       const away = Math.max(0, Math.abs(drops[0].x - box.x.v) - (box.hw.v - OUTLINE.R)) / 10
       const goo = pill && outline ? Math.max(1, MELT * Math.min(1, Math.max(away, 1 - m))) : MELT
       const d = r > 0.2 || pill ? gooPath(drops, pill, inNav ? 0 : px, inNav ? 0 : py, goo) : ''
+      const entry = inNav ? target : null
+      if (entry !== inked) {
+        inked?.removeAttribute('data-inked')
+        entry?.setAttribute('data-inked', '')
+        inked = entry
+      }
       if (inNav) {
         navPath ??= document.querySelector('[data-cursor-goo]')
         if (target) navPath?.setAttribute('data-ink', target.dataset.tone ?? 'light')
@@ -322,6 +352,8 @@ export default function Cursor() {
       cancelAnimationFrame(raf)
       wake.current = () => {}
       navPath?.setAttribute('d', '')
+      inked?.removeAttribute('data-inked')
+      held?.removeAttribute('data-held')
     }
   }, [enabled, reduce, x, y])
 

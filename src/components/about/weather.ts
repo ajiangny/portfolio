@@ -1,7 +1,14 @@
 // weather.ts — New York's weather, read once for everyone who asks (/api/weather)
 
+import type { Glyph } from './weatherGlyphs'
+
 export type Sky = 'clear' | 'cloud' | 'fog' | 'rain' | 'snow'
-export interface Weather { f: number; sky: Sky | null }
+export interface Weather {
+  f: number
+  sky: Sky | null
+  /** How it is drawn, and in words. */
+  look: { glyph: Glyph; name: string } | null
+}
 
 let last: Weather | null = null
 
@@ -15,6 +22,19 @@ export function skyOf(code: unknown): Sky | null {
   return 'rain'
 }
 
+export function lookOf(code: unknown, day: boolean): Weather['look'] {
+  const sky = skyOf(code)
+  if (!sky) return null
+  const c = code as number
+  if (sky === 'clear') return { glyph: day ? 'sun' : 'moon', name: c ? 'Mostly clear' : 'Clear skies' }
+  if (c === 2) return { glyph: day ? 'sunCloud' : 'moonCloud', name: 'Partly cloudy' }
+  if (sky === 'cloud') return { glyph: 'cloud', name: 'Overcast' }
+  if (sky === 'fog') return { glyph: 'fog', name: 'Fog' }
+  if (sky === 'snow') return { glyph: 'snow', name: 'Snow' }
+  if (c >= 95) return { glyph: 'storm', name: 'Thunderstorm' }
+  return { glyph: 'rain', name: c < 60 ? 'Drizzle' : 'Rain' }
+}
+
 /** The last reading, if there has been one. */
 export const weatherNow = () => last
 
@@ -22,8 +42,8 @@ export async function readWeather(): Promise<Weather | null> {
   try {
     const r = await fetch('/api/weather')
     if (!r.ok) return null
-    const { f, code } = (await r.json()) as { f?: unknown; code?: unknown }
-    if (typeof f === 'number') last = { f, sky: skyOf(code) }
+    const { f, code, day } = (await r.json()) as { f?: unknown; code?: unknown; day?: unknown }
+    if (typeof f === 'number') last = { f, sky: skyOf(code), look: lookOf(code, day !== false) }
     return last
   } catch { return null }
 }

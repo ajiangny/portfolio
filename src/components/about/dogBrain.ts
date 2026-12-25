@@ -147,7 +147,7 @@ const other = (o: Dog, id: string) =>
 
 const atEase = (o: Dog) => o.mode === 'idle' && !o.playing && !o.busy
 
-const inView = (f: Frame, w: World) => f.floor > w.view[0] + 40 && f.floor < w.view[1]
+export const inView = (f: Frame, w: World) => f.floor > w.view[0] + 40 && f.floor < w.view[1]
 export const clear = (f: Frame, half: number, x: number) => f.blocked.every(([a, b]) => x + half <= a + 1 || x - half >= b - 1)
 
 /** Forget whatever it was up to. */
