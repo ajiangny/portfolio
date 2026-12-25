@@ -97,7 +97,7 @@ export interface HeroWordmarkProps {
 }
 
 export default function HeroWordmark({ className, style, title = 'Andrew Jiang', layout = 'line', align = 'xMidYMax meet', elastic = true }: HeroWordmarkProps) {
-  const { w: VB_W, h: VB_H, letters: LETTERS } = LAYOUTS[layout]
+  const { w: VB_W, h: VB_H, em, letters: LETTERS } = LAYOUTS[layout]
   const svgRef = useRef<SVGSVGElement | null>(null)
   const reduce = useReducedMotion()
   const mouseX = useMotionValue(OFF)
@@ -205,8 +205,9 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
         <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: nsx, y: nsy, color: 'var(--color-ca-red)', mixBlendMode: 'multiply' }} />
         <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: sx, y: sy, color: 'var(--color-ca-cyan)', mixBlendMode: 'multiply' }} />
         {/* data-gl-text: the background shader traces these paths and draws
-            them itself, warped and split by the flow (FluidGradient). */}
-        <g id={lettersId} data-gl-text="">
+            them itself, warped and split by the flow (FluidGradient).
+            data-em: type size, so the words it morphs into can match. */}
+        <g id={lettersId} data-gl-text="" data-em={em}>
           {reduce || !elastic ? (
             LETTERS.map((d, i) => <path key={i} d={d} />)
           ) : (

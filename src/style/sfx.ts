@@ -13,9 +13,8 @@
  *     a little scale (rule 4 — selection is an event you can hear)
  *
  * Sound is OFF until the visitor turns it on (browsers block audio before a
- * user gesture anyway). First-time visitors are asked on the loading screen;
- * the choice is remembered in localStorage and the corner toggle changes it
- * later. The AudioContext is created lazily on the enabling click.
+ * user gesture anyway), in Settings in the nav; the choice is remembered in
+ * localStorage. The AudioContext is created lazily on the enabling click.
  */
 
 type Listener = (on: boolean) => void
@@ -56,15 +55,6 @@ function audio() {
 }
 
 export function isSoundOn() { return enabled }
-
-/** Has this visitor ever made a sound choice (on or off)? The loader asks once. */
-export function hasSoundChoice() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== null
-  } catch {
-    return true // storage blocked: don't keep asking every visit
-  }
-}
 
 export function setSound(on: boolean) {
   enabled = on
@@ -165,7 +155,7 @@ export function close() {
   sweep(3600, 400, 0.18, 0.4)
 }
 
-/** Page transition wipe: a longer slash that matches the 600ms veil. */
+/** Page transition wipe: a longer slash as the ripple spreads. */
 export function wipe() {
   sweep(300, 5000, 0.5, 0.42, 0.9)
 }

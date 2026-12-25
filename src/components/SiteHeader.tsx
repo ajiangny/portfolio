@@ -179,8 +179,7 @@ export default function SiteHeader() {
     if (stillOpening(e.timeStamp)) return
     sfx.confirm()
     setPanelState(false) // no close sound: the page transition follows
-    setHoverSection(-1)
-    goToSection(navigate, id)
+    goToSection(navigate, id, e.nativeEvent)
   }
 
   const fold = reduce ? { duration: 0 } : FOLD
@@ -197,7 +196,7 @@ export default function SiteHeader() {
         data-tone="light"
         data-cursor-pill="round"
         aria-label="Home"
-        onClick={(e) => { e.stopPropagation(); sfx.confirm(); setPanelState(false); goToSection(navigate, 'hero') }}
+        onClick={(e) => { e.stopPropagation(); sfx.confirm(); setPanelState(false); goToSection(navigate, 'hero', e.nativeEvent) }}
       >
         <img src={LOGO} alt="" width={34} height={34} draggable={false} />
       </button>

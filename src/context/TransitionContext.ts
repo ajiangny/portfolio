@@ -1,22 +1,28 @@
 /**
  * TransitionContext.ts — Page Transition Context + Hook
  *
- * Holds the blur/ink-dissolve navigation state shared across the app.
+ * Holds the ripple navigation state shared across the app.
  * The provider component lives in TransitionProvider.tsx (kept separate
  * so this file only exports non-components — required for Fast Refresh).
  *
- * Consumers call `useTransitionContext()` for:
- *   • navigate(href, options, colorStr) — run the veil transition
- *   • isActive — true while the veil covers the screen
- *   • transitionColor — read by PageTransition to tint the veil
+ * Consumers call `useTransitionContext()` for `navigate(href, options, color,
+ * origin)`; the rest is between the provider and PageTransition.
  */
 import { createContext, useContext } from 'react'
 import type { NavigateFn } from '../config/sections'
 
+export const COVER_S = 1.0   // the ripple spreading over the page
+export const REVEAL_S = 1.2  // the second one opening it again
+
+export type TransitionPhase = 'idle' | 'cover' | 'reveal'
+
 export interface TransitionContextValue {
-  isActive: boolean
   navigate: NavigateFn
-  transitionColor: string
+  phase: TransitionPhase
+  color: string
+  origin: { x: number; y: number }
+  onCovered: () => void
+  onRevealed: () => void
 }
 
 export const TransitionContext = createContext<TransitionContextValue | null>(null)

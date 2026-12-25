@@ -135,6 +135,10 @@ uniform vec2 uArtStrength;
 uniform vec2 uArtZoom;      // x = how far the pictures zoom, y = seconds in and out
 uniform vec3 uArtFromA;     // xy = the click a picture spreads from, z = 1 if there was one
 uniform vec3 uArtFromB;
+uniform sampler2D uWordA;   // section names the wordmark morphs into (nav hover)
+uniform sampler2D uWordB;
+uniform vec3 uMorph;        // 0..1 how far each has formed: wordmark, word A, word B
+uniform vec2 uWordShift;    // how far each word has scrolled since it was drawn
 uniform vec4 uPulses[3];    // ripples: xy = origin in uv, z = progress 0..1, w = strength (0 = none)
 uniform vec3 uPulseLook;    // push, red/cyan split (both in screen heights), ink
 uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
@@ -150,7 +154,8 @@ float hash21(vec2 p) {
 // Recursive ordered-dither matrix (0..1), no lookup texture needed.
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
-float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
+// (Wrapped to one 8x8 tile: squaring large coordinates loses precision.)
+float bayer8(vec2 a) { a = mod(floor(a), 8.0); return bayer4(0.5 * a) * 0.25 + bayer2(a); }
 // Is this cell on, at coverage v? Thresholds sit half a level in from either
 // end and the ends are explicit, so 0 lights no cell and 1 lights them all.
 float dithered(float v, vec2 a) {
@@ -206,6 +211,46 @@ float artTone(sampler2D art, float form, vec3 from, vec2 uv, vec2 cellId, vec2 f
   float zoom = 1.0 + uArtZoom.x * (0.5 - 0.5 * cos(uTime * 6.2831853 / uArtZoom.y));
   float lum = texture2D(art, (uv - 0.5) / zoom + 0.5 + flow + stray * away * 0.22 + swirl * away * 0.35).r;
   return smoothstep(0.12, 0.95, mix(lum, 1.0 - lum, light)) * here;
+}
+
+// Type while it morphs. Formed, it is the crisp drawing. As it lets go, patch by
+// patch, its strokes thin like drying ink, then break into dither cells that
+// drift off along a swirl; forming is the same in reverse. Two words doing this
+// at once read as one body of ink changing shape.
+float inkType(sampler2D tex, float form, vec2 uv) {
+  if (form <= 0.0) return 0.0;
+  if (form >= 1.0) return texture2D(tex, uv).a;
+  float aspect = uRes.x / uRes.y;
+  float turn = vnoise(uv * vec2(aspect, 1.0) * 5.0 + 2.3) * 0.65 + uv.x * 0.35;
+  float here = smoothstep(0.0, 1.0, clamp(form * 1.8 - turn * 0.8, 0.0, 1.0));
+  if (here <= 0.0) return 0.0;
+  if (here >= 1.0) return texture2D(tex, uv).a;
+  float away = 1.0 - here;
+
+  float px = max(uDitherPx, 1.0) * 1.5;
+  vec2 id = floor(uv * uRes / px);
+  vec2 cuv = (id + 0.5) * px / uRes;
+  vec2 np = cuv * vec2(aspect, 1.0) * 3.5;
+  vec2 swirl = vec2(vnoise(np + uTime * 0.15), vnoise(np + 17.0 - uTime * 0.15)) - 0.5;
+  vec2 stray = vec2(hash21(id), hash21(id + 31.7)) - 0.5;
+  vec2 q = cuv + (swirl * away * 0.34 + stray * away * away * 0.2) / vec2(aspect, 1.0);
+
+  // A soft reading of the strokes, so raising the cut thins them.
+  vec2 r = (0.004 + 0.012 * away) / vec2(aspect, 1.0);
+  float soft = texture2D(tex, q).a * 0.28 + 0.18 * (
+    texture2D(tex, q + vec2(r.x, 0.0)).a + texture2D(tex, q - vec2(r.x, 0.0)).a +
+    texture2D(tex, q + vec2(0.0, r.y)).a + texture2D(tex, q - vec2(0.0, r.y)).a);
+  float ink = clamp((soft - away * 0.55) / 0.4, 0.0, 1.0) * smoothstep(0.0, 0.3, here);
+  float grains = dithered(ink, id);
+  return mix(grains, texture2D(tex, uv).a, smoothstep(0.88, 1.0, here));
+}
+
+// The wordmark, or whatever it is turning into, at a point.
+float typeAt(vec2 uv) {
+  if (uMorph.x >= 1.0) return texture2D(uText, uv).a;
+  return max(inkType(uText, uMorph.x, uv), max(
+    inkType(uWordA, uMorph.y, uv - vec2(0.0, uWordShift.x)),
+    inkType(uWordB, uMorph.z, uv - vec2(0.0, uWordShift.y))));
 }
 
 // The ripples at a point: xy = outward direction x strength (in uv, per screen
@@ -318,9 +363,9 @@ void main() {
     vec2 tuv = fuv + tvel * uTextWarp - push * uPulseLook.x;
     vec2 toff = tvel * uTextSplit + push * uPulseLook.y;
     vec3 cover = vec3(
-      texture2D(uText, tuv + toff).a,
-      texture2D(uText, tuv).a,
-      texture2D(uText, tuv - toff).a
+      typeAt(tuv + toff),
+      typeAt(tuv),
+      typeAt(tuv - toff)
     );
     // Melt: during the flood the letters run downward in ragged columns,
     // like wet ink, by smearing each column's coverage from above.
@@ -328,7 +373,7 @@ void main() {
       float col = floor(frag.x / (max(uDitherPx, 1.0) * 3.0));
       float run = uFlood * uFlood * 0.45 * (0.25 + 0.75 * hash21(vec2(col, 7.0)));
       for (int i = 1; i <= 6; i++) {
-        float a = texture2D(uText, tuv + vec2(0.0, run * float(i) / 6.0)).a;
+        float a = typeAt(tuv + vec2(0.0, run * float(i) / 6.0));
         cover = max(cover, vec3(a));
       }
     }
@@ -344,7 +389,7 @@ void main() {
     vec2 np = cell / uRes.y * 2.6;
     float nz = vnoise(np + uTime * 0.04) * 0.6 + vnoise(np * 2.9 - uTime * 0.07) * 0.4;
     float maxd = length(max(uFloodOrigin, 1.0 - uFloodOrigin) * aspect);
-    float seed = uTextOn > 0.5 ? texture2D(uText, frag / uRes).a * 0.5 * min(uFlood * 6.0, 1.0) * (1.0 - toBone) : 0.0;
+    float seed = uTextOn > 0.5 ? typeAt(frag / uRes) * 0.5 * min(uFlood * 6.0, 1.0) * (1.0 - toBone) : 0.0;
     float f = uFlood * (maxd + 0.6) - dd - (nz - 0.5) * 0.6 + seed;
     float m = clamp(f / 0.16, 0.0, 1.0);
     float flooded = dithered(m, frag / max(uDitherPx, 1.0));

@@ -81,6 +81,10 @@ export class FluidScene {
         uArtB: { value: null },
         uArtForm: { value: new Vector2(0, 0) },
         uArtStrength: { value: new Vector2(0, 0) },
+        uWordA: { value: null },
+        uWordB: { value: null },
+        uMorph: { value: new Vector3(1, 0, 0) },
+        uWordShift: { value: new Vector2(0, 0) },
         uPulses: { value: [new Vector4(), new Vector4(), new Vector4()] },
         uPulseLook: { value: new Vector3(GRADIENT.PULSE_PUSH, GRADIENT.PULSE_SPLIT, GRADIENT.PULSE_INK) },
         uArtZoom: { value: new Vector2(GRADIENT.ART_ZOOM, GRADIENT.ART_ZOOM_S) },
@@ -149,6 +153,29 @@ export class FluidScene {
     u[slot === 0 ? 'uArtA' : 'uArtB'].value = tex
     u[slot === 0 ? 'uArtFromA' : 'uArtFromB'].value.set(from?.x ?? 0, from?.y ?? 0, from ? 1 : 0)
     u.uArtStrength.value.setComponent(slot, strength)
+  }
+
+  private words: (CanvasTexture | null)[] = [null, null]
+
+  // Section names the wordmark morphs into. Two slots, so one can dissolve
+  // while the next gathers. Call again after redrawing the canvas.
+  setWord(slot: 0 | 1, canvas: HTMLCanvasElement) {
+    if (!this.supported) return
+    this.words[slot]?.dispose()
+    const tex = new CanvasTexture(canvas)
+    tex.minFilter = LinearFilter
+    tex.magFilter = LinearFilter
+    tex.generateMipmaps = false
+    this.words[slot] = tex
+    this.composite.uniforms[slot === 0 ? 'uWordA' : 'uWordB'].value = tex
+  }
+
+  /** How far the wordmark and each word have formed (0..1), and how far each
+   *  word has scrolled since it was drawn (uv, y up). */
+  setMorph(name: number, a: number, b: number, shiftA: number, shiftB: number) {
+    if (!this.supported) return
+    this.composite.uniforms.uMorph.value.set(name, a, b)
+    this.composite.uniforms.uWordShift.value.set(shiftA, shiftB)
   }
 
   /** Ripple `i`: where it started (uv, y up), how far along (0..1), how strong. */
@@ -273,7 +300,7 @@ export class FluidScene {
     if (!this.renderer) return
     this.sim.dispose()
     this.textTexture?.dispose()
-    for (const t of this.art) t?.dispose()
+    for (const t of [...this.art, ...this.words]) t?.dispose()
     this.composite.dispose()
     this.renderer.dispose()
     this.renderer = null

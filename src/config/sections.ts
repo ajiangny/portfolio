@@ -22,6 +22,8 @@
  *                                        scroll and cut the heading)
  */
 
+import { clickOrigin } from '../components/rippleVeil'
+
 export interface Section {
   id: string
   label: string
@@ -51,21 +53,20 @@ export function getSectionColor(id: string): string {
 /** Shape of `navigate` from useTransitionContext(). */
 export type NavigateFn = (
   target: string,
-  options?: { offset?: number },
-  veilColor?: string | null,
+  options: { offset?: number },
+  color: string,
+  origin: { x: number; y: number }, // where the ripple starts, in client px
 ) => void
 
 /**
- * Run the blur/ink-dissolve page transition to a section, applying its
- * themed veil colour and landing offset.
- *
- * @param navigate — `navigate` from useTransitionContext()
- * @param id — section id from SECTIONS
+ * Run the ripple page transition to a section, in its theme colour and with
+ * its landing offset. The ripple starts at the click, or at the middle of the
+ * control when it was pressed from the keyboard.
  */
-export function goToSection(navigate: NavigateFn, id: string) {
+export function goToSection(navigate: NavigateFn, id: string, e: MouseEvent) {
   const s = getSection(id)
   const options = s?.scrollOffsetVh
     ? { offset: window.innerHeight * s.scrollOffsetVh }
     : {}
-  navigate(`#${id}`, options, getSectionColor(id))
+  navigate(`#${id}`, options, getSectionColor(id), clickOrigin(e))
 }

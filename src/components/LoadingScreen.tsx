@@ -2,262 +2,153 @@
  * LoadingScreen.tsx — Entry Loading Veil
  *
  * A fixed full-viewport cover that hides the page while the WebGL gradient
- * prewarms and fonts finish loading. The logo SVG (same as SiteHeader's
- * monogram) pulses gently in the centre as a progress indicator. Once both
- * signals fire the logo and veil ink-dissolve away using the site's shared
- * SVG turbulence filter — the same motion language as PageTransition and
- * InkReveal. Lenis is paused while visible and started on exit.
+ * prewarms and fonts finish loading. The monogram gathers out of dither grains
+ * (logoGrains.ts): most of the way while the site loads, the rest once it is
+ * ready. Then a slow dithered ripple from the centre, the page transition's
+ * (rippleVeil.ts), opens the page, its crests carrying the logo's grains outward. Lenis is
+ * paused while visible and started on exit.
  *
- * Reduced motion: plain opacity fade, no dissolve filter.
- * Mobile (≤767px): the SVG turbulence veil is CPU-rasterized at device DPR
- * and janks on phones, so the veil dissolve runs as the same threshold sweep
- * on a GPU canvas instead (InkVeilCanvas.jsx); the logo keeps a cheap CSS
- * blur-and-fade (the useInkFilter mobile pattern).
- *
- * First visit only: two frosted-glass pills under the logo offer Sound on /
- * Stay silent, and the veil waits for a choice once loading is done.
- * Returning visitors who already chose are never asked.
+ * Reduced motion: a still logo and a plain opacity fade (the fade also covers
+ * for missing WebGL).
  */
-import { useEffect, useState, useRef } from 'react'
-import {
-  motion,
-  useMotionValue,
-  useMotionValueEvent,
-  useTransform,
-  animate,
-  useReducedMotion,
-} from 'framer-motion'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
+import { motion, useMotionValue, animate, useReducedMotion } from 'framer-motion'
 import { useLenisContext } from '../context/LenisContext'
-import useMediaQuery from '../hooks/useMediaQuery'
-import InkVeilCanvas from './InkVeilCanvas'
+import { createRippleVeil, rippleFront } from './rippleVeil'
+import { createLogoGrains, type LogoGrains } from './logoGrains'
+import { getSectionColor } from '../config/sections'
+import { pulseSignal } from './gradient/pulseSignal'
 import * as sfx from '../style/sfx'
 
 const LOGO = '/favicon/logo.svg'
+const LOGO_PX = 132
+const COLOR = getSectionColor('hero')
 
-// Minimum display time so the loader never flashes imperceptibly.
-const MIN_SHOW_MS = 800
-
-// Ink-dissolve SVG filter values — same math as PageTransition.jsx:
-// alpha = SLOPE·noiseR + intercept; sweeping intercept dissolves the veil.
-const SLOPE = 40
-const interceptAt = (t: number) => -SLOPE - 5 + (SLOPE + 10) * t
-const matrixValues = (t: number) =>
-  `1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  ${SLOPE} 0 0 0 ${interceptAt(t)}`
+const GATHER_S = 1.9   // for the logo to gather, if nothing holds it up
+const WAIT_AT = 0.72   // how formed it gets before the site is ready
+const HOLD_MS = 350    // the finished logo, before the ripple
+const STILL_MS = 800   // reduced motion: minimum display time
+const OPEN_S = 3       // the ripple
+const FADE_S = 0.3
 
 export default function LoadingScreen({ ready }: { ready: boolean }) {
   const reduceMotion = useReducedMotion()
-  const isMobile = useMediaQuery('(max-width: 767px)')
-  // Reduced motion → flat opacity fade. Mobile → GPU canvas veil instead of
-  // the SVG filter (which mobile browsers rasterize on the CPU every frame).
-  const plainFade = reduceMotion
-  const canvasVeil = isMobile && !reduceMotion
   const lenisRef = useLenisContext()
+  const [formed, setFormed] = useState(false)
   const [dismissed, setDismissed] = useState(false)
-  const [minTimePassed, setMinTimePassed] = useState(false)
-  // Ask about sound only if this visitor has never chosen.
-  const [needsChoice] = useState(() => !sfx.hasSoundChoice())
-  const [chosen, setChosen] = useState(false)
-  const choose = (on: boolean) => {
-    sfx.setSound(on)
-    setChosen(true)
-  }
+  const readyRef = useRef(ready)
+  useEffect(() => { readyRef.current = ready }, [ready])
 
-  // Enforce minimum display time.
-  useEffect(() => {
-    const id = setTimeout(() => setMinTimePassed(true), MIN_SHOW_MS)
-    return () => clearTimeout(id)
-  }, [])
+  const veilRef = useRef<HTMLCanvasElement | null>(null)
+  const groundRef = useRef<HTMLDivElement | null>(null)
+  const grains = useRef<LogoGrains | null>(null)
+  const grainsRef = useRef<HTMLCanvasElement | null>(null)
+  const logoRef = useRef<HTMLImageElement | null>(null)
+  const opacity = useMotionValue(1)
 
   // Block scroll while the loader is showing.
   useEffect(() => {
     lenisRef?.current?.stop()
   }, [lenisRef])
 
-  const loaded = ready && minTimePassed
-  const canDismiss = loaded && (!needsChoice || chosen)
-
-  // ---- Dissolve-out animation ----
-  const t = useMotionValue(1)           // 1 = fully visible, 0 = gone
-  const matrixRef = useRef<SVGFEColorMatrixElement | null>(null)
-
+  // ---- The logo gathers ----
   useEffect(() => {
-    if (!canDismiss) return
-    sfx.wipe() // silent unless sound was just switched on
-    const controls = animate(t, 0, {
-      duration: reduceMotion ? 0.3 : 0.8,
-      ease: [0.76, 0, 0.24, 1],
+    let raf = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let stopped = false
+    const run = (made: LogoGrains | null) => {
+      if (stopped) return
+      grains.current = made
+      if (!made) { // reduced motion, or the logo could not be read
+        if (logoRef.current) logoRef.current.style.opacity = '1'
+        timer = setTimeout(() => setFormed(true), STILL_MS)
+        return
+      }
+      let form = 0
+      let last = performance.now()
+      const frame = (now: number) => {
+        // Short steps, so a busy main thread delays the logo instead of skipping it.
+        const dt = Math.min(now - last, 34) / 1000
+        last = now
+        // Until the site is ready, slow down towards WAIT_AT and never quite stop.
+        const pace = readyRef.current ? 1 : Math.max(0, 1 - form / WAIT_AT)
+        form = Math.min(1, form + (dt / GATHER_S) * pace)
+        made.draw(form)
+        // The clean outline settles over the grains at the very end.
+        if (logoRef.current) logoRef.current.style.opacity = String(Math.max(0, (form - 0.94) / 0.06))
+        if (form < 1) raf = requestAnimationFrame(frame)
+        else timer = setTimeout(() => setFormed(true), HOLD_MS)
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    if (reduceMotion || !grainsRef.current) run(null)
+    else void createLogoGrains(grainsRef.current, LOGO, LOGO_PX).then(run)
+    return () => { stopped = true; cancelAnimationFrame(raf); clearTimeout(timer) }
+  }, [reduceMotion])
+
+  // ---- The page opens ----
+  // Layout effect: the ripple's first frame (solid) replaces the plain ground
+  // before paint, so the page never flashes through.
+  const open = ready && formed
+  useLayoutEffect(() => {
+    if (!open) return
+    sfx.wipe() // silent unless this visitor has sound on
+    const draw = !reduceMotion && veilRef.current ? createRippleVeil(veilRef.current) : null
+    const from = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    const step = (t: number) => {
+      if (!draw) { opacity.set(1 - t); return }
+      draw({ reveal: true, color: COLOR, origin: from }, t)
+      const { front, wave } = rippleFront(from, t)
+      if (grains.current) grains.current.ripple(t, front, wave)
+      else if (logoRef.current) logoRef.current.style.opacity = String(Math.max(0, 1 - t * 3))
+    }
+    step(0)
+    if (draw) {
+      if (groundRef.current) groundRef.current.style.visibility = 'hidden'
+      if (grains.current && logoRef.current) logoRef.current.style.opacity = '0' // the grains are the logo now
+      pulseSignal.fire?.(from.x, from.y, 1, OPEN_S * 1.4) // the title bends as it is uncovered
+    }
+    const controls = animate(0, 1, {
+      duration: draw ? OPEN_S : FADE_S,
+      ease: [0.35, 0, 0.6, 1],
+      onUpdate: step,
       onComplete: () => {
         setDismissed(true)
         lenisRef?.current?.start()
       },
     })
     return () => controls.stop()
-  }, [canDismiss, t, reduceMotion, lenisRef])
-
-  useMotionValueEvent(t, 'change', (v) => {
-    if (plainFade || canvasVeil) return
-    matrixRef.current?.setAttribute('values', matrixValues(v))
-  })
-
-  // Veil dissolves via the turbulence composite; logo dissolves by the same
-  // useInkFilter displacement pattern (separate filter so they can have
-  // different seeds / feel).
-  const veilFilter = useTransform(t, (v) =>
-    !plainFade && v > 0 && v < 1 ? 'url(#loader-dissolve)' : 'none'
-  )
-  const veilOpacity = useTransform(t, (v) => (plainFade ? v : v > 0 ? 1 : 0))
-
-  // Logo dissolve — runs on a slightly faster sub-curve for a staggered feel
-  const logoDisp = useRef<SVGFEDisplacementMapElement | null>(null)
-  const logoBlur = useRef<SVGFEGaussianBlurElement | null>(null)
-  const LOGO_MAX_SCALE = 80
-  const LOGO_MAX_BLUR = 14
-  useMotionValueEvent(t, 'change', (v) => {
-    if (plainFade || canvasVeil) return
-    // Logo dissolves faster (starts strong as soon as canDismiss fires)
-    const k = Math.min(1, Math.max(0, v))
-    const inv = 1 - k            // 0 → 1 as veil fades
-    const logoProg = Math.min(1, inv * 1.6) // logo reaches full dissolve at ~60% of the animation
-    logoDisp.current?.setAttribute('scale', String(LOGO_MAX_SCALE * logoProg))
-    logoBlur.current?.setAttribute('stdDeviation', String(LOGO_MAX_BLUR * logoProg))
-  })
-  const logoFilter = useTransform(t, (v) => {
-    if (plainFade || !(v > 0 && v < 1)) return 'none'
-    if (canvasVeil) {
-      // GPU-composited CSS blur (quarter-px steps — see useInkFilter.jsx),
-      // on the logo's faster sub-curve.
-      const logoProg = Math.min(1, (1 - v) * 1.6)
-      return `blur(${Math.round(LOGO_MAX_BLUR * logoProg * 4) / 4}px)`
-    }
-    return 'url(#loader-logo-dissolve)'
-  })
-  const logoOpacity = useTransform(t, [1, 0.3, 0], [1, 0.6, 0])
+  }, [open, opacity, reduceMotion, lenisRef])
 
   if (dismissed) return null
 
   return (
     <motion.div
       data-loading
-      role={needsChoice ? 'dialog' : 'status'}
-      aria-label={needsChoice ? 'Welcome — choose sound' : 'Loading'}
+      role="status"
+      aria-label="Loading"
       style={{
         position: 'fixed',
         inset: 0,
         zIndex: 10000, // under the cursor (Cursor.tsx, z-10050)
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: veilOpacity,
+        overflow: 'hidden',
+        opacity,
       }}
     >
-      {/* SVG filter definitions — desktop only; mobile dissolves on the GPU */}
-      {!plainFade && !canvasVeil && (
-        <svg aria-hidden="true" width="0" height="0" style={{ position: 'absolute' }}>
-          <defs>
-            {/* Veil dissolve — same shape as PageTransition */}
-            <filter id="loader-dissolve" x="-10%" y="-10%" width="120%" height="120%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.01" numOctaves="3" seed="12" result="noise" />
-              <feColorMatrix ref={matrixRef} in="noise" type="matrix" values={matrixValues(1)} result="thresh" />
-              <feComposite in="SourceGraphic" in2="thresh" operator="in" result="cut" />
-              <feDisplacementMap in="cut" in2="noise" scale="30" xChannelSelector="R" yChannelSelector="G" />
-            </filter>
-            {/* Logo dissolve — finer grain, different seed for visual variety */}
-            <filter id="loader-logo-dissolve" x="-25%" y="-25%" width="150%" height="150%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="9" result="n" />
-              <feDisplacementMap ref={logoDisp} in="SourceGraphic" in2="n" scale={LOGO_MAX_SCALE} xChannelSelector="R" yChannelSelector="G" result="d" />
-              <feGaussianBlur ref={logoBlur} in="d" stdDeviation={LOGO_MAX_BLUR} />
-            </filter>
-          </defs>
-        </svg>
-      )}
+      {/* Solid ground (the hero's bone) until the ripple canvas takes over. */}
+      <div ref={groundRef} style={{ position: 'absolute', inset: 0, background: COLOR }} />
+      <canvas ref={veilRef} aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, imageRendering: 'pixelated' }} />
 
-      {/* Solid background — hero's bone base (same as the Hero palette). Mobile renders the same
-          dissolve as a fragment shader (InkVeilCanvas) instead of filtering
-          this div. */}
-      {canvasVeil ? (
-        <InkVeilCanvas
-          t={t}
-          colorTop="rgb(240,238,233)"
-          colorBottom="rgb(222,220,215)"
-          seed={12}
-        />
-      ) : (
-        <motion.div
-          style={{
-            position: 'absolute',
-            inset: -48,         // bleed past edges like PageTransition
-            background: 'linear-gradient(to bottom, rgb(240,238,233), rgb(222,220,215))',
-            filter: veilFilter,
-          }}
-        />
-      )}
-
-      {/* Logo — pulses gently while waiting, then ink-dissolves away */}
-      <motion.div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          filter: logoFilter,
-          opacity: logoOpacity,
-        }}
-      >
-        <motion.img
-          src={LOGO}
-          alt=""
-          draggable={false}
-          width={64}
-          height={64}
-          animate={
-            canDismiss
-              ? {}
-              : {
-                scale: [1, 1.08, 1],
-                opacity: [0.85, 1, 0.85],
-              }
-          }
-          transition={
-            canDismiss
-              ? {}
-              : {
-                duration: 2,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }
-          }
-          style={{ filter: 'invert(1)' }}
-        />
-      </motion.div>
-
-      {needsChoice && (
-        <motion.div
-          role="group"
-          aria-label="Sound"
-          className="on-bone"
-          style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, opacity: logoOpacity }}
-        >
-          <span className="font-sans" style={{ fontSize: 'var(--text-label)', color: 'var(--color-text)' }}>
-            {loaded && !chosen ? 'Ready when you are' : 'Loading'}
-          </span>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {[
-              { on: true, label: 'Sound on' },
-              { on: false, label: 'Stay silent' },
-            ].map((b) => (
-              <button
-                key={b.label}
-                type="button"
-                onClick={() => choose(b.on)}
-                disabled={chosen}
-                className={`glass-pill${b.on ? ' glass-pill--solid' : ''}`}
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
-        </motion.div>
-      )}
+      <canvas ref={grainsRef} aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, imageRendering: 'pixelated' }} />
+      <img
+        ref={logoRef}
+        src={LOGO}
+        alt=""
+        draggable={false}
+        width={LOGO_PX}
+        height={LOGO_PX}
+        style={{ position: 'absolute', left: '50%', top: '50%', translate: '-50% -50%', filter: 'invert(1)', opacity: 0 }}
+      />
     </motion.div>
   )
 }

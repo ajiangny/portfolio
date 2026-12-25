@@ -88,6 +88,7 @@ export const GRADIENT = {
   PULSE_SPLIT: 0.04,    // red/cyan fringe on the front, likewise
   PULSE_INK: 0.5,        // how dark the front prints
   PULSE_SOFT: 0.15,      // strength when the artwork changes without a click (a click = 1)
+  MORPH_S: 1.1,          // seconds for the name to re-form as the hovered section's (and back)
   TEXT_WARP: 0.28,       // how hard the flow bends [data-gl-text] type (velocity in grid heights × this)
   TEXT_SPLIT: 0.034,     // red/cyan fringe of that type along the flow
   TEXT_SCALE: 0.75,      // text canvas resolution vs the framebuffer

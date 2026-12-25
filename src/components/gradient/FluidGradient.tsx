@@ -18,7 +18,9 @@ import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
+import { pulseSignal } from './pulseSignal'
 import { artCloseup } from './artCloseup'
+import { WORDS } from '../hero/wordmarkGlyphs'
 import { HERO_ART, SECTION_ART, type ArtFrame } from '../../data/sectionArt'
 import { accentSignal } from '../../style/accent'
 import { useLoadingContext } from '../../context/LoadingContext'
@@ -128,6 +130,7 @@ export default function FluidGradient() {
       textWasDrawn = drew
     }
 
+    let resetWords = () => {}
     let artShape = window.innerWidth / window.innerHeight
     function resize() {
       const base = Math.min(window.devicePixelRatio || 1, 2)
@@ -148,6 +151,7 @@ export default function FluidGradient() {
         const ts = Math.max(1, base * GRADIENT.TEXT_SCALE)
         textCanvas.width = Math.max(2, Math.round(w * ts))
         textCanvas.height = Math.max(2, Math.round(h * ts))
+        resetWords()
       }
     }
 
@@ -197,17 +201,90 @@ export default function FluidGradient() {
       }
     }
 
+    // Morph: over the hero, the name dissolves and re-forms as the section under
+    // the pointer in the nav (inkType in shaders.ts).
+    const words = [0, 1].map(() => ({ id: '', form: 0, top: 0, canvas: document.createElement('canvas') }))
+    let nameForm = 1
+    let wordWanted = ''
+    let wordShown = '' // '' = the name
+    let wordSince = 0
+    let wordAt = 0
+    const WORD_DWELL = 80   // ms on an entry before the name lets go
+    const NAME_DWELL = 180  // ms off the nav before it returns, so crossing a gap does nothing
+
+    function drawWord(slot: 0 | 1, id: string, name: SVGGElement, box: DOMRect) {
+      const word = words[slot]
+      const { w: ww, h: wh, em, letters } = WORDS[id]
+      word.canvas.width = textCanvas?.width ?? 2
+      word.canvas.height = textCanvas?.height ?? 2
+      const ctx = word.canvas.getContext('2d')
+      if (!ctx) return
+      // The name's own type size, centred where it stands.
+      const px = (name.getScreenCTM()?.a ?? 1) * Number(name.dataset.em)
+      const s = Math.min(px / em, box.width / ww)
+      const k = word.canvas.width / w
+      ctx.setTransform(k * s, 0, 0, k * s, k * (box.left + (box.width - ww * s) / 2), k * (box.top + (box.height - wh * s) / 2))
+      for (const d of letters) ctx.fill(new Path2D(d))
+      word.id = id
+      word.top = box.top
+      scene.setWord(slot, word.canvas)
+    }
+    // Drawn for the old size: back to the name.
+    resetWords = () => {
+      nameForm = 1
+      wordShown = ''
+      for (const word of words) { word.form = 0; word.id = '' }
+      scene.setMorph(1, 0, 0, 0, 0)
+    }
+    function updateWords(now: number) {
+      if (!textCanvas) return
+      const dt = Math.min(now - wordAt, 50) / 1000
+      wordAt = now
+      const hero = document.getElementById('hero')
+      const name = hero?.querySelector<SVGGElement>('g[data-gl-text]')
+      const box = name?.getBoundingClientRect()
+      const top = hero?.getBoundingClientRect().top ?? -h
+      if (!name || !box || top < -h / 2) {
+        // Off the hero (Contact shows the name too): no morph, no fade.
+        if (nameForm < 1) {
+          nameForm = 1
+          wordShown = ''
+          for (const word of words) word.form = 0
+          scene.setMorph(1, 0, 0, 0, 0)
+        }
+        return
+      }
+      const want = hoverSignal.section > 0 && top > -h * 0.2 ? ORDER[hoverSignal.section] : ''
+      if (want !== wordWanted) { wordWanted = want; wordSince = now }
+      if (wordWanted !== wordShown && now - wordSince > (wordWanted ? WORD_DWELL : NAME_DWELL)) {
+        if (!wordWanted || words.some((word) => word.id === wordWanted && word.form > 0)) wordShown = wordWanted
+        else {
+          const free = words.findIndex((word) => word.form === 0)
+          if (free >= 0) { drawWord(free as 0 | 1, wordWanted, name, box); wordShown = wordWanted }
+        }
+      }
+      if (nameForm === 1 && !wordShown) return
+      const step = dt / GRADIENT.MORPH_S
+      const move = (form: number, on: boolean) => Math.max(0, Math.min(1, form + (on ? step : -step * 1.25)))
+      nameForm = move(nameForm, !wordShown)
+      for (const word of words) word.form = move(word.form, word.id === wordShown)
+      const shift = (i: number) => (words[i].top - box.top) / h
+      scene.setMorph(nameForm, words[0].form, words[1].form, shift(0), shift(1))
+    }
+
     // Pulses: a ripple from a click, or the centre, that pushes and fringes the type, the
     // liquid and the picture as it passes (pulseAt in shaders.ts).
-    const pulses = [0, 1, 2].map(() => ({ x: 0, y: 0, amp: 0, since: 0 }))
+    const pulses = [0, 1, 2].map(() => ({ x: 0, y: 0, amp: 0, since: 0, s: 1 }))
     let pulseSlot = 0
-    function pulse(x: number, y: number, amp: number) {
-      pulses[pulseSlot] = { x, y, amp, since: performance.now() }
+    function pulse(x: number, y: number, amp: number, s: number = GRADIENT.PULSE_S) {
+      pulses[pulseSlot] = { x, y, amp, since: performance.now(), s }
       pulseSlot = (pulseSlot + 1) % pulses.length
     }
+    const firePulse = (x: number, y: number, amp: number, s: number) => pulse(x / w, 1 - y / h, amp, s)
+    pulseSignal.fire = firePulse
     function updatePulses(now: number) {
       pulses.forEach((p, i) => {
-        const k = Math.max(0, now - p.since) / 1000 / GRADIENT.PULSE_S
+        const k = Math.max(0, now - p.since) / 1000 / p.s
         if (k >= 1) p.amp = 0
         scene.setPulse(i, p.x, p.y, Math.min(k, 1), p.amp)
       })
@@ -339,6 +416,7 @@ export default function FluidGradient() {
       updateFlood()
       updateArt(now)
       updatePulses(now)
+      updateWords(now)
       scene.update({
         pointer,
         ambient: true,
@@ -406,6 +484,7 @@ export default function FluidGradient() {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseleave', onLeave)
       window.removeEventListener('click', onClick)
+      if (pulseSignal.fire === firePulse) pulseSignal.fire = null
       window.removeEventListener('touchstart', onTouch)
       window.removeEventListener('touchmove', onTouch)
       window.removeEventListener('touchend', onTouchEnd)
