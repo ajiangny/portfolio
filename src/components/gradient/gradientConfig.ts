@@ -80,6 +80,7 @@ export const GRADIENT = {
   ABERRATION_HOT: 0.03,  // extra split around the moving cursor and in fast flow
   ART_STRENGTH: 0.3,     // how dark the artwork close-ups print (0 = off, 1 = full ink)
   ART_FORM_S: 2.4,       // seconds for the dither to gather into it
+  ART_WORK_S: 1.4,       // the same for an opened project's: it answers a press
   ART_FIRST_S: 10,       // seconds the hero opens clean (or until a click)
   ART_HOLD_S: 9,         // seconds the hero keeps one piece before the next
   ART_ZOOM: 0.14,        // how far the pieces slowly zoom in and back out (0 = still)

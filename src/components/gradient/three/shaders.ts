@@ -143,6 +143,7 @@ uniform vec2 uWordShift;    // how far each word has scrolled since it was drawn
 uniform vec4 uPulses[3];    // ripples: xy = origin in uv, z = progress 0..1, w = strength (0 = none)
 uniform vec3 uPulseLook;    // push, red/cyan split (both in screen heights), ink
 uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
+uniform float uDrift;       // how far the grains of type stray as it dissolves (1 = the name's)
 uniform float uRise;        // 0..1 About → Projects: the light ground coming up (projects/arrival.ts)
 uniform vec3 uRiseColor;
 uniform vec2 uScreen;       // css px
@@ -238,7 +239,7 @@ float inkType(sampler2D tex, float form, vec2 uv) {
   vec2 np = cuv * vec2(aspect, 1.0) * 3.5;
   vec2 swirl = vec2(vnoise(np + uTime * 0.15), vnoise(np + 17.0 - uTime * 0.15)) - 0.5;
   vec2 stray = vec2(hash21(id), hash21(id + 31.7)) - 0.5;
-  vec2 q = cuv + (swirl * away * 0.34 + stray * away * away * 0.2) / vec2(aspect, 1.0);
+  vec2 q = cuv + (swirl * away * 0.34 + stray * away * away * 0.2) * uDrift / vec2(aspect, 1.0);
 
   // A soft reading of the strokes, so raising the cut thins them.
   vec2 r = (0.004 + 0.012 * away) / vec2(aspect, 1.0);
@@ -353,9 +354,17 @@ void main() {
     color = lo + x * span;
   }
 
+  // About → Projects: the light ground comes up, under the heading that forms on it.
+  float risen = 0.0;
+  if (uRise > 0.0) {
+    vec2 at = cell / uRes;
+    risen = riseAt(vec2(at.x, 1.0 - at.y) * uScreen, uScreen, uRise);
+    color = mix(color, uRiseColor, dithered(risen, frag / max(uDitherPx, 1.0)));
+  }
+
   // Type is ink on a light ground and bone on a dark one. It changes over cell
   // by cell through the dither while the ground passes mid-grey.
-  float toBone = 1.0 - smoothstep(0.45, 0.53, ground);
+  float toBone = (1.0 - smoothstep(0.45, 0.53, ground)) * (1.0 - risen);
   vec3 typeColor = mix(uTextColor, uTextLight, dithered(toBone, frag / max(uDitherPx, 1.0)));
 
   // Type rides the same flow: it stays put and crisp at rest, but where the
@@ -399,12 +408,6 @@ void main() {
     float m = clamp(f / 0.16, 0.0, 1.0);
     float flooded = dithered(m, frag / max(uDitherPx, 1.0));
     color = mix(color, uTextColor, flooded);
-  }
-
-  if (uRise > 0.0) {
-    vec2 at = cell / uRes;
-    float up = riseAt(vec2(at.x, 1.0 - at.y) * uScreen, uScreen, uRise);
-    color = mix(color, uRiseColor, dithered(up, frag / max(uDitherPx, 1.0)));
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);

@@ -9,6 +9,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { createWallScene, TRAIL_MAX, type Picture, type Trail, type WallScene } from '../about/wallScene'
+import { cursorCover } from '../style/cursorCover'
 import { previewPlace, previewSize } from './previewPlace'
 
 const IN_S = 0.62
@@ -122,6 +123,7 @@ export default function WorkPreview({ pictures, clips, over, names }: Props) {
           ink: true,
         })
       })
+      cursorCover.box = drawn.length ? { left: at.x - size.w / 2, right: at.x + size.w / 2, top: at.y - size.h / 2, bottom: at.y + size.h / 2 } : null
       // It is held where the cursor is, so its middle is what lags.
       trail.count = 0
       if (!calm && drawn.length && Math.hypot(off.x, off.y) > 1) {
@@ -147,6 +149,7 @@ export default function WorkPreview({ pictures, clips, over, names }: Props) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       gone = true
+      cursorCover.box = null
       cancelAnimationFrame(raf)
       link.wake = () => {}
       io.disconnect()

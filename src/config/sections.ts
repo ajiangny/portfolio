@@ -34,7 +34,8 @@ export interface Section {
 export const SECTIONS: Section[] = [
   { id: 'hero',     label: 'Home',     themeRgb: [238, 236, 231],   scrollOffsetVh: 0 },
   { id: 'about',    label: 'About',    themeRgb: [14, 14, 16],   scrollOffsetVh: 2.7 },
-  { id: 'projects', label: 'Projects', themeRgb: [238, 236, 231], scrollOffsetVh: 0 },
+  // Named Work for visitors; the id stays, so old links to #projects still land.
+  { id: 'projects', label: 'Work',     themeRgb: [238, 236, 231], scrollOffsetVh: 0 },
   { id: 'gallery',  label: 'Gallery',  themeRgb: [8, 8, 9],       scrollOffsetVh: 0 },
   { id: 'contact',  label: 'Contact',  themeRgb: [238, 236, 231], scrollOffsetVh: 0 },
 ]

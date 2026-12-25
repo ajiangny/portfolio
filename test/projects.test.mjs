@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { previewPlace, previewSize } from '../src/components/projects/previewPlace.ts'
-import { TECH_LOGOS, works } from '../src/data/projectsData.ts'
+import { GROUPS, TECH_LOGOS, works } from '../src/data/projectsData.ts'
 
 const VIEWS = [[1024, 700], [1200, 760], [1440, 900], [1920, 1200]]
 
@@ -29,12 +29,19 @@ test('the preview is beside the cursor when there is room', () => {
   assert.ok(left.x + size.w / 2 < 1380)
 })
 
+test('every project is in a filter, and no filter is empty', () => {
+  for (const w of works) assert.ok(w.groups.length && w.groups.every((g) => GROUPS.includes(g)), w.title)
+  for (const g of GROUPS) assert.ok(works.some((w) => w.groups.includes(g)), g)
+  assert.ok(works.find((w) => w.title === 'Pear Protocol').groups.includes('Experience'))
+})
+
 test('every project has its facts and pictures', () => {
   assert.equal(new Set(works.map((w) => w.title)).size, works.length)
   for (const w of works) {
     assert.ok(w.title && w.kind && w.role && w.text && w.tech.length, w.title)
     assert.ok(w.pictures.length > 0, w.title)
     for (const t of w.tech) assert.ok(TECH_LOGOS[t], `${t} has no logo`)
+    assert.ok(existsSync(`public${w.art.src}`), w.art.src)
     assert.ok(!w.pictures[0].endsWith('.mp4'), w.title)
     const stills = w.pictures.map((f) => f.replace('.mp4', '.webp'))
     for (const f of [...w.pictures, ...stills, ...(w.motion ? [w.motion] : [])]) assert.ok(existsSync(`public/thumbnail/${f}`), f)

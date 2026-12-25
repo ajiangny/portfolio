@@ -6,10 +6,11 @@
  * stands at the end of the row, in dots until the row reaches the middle of the
  * screen.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { createDitherLine, type DitherLine } from '../about/ditherLine'
 import { bayer, DOT, INK } from '../style/dither'
+import Stage from './Stage'
 import DitherReveal from '../style/DitherReveal'
 import { LOGOS, type Logo } from '../../data/logos'
 import { TECH_LOGOS, type Work } from '../../data/projectsData'
@@ -79,42 +80,28 @@ function Thumb({ file }: { file: string }) {
   )
 }
 
-/** A picture, or a silent looping clip that only plays while its row is open. */
-function Shot({ file, still, alt, playing }: { file: string; still: string; alt: string; playing: boolean }) {
-  const reduce = !!useReducedMotion()
-  const ref = useRef<HTMLVideoElement | null>(null)
-  useEffect(() => {
-    const video = ref.current
-    if (!video || !playing || reduce) return
-    // A row can hold several: only those on screen run.
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) void video.play().catch(() => {})
-      else video.pause()
-    })
-    io.observe(video)
-    return () => { io.disconnect(); video.pause() }
-  }, [playing, reduce])
-  if (!file.endsWith('.mp4')) return <img src={src(reduce ? still : file)} alt={alt} decoding="async" />
-  return <video ref={ref} src={src(file)} poster={src(still)} aria-label={alt} muted loop playsInline preload="metadata" />
-}
-
 interface Props {
   work: Work
   id: string
   open: boolean
   over: boolean
+  /** The row above is hovered, so this one's line is its lower one. */
+  under: boolean
+  /** Filtered out: folds away (Projects.tsx). */
+  gone: boolean
   onOver: (on: boolean) => void
   onToggle: (row: HTMLElement) => void
   nameRef: (el: HTMLElement | null) => void
 }
 
-export default function WorkRow({ work, id, open, over, onOver, onToggle, nameRef }: Props) {
+export default function WorkRow({ work, id, open, over, under, gone, onOver, onToggle, nameRef }: Props) {
   const still = !!useReducedMotion()
   const row = useRef<HTMLLIElement | null>(null)
   const canvas = useRef<HTMLCanvasElement | null>(null)
   const line = useRef<DitherLine | null>(null)
-  const [opened, setOpened] = useState(false) // its pictures load the first time
-  if (open && !opened) setOpened(true)
+  const [was, setWas] = useState(false)
+  const [round, setRound] = useState(0) // times it has been opened: each starts from the first picture
+  if (open !== was) { setWas(open); if (open) setRound(round + 1) }
 
   useEffect(() => {
     if (!canvas.current) return
@@ -125,10 +112,12 @@ export default function WorkRow({ work, id, open, over, onOver, onToggle, nameRe
   const lit = over || open
   useEffect(() => { line.current?.show(work.title, still, lit) }, [work.title, still, lit])
 
-  const [first, ...rest] = work.pictures
+  const [first] = work.pictures
+  const shots = useMemo(() => work.pictures.map((p, i) => ({ file: i === 0 ? work.motion ?? p : p, still: p.replace('.mp4', '.webp') })), [work])
   return (
-    <li ref={row} className="work-row" data-over={over || undefined} data-open={open || undefined}>
-      <div className="work-rule" data-rule />
+    <li ref={row} className="work-row" data-over={over || undefined} data-under={under || undefined} data-open={open || undefined} inert={gone}>
+      <div className="work-row-in">
+      <div className="work-rule" data-rule={gone ? undefined : ''} />
       <h3>
         <button
           type="button"
@@ -142,7 +131,7 @@ export default function WorkRow({ work, id, open, over, onOver, onToggle, nameRe
         >
           <span className="work-name" ref={nameRef}>
             <span>{work.title}</span>
-            <canvas ref={canvas} aria-hidden="true" />
+            <canvas ref={canvas} data-glow aria-hidden="true" />
           </span>
           <span className="work-facts">
             <span>{work.kind}</span>
@@ -155,10 +144,10 @@ export default function WorkRow({ work, id, open, over, onOver, onToggle, nameRe
         <div>
           <div className="work-more">
             <div className="work-about">
-              <p className="work-role">{work.role}</p>
+              <p className="work-role" data-glow>{work.role}</p>
               <p className="work-text">{work.text}</p>
               <ul className="work-tech">
-                {work.tech.map((t) => <li key={t}><Mark name={t} />{t}</li>)}
+                {work.tech.map((t) => <li key={t} data-cursor-pill="fill"><Mark name={t} />{t}</li>)}
               </ul>
               {(work.live || work.code) && (
                 <p className="work-links">
@@ -167,14 +156,12 @@ export default function WorkRow({ work, id, open, over, onOver, onToggle, nameRe
                 </p>
               )}
             </div>
-            <DitherReveal on={open} delay={0.15} className={work.kind === 'Game' ? 'work-pictures work-pictures-game' : 'work-pictures'}>
-              <div data-nav-tone="dark">{opened && <Shot file={work.motion ?? first} still={first} alt={`${work.title}, screenshot`} playing={open} />}</div>
-              {rest.map((p, i) => (
-                <div key={p} data-nav-tone="dark">{opened && <Shot file={p} still={p.replace('.mp4', '.webp')} alt={`${work.title}, screenshot ${i + 2}`} playing={open} />}</div>
-              ))}
+            <DitherReveal on={open} delay={0.15} className="work-stage">
+              <Stage key={round} title={work.title} shots={shots} open={open} load={round > 0} game={work.kind === 'Game'} />
             </DitherReveal>
           </div>
         </div>
+      </div>
       </div>
     </li>
   )

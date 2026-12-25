@@ -72,6 +72,7 @@ export class FluidScene {
         uLevels: { value: GRADIENT.DITHER_LEVELS },
         uText: { value: null },
         uTextOn: { value: 0 },
+        uDrift: { value: 1 },
         uTextColor: { value: new Vector3(14 / 255, 14 / 255, 16 / 255) },
         uTextLight: { value: new Vector3(238 / 255, 236 / 255, 231 / 255) },
         uTextWarp: { value: GRADIENT.TEXT_WARP },
@@ -183,9 +184,10 @@ export class FluidScene {
   }
 
   /** How far the wordmark and each word have formed (0..1), and how far each
-   *  word has scrolled since it was drawn (uv, y up). */
-  setMorph(name: number, a: number, b: number, shiftA: number, shiftB: number) {
+   *  word has scrolled since it was drawn (uv, y up). `drift`: how far the grains stray, 1 = the name's. */
+  setMorph(name: number, a: number, b: number, shiftA: number, shiftB: number, drift = 1) {
     if (!this.supported) return
+    this.composite.uniforms.uDrift.value = drift
     this.composite.uniforms.uMorph.value.set(name, a, b)
     this.composite.uniforms.uWordShift.value.set(shiftA, shiftB)
   }

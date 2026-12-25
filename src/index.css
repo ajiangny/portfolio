@@ -319,7 +319,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 /* ── Chanel and Coco (Dogs.tsx) ────────────────────────
    Each button is just the body, so the empty space round it stays clickable. */
 .dog-layer { position: absolute; inset: 0; pointer-events: none; }
-.proximity-glow { position: absolute; left: 0; top: 0; visibility: hidden; max-width: none; }
+.proximity-glow { position: absolute; left: 0; top: 0; visibility: hidden; max-width: none; pointer-events: none; }
 .photo-dither { position: absolute; image-rendering: pixelated; max-width: none; }
 .dog {
   position: absolute;
@@ -1141,10 +1141,26 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 
 /* ── Projects ──────────────────────────────────────────
    Projects.tsx: names on thin lines. projects/WorkRow.tsx is one row. */
-.projects { padding: clamp(6rem, 13vh, 9rem) clamp(1.25rem, 2.8vw, 2.5rem) clamp(7rem, 16vh, 11rem); max-width: 2200px; margin-inline: auto; color: var(--color-ink); }
+/* However few rows are left, Gallery stays below the screen while the filter is on it. */
+.projects { min-height: calc(100svh + 22rem); padding: clamp(6rem, 13vh, 9rem) clamp(1.25rem, 2.8vw, 2.5rem) clamp(7rem, 16vh, 11rem); max-width: 2200px; margin-inline: auto; color: var(--color-ink); }
 .projects header p { margin-top: 1.1rem; max-width: 40rem; font-size: 1.0625rem; line-height: 1.5; text-wrap: balance; color: rgb(var(--ink-rgb) / 0.68); }
-.work-list { margin-top: clamp(2.5rem, 7vh, 4.5rem); }
-.work-rule { height: 1px; background: rgb(var(--ink-rgb) / 0.28); }
+.projects > .proximity-glow { position: fixed; z-index: 1; }
+.work-filter { display: flex; flex-wrap: wrap; gap: 0 0.25rem; margin: clamp(1.25rem, 3.5vh, 2.25rem) 0 0 -14px; }
+.work-filter button { min-height: 44px; padding: 0 14px; font-size: 1.0625rem; line-height: 1.3; color: rgb(var(--ink-rgb) / 0.68); cursor: pointer; transition: color 0.25s; }
+.work-filter span { padding-bottom: 3px; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.work-filter sup { font-size: 0.75em; font-variant-numeric: tabular-nums; }
+.work-filter button[aria-pressed='true'] { color: var(--color-ink); }
+.work-filter button[aria-pressed='true'] span { background-size: 100% 1.5px; }
+.work-filter button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -4px; border-radius: 999px; }
+@media (max-width: 767px) { .work-filter { gap: 0; margin-left: -8px; } .work-filter button { padding: 0 8px; font-size: 0.9375rem; } }
+.work-list { margin-top: clamp(1rem, 2.5vh, 1.75rem); }
+.work-row { display: grid; grid-template-rows: minmax(0, 1fr); }
+.work-row-in { min-width: 0; min-height: 0; }
+.work-rule { position: relative; height: 1px; }
+/* The line, and the ink that soaks along it from the cursor (--ink-x). Both leave
+   a gap where the cursor's drop has run into it (Cursor.tsx). */
+.work-rule::before, .work-rule::after { content: ''; position: absolute; inset: 0; background: rgb(var(--ink-rgb) / 0.28); }
+.work-rule[style*='--gap']::before, .work-rule[style*='--gap']::after { mask-image: linear-gradient(90deg, #000 var(--gap-from), transparent 0 var(--gap-to), #000 0); }
 .work-head {
   display: flex; align-items: center; gap: 1.5rem; width: 100%;
   padding: clamp(0.9rem, 1.5vw, 1.35rem) 0; text-align: left;
@@ -1161,6 +1177,8 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .work-row[data-over] .work-name, .work-row[data-open] .work-name { transform: translateX(clamp(8px, 1.4vw, 22px)); }
   .work-list[data-over] .work-row:not([data-over], [data-open]) :is(.work-name, .work-facts) { opacity: 0.32; }
   .work-row[data-over] .work-facts { color: var(--color-ink); }
+  .work-rule::after { inset: -0.5px 0; background: var(--color-ink); transform: scaleX(0); transform-origin: var(--ink-x, 0) 50%; transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  :is(.work-row[data-over], .work-row[data-under]) .work-rule::after, .work-rule[data-under]::after { transform: none; }
 }
 .work-fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.6s cubic-bezier(0.3, 0.8, 0.2, 1), visibility 0s 0.6s; }
 .work-fold > div { overflow: hidden; min-height: 0; }
@@ -1169,16 +1187,27 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .work-about { max-width: 34rem; font-size: 1.0625rem; line-height: 1.6; color: rgb(var(--ink-rgb) / 0.78); }
 .work-role { margin-bottom: 0.75rem; font-weight: 600; color: var(--color-ink); }
 .work-tech { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; margin-top: 1.5rem; font-size: 0.9375rem; line-height: 1.3; color: var(--color-ink); }
-.work-tech li { display: inline-flex; align-items: center; gap: 0.5rem; }
+.work-tech li { display: inline-flex; align-items: center; gap: 0.5rem; padding: 4px 10px; margin: -4px -10px; } /* room for the cursor's pill */
 .work-links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
 .work-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.4rem; border: 1px solid rgb(var(--ink-rgb) / 0.5); border-radius: 999px; font-size: 0.9375rem; font-weight: 500; color: var(--color-ink); }
 .work-links a:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
-.work-pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-self: start; }
-.work-pictures > div { aspect-ratio: 1280 / 662; overflow: hidden; border: 1px solid var(--color-ink); background: rgb(var(--ink-rgb) / 0.08); }
-.work-pictures > div:first-child, .work-pictures > div:nth-child(2):last-child { grid-column: 1 / -1; }
-/* A game fills a 16:9 screen, with its score and health at the very edges. */
-.work-pictures-game > div { aspect-ratio: 16 / 9; }
-.work-pictures :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
+.work-stage { align-self: start; min-width: 0; }
+.stage-main { position: relative; aspect-ratio: 1280 / 662; overflow: hidden; border: 1px solid var(--color-ink); background: rgb(var(--ink-rgb) / 0.08); touch-action: pan-y; }
+.stage-game { aspect-ratio: 16 / 9; } /* the games are all 16:9, with something in every corner */
+.stage-layer { position: absolute; inset: 0; }
+.stage :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.stage-strip { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 8rem); gap: 10px; margin-top: 12px; }
+.stage-strip button { position: relative; padding: 0 0 7px; cursor: pointer; }
+.stage-strip span { display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--color-ink); background: rgb(var(--ink-rgb) / 0.08); }
+.stage-strip img { opacity: 0.45; transition: opacity 0.3s; }
+.stage-strip button:is([aria-current], :hover) img { opacity: 1; }
+/* How far the current one has got; whole once it has been picked. */
+.stage-strip button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--color-ink); transform: scaleX(0); transform-origin: 0 50%; }
+.stage-strip button[aria-current]::after { transform: scaleX(var(--part, 1)); }
+.stage-strip button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+@media (max-width: 767px) {
+  .stage-strip { grid-auto-columns: 84px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: -4px; padding: 4px; }
+}
 .work-preview { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
 @media (min-width: 900px) {
   .work-more { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); }
@@ -1374,3 +1403,4 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
    stay for screen readers, hit-testing and their springs, but paint nothing. */
 html[data-gl-text="on"] [data-gl-text] { fill: transparent; }
 html[data-gl-text="on"] .wm-split { display: none; }
+@media (hover: hover) and (min-width: 768px) { html[data-gl-text="on"] [data-gl-type] { color: transparent; } }

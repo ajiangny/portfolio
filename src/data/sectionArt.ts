@@ -42,11 +42,12 @@ export const HERO_ART: ArtFrame[] = [
 
 // One piece each, in the section itself and when the nav previews it.
 export const SECTION_ART: Record<string, ArtFrame> = {
-  // The one lit eye. It and the gallery's bust sit
-  // clear of the name, for when the nav previews them over the hero.
-  about: { src: '/art/art1.webp', focus: [0.6, 0.37], at: [0.3, 0.77], zoom: 0.6 },
-  // A pen sketch at full speed, faint enough to read a list over.
-  projects: { src: '/art/art15.webp', focus: [0.5, 0.52], at: [0.5, 0.5], zoom: 1, strength: 0.4 },
+  // Chanel and Coco on a drive. White on black (art15 turned over): this ground
+  // prints highlights, and paper would come out as a grey sheet.
+  about: { src: '/art/art15-night.webp', focus: [0.5, 0.52], at: [0.5, 0.5], zoom: 1, strength: 0.7 },
+  // A rabbit pushing a loaded cart, hard at work. art17 set in a wide sheet, so that all
+  // of it shows in the space between the names and the years.
+  projects: { src: '/art/art17-wide.webp', focus: [0.61, 0.5], at: [0.61, 0.5], zoom: 1, tall: { at: [0.5, 0.5], zoom: 1 }, strength: 0.6 },
   // A white bust on black, like a piece in a dark room.
   gallery: { src: '/art/art7.webp', focus: [0.6, 0.42], at: [0.84, 0.32], zoom: 0.72 },
   // Company round a campfire.

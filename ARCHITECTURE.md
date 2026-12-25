@@ -220,13 +220,31 @@ set of ink-blot images with a dithered edge, stepped by `build`; no mask at rest
 ### Projects (`Projects.tsx`, `projects/`)
 Normal flow, on calm bone (`dye: 0` in its palette: no liquid, only the faint
 sketch). One row per entry of `works` (`data/projectsData.ts`): name, kind, year.
+Visitors see it as "Work"; the id and file names stay `projects`.
+- **Filter:** `GROUPS` in the data, each project in one or more (`groups`). Rows that
+  don't match dissolve, then fold away; they stay mounted (`sift` in `Projects.tsx`).
 - **Hover** (mouse): the other rows dim, the name dissolves into italic
   (`about/ditherLine.ts` on a canvas over the real text) and `WorkPreview.tsx`
   draws the picture beside the cursor with the About wall's scene, in ink dots.
+- **Hover:** the row's `.work-rule` lines soak with ink from the cursor out (CSS,
+  `--ink-x`). `Cursor.tsx` runs into any `[data-rule]` inside `[data-cursor-lines]`
+  when near, puts a pill round each tool, and a frame round each picture
+  (`data-cursor-pill="frame"`).
+- **Lettering:** the heading is `data-gl-type`: with a mouse the background shader draws
+  it, warped and split like the Hero's name (`FluidGradient.tsx`). The line under it, the
+  names and the roles are `data-glow` (`about/ProximityGlow.tsx`, `ink`).
   `previewPlace.ts` keeps it on screen and off the name.
 - **Open** (press, Enter): `WorkRow.tsx` unfolds in place, one at a time.
   `hold()` in `Projects.tsx` scrolls along so the pressed row stays put, or comes
   up just enough to show what opened. Escape closes.
+- **Pictures of an open row** (`projects/Stage.tsx`, timing in `stagePlay.ts`): one large,
+  the rest as thumbnails. Goes through them by itself (a clip to its end, a screenshot for
+  `SHOW_S`), waits while hovered, focused or off screen, and stays once one is picked.
+  Only the current and the next are fetched; one clip plays at a time.
+- **Background of an open row:** `Projects.tsx` writes the project's `art` to
+  `gradient/workSignal.ts`, and `updateArt` in `FluidGradient.tsx` shows it in place of the
+  section's piece. Files are `public/art/work-*.webp`: grey line drawings on white, 16:10,
+  subject on the left. Solid shapes sit too heavily under the text.
 - **Touch**: each row ends in a small two-tone picture that gets its colours in
   the middle of the screen.
 

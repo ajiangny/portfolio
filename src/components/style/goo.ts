@@ -62,8 +62,8 @@ export function gooPath(drops: Drop[], pill: Pill | Pill[] | null, ox = 0, oy = 
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
 
   // Fine enough for a round dot, coarser for a long stroke (~5k samples).
-  // A rim has to be sampled finer than it is thick.
-  const step = Math.min(Math.max(1.5, Math.sqrt(((x1 - x0) * (y1 - y0)) / 5000)), Math.max(1, (pills[0]?.band ?? Infinity) / 2))
+  // A rim or a thin line has to be sampled finer than it is thick.
+  const step = Math.min(Math.max(1.5, Math.sqrt(((x1 - x0) * (y1 - y0)) / 5000)), Math.max(1, (pills[0]?.band ?? Infinity) / 2), ...pills.map((p) => Math.max(0.8, Math.min(p.hw, p.hh))))
   const cols = Math.ceil((x1 - x0) / step) + 1
   const rows = Math.ceil((y1 - y0) / step) + 1
   const f = new Float32Array(cols * rows)

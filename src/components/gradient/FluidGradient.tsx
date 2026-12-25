@@ -19,6 +19,7 @@ import { lerp3, type Vec3 } from './colors'
 import { arrivalOf, rise } from '../projects/arrival'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
+import { workSignal } from './workSignal'
 import { introOpened } from './introSignal'
 import { pulseSignal } from './pulseSignal'
 import { artCloseup } from './artCloseup'
@@ -28,6 +29,8 @@ import { DOT } from '../style/dither'
 import { ditherCell } from '../style/ditherMask'
 import { useLoadingContext } from '../../context/LoadingContext'
 
+const HEAD_DRIFT = 0.22 // a heading's grains stay by its letters
+const PAST = 40 // px that a heading's letters may reach out of its box
 const ORDER = SECTIONS.map((s) => s.id)
 
 export default function FluidGradient() {
@@ -96,6 +99,32 @@ export default function FluidGradient() {
     const tctx = textCanvas?.getContext('2d') ?? null
     const pathCache = new WeakMap<SVGPathElement, { d: string; p: Path2D }>()
     let textWasDrawn = false
+    // Headings set in a font ([data-gl-type]): with a mouse only, as their CSS in
+    // index.css. On phones the field is too coarse for them and trails the scroll.
+    const mouse = window.matchMedia('(hover: hover) and (min-width: 768px)')
+    const typeCache = new WeakMap<HTMLElement, { key: string; font: string; ascent: number; letters: { c: string; x: number; y: number }[] }>()
+    let headForm = 1 // of the heading on screen: it dissolves as the name does (inkType in shaders.ts)
+    let headWas = 1
+    function setType(el: HTMLElement, box: DOMRect) {
+      const key = `${box.width}|${box.height}|${document.fonts.status}`
+      const had = typeCache.get(el)
+      if (had?.key === key) return had
+      const css = getComputedStyle(el)
+      const font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`
+      tctx!.font = font
+      const letters: { c: string; x: number; y: number }[] = []
+      const range = document.createRange()
+      const node = el.firstChild
+      if (node instanceof Text) for (let i = 0; i < node.length; i++) {
+        range.setStart(node, i)
+        range.setEnd(node, i + 1)
+        const r = range.getBoundingClientRect()
+        letters.push({ c: node.data[i], x: r.left - box.left, y: r.top - box.top })
+      }
+      const made = { key, font, ascent: tctx!.measureText('A').fontBoundingBoxAscent, letters }
+      typeCache.set(el, made)
+      return made
+    }
     if (textCanvas && tctx) {
       scene.setTextCanvas(textCanvas)
       scene.setTextFlow(isMobile ? GRADIENT.MOBILE_TEXT_FLOW : 1)
@@ -108,6 +137,7 @@ export default function FluidGradient() {
       tctx.setTransform(1, 0, 0, 1, 0, 0)
       tctx.clearRect(0, 0, textCanvas.width, textCanvas.height)
       let drew = false
+      headForm = 1
       for (const g of document.querySelectorAll<SVGGElement>('g[data-gl-text]')) {
         const r = g.getBoundingClientRect()
         if (r.bottom < 0 || r.top > h || r.width === 0) continue
@@ -142,6 +172,24 @@ export default function FluidGradient() {
             tctx.globalCompositeOperation = 'source-over'
           }
         }
+        drew = true
+      }
+      if (mouse.matches) for (const el of document.querySelectorAll<HTMLElement>('[data-gl-type]')) {
+        const box = el.getBoundingClientRect()
+        const form = Number(el.dataset.form ?? 1) // on its way in, and under the nav (Projects.tsx)
+        if (box.bottom < -PAST || box.top > h + PAST || !box.width || !form) continue
+        const { font, ascent, letters } = setType(el, box)
+        tctx.save()
+        tctx.setTransform(k, 0, 0, k, 0, 0)
+        tctx.beginPath()
+        tctx.rect(box.left - PAST, box.top - PAST, box.width + 2 * PAST, box.height + 2 * PAST)
+        tctx.clip()
+        tctx.globalAlpha = 1
+        tctx.fillStyle = '#000'
+        tctx.font = font
+        for (const { c, x, y } of letters) tctx.fillText(c, box.left + x, box.top + y + ascent)
+        tctx.restore()
+        headForm = form
         drew = true
       }
       if (drew || textWasDrawn) scene.markTextDirty()
@@ -324,10 +372,12 @@ export default function FluidGradient() {
     // opens clean, then drifts through HERO_ART at random, on a timer or on a
     // click, spreading from the click.
     const artOn = !reduceMotion && GRADIENT.ART_STRENGTH > 0
-    const slots = [{ form: 0, on: false }, { form: 0, on: false }]
+    const slots = [{ form: 0, on: false, s: GRADIENT.ART_FORM_S }, { form: 0, on: false, s: GRADIENT.ART_FORM_S }]
     const prepared = new Map<ArtFrame, HTMLCanvasElement | null>() // null = on its way, or failed
     let artShown: ArtFrame | null = null
     let artWanted: ArtFrame | null = null
+    let workLast: ArtFrame | null = null
+    let workBefore = false // the piece before this one was a project's: its own comes back as fast
     let artSince = 0 // when the wanted piece last changed
     let artAt = 0
     let heroPiece: ArtFrame | null = null
@@ -368,7 +418,7 @@ export default function FluidGradient() {
       const id = hoverSignal.section > 0 ? ORDER[hoverSignal.section] : sectionInView()
       const k = arrival()
       const between = hoverSignal.section <= 0 && k > 0.02 && k < 0.98 // no picture while About turns into Projects
-      const want = between ? null : id === 'hero' ? heroPiece : (id && SECTION_ART[id]) || null
+      const want = between ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : (id && SECTION_ART[id]) || null
       if (loading) loading = document.querySelector('[data-loading]') !== null
       else if (!heroPiece) {
         heroNext ??= drawPiece()
@@ -376,7 +426,12 @@ export default function FluidGradient() {
         heroHeld += dt
         if (heroHeld > GRADIENT.ART_FIRST_S) stepHero()
       }
-      if (want !== artWanted) { artWanted = want; artSince = now }
+      if (want !== artWanted) {
+        if (artWanted && artWanted === workLast) prepared.delete(artWanted) // only the open project's is kept
+        workLast = want && want === workSignal.art ? want : null
+        artWanted = want
+        artSince = now
+      }
       if (want !== artShown) {
         for (const s of slots) s.on = false
         if (want) prepareArt(want)
@@ -388,7 +443,9 @@ export default function FluidGradient() {
           if (!artFrom && sectionInView() === 'hero') {
             pulse(0.5, 0.5, GRADIENT.PULSE_SOFT)
           }
-          scene.setArt(free as 0 | 1, canvas, GRADIENT.ART_STRENGTH * (want.strength ?? 1), id === 'hero' ? artFrom : null)
+          scene.setArt(free as 0 | 1, canvas, GRADIENT.ART_STRENGTH * (want.strength ?? 1), id === 'hero' ? artFrom : want === workSignal.art && workSignal.from ? { x: workSignal.from.x / w, y: 1 - workSignal.from.y / h } : null)
+          slots[free].s = want === workSignal.art || workBefore ? GRADIENT.ART_WORK_S : GRADIENT.ART_FORM_S
+          workBefore = want === workSignal.art
           slots[free].on = true
           artShown = want
           artFrom = null
@@ -400,7 +457,7 @@ export default function FluidGradient() {
         if (heroHeld > GRADIENT.ART_HOLD_S) stepHero()
       }
       for (const s of slots) {
-        s.form = s.on ? Math.min(1, s.form + dt / GRADIENT.ART_FORM_S) : Math.max(0, s.form - dt / GRADIENT.ART_FADE_S)
+        s.form = s.on ? Math.min(1, s.form + dt / s.s) : Math.max(0, s.form - dt / GRADIENT.ART_FADE_S)
       }
       scene.setArtForm(slots[0].form, slots[1].form)
     }
@@ -464,6 +521,9 @@ export default function FluidGradient() {
       updateArt(now)
       updatePulses(now)
       updateWords(now)
+      // Never on screen with the name, which has the same dissolve to itself.
+      if (headForm < 1 || headWas < 1) scene.setMorph(headForm, 0, 0, 0, 0, headForm < 1 ? HEAD_DRIFT : 1)
+      headWas = headForm
       scene.update({
         pointer,
         ambient: true,

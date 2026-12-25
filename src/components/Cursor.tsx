@@ -16,6 +16,10 @@
  * liquid rim round the target that the drop runs into at the edge, and "bead"
  * (the bars) a strand from [data-cursor-thumb] to the drop, which keeps to the bar. 
  *
+ * Round a picture ("frame") a thin frame opens out of the drop, which stays free
+ * inside. That frame, and the [data-rule] lines within [data-cursor-lines], are
+ * liquid too: a drop that comes near one reaches over and runs into it.
+ *
  * Over [data-cursor-label] targets the drop runs to the target's top edge and a
  * bubble with the name in it wells up out of it, joined by a neck that points at
  * the target and follows it if it moves; on leaving it all drains back. That one is solid, so the name reads on anything.
@@ -26,6 +30,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useMotionValue, useReducedMotion } from 'framer-motion'
+import { cursorCover } from './style/cursorCover'
 import { gooPath, MELT, type Drop, type Pill } from './style/goo'
 
 const R_REST = 5         // px, drop radius
@@ -41,6 +46,8 @@ const OUTLINE = { PAD: 2, CORNER: 3, LINE: 1.5, R: 6 } // px; R: the drop inside
 const DISC_PAD = 3       // px round a round button
 const RING = { PAD: 5, BAND: 2.25, NEAR: 16 } // px off the record; thickness, inwards (both as in vinyl.ts); how near the drop runs into one that is already there
 const BEAD = { R: 6, LINE: 2.5 }    // px; LINE: half the strand's thickness
+const FRAME = { PAD: 4, LINE: 1 }     // px off the picture; half its thickness
+const STRAND = { REACH: 22, HALF: 62, LINE: 1 } // px between drop and line at which they join; how much of the line gives, each way; half its thickness
 const BUBBLE = { PAD: 13, HALF_H: 14, UP: 27, R: 5.5, GAP: 5, EDGE: 8 } // px; UP: off the drop; R: the drop, GAP above the target
 const SEAL_PAD = 8       // px round an icon ([data-cursor-pill="round"])
 const INTERACTIVE =
@@ -57,7 +64,7 @@ export default function Cursor() {
   const bubbleRef = useRef<SVGSVGElement | null>(null)
   const nameRef = useRef<HTMLSpanElement | null>(null)
   // What the drop is doing, for the drawing loop.
-  const mode = useRef({ radius: 0, pill: null as HTMLElement | null, label: null as Element | null })
+  const mode = useRef({ radius: 0, pill: null as HTMLElement | null, label: null as Element | null, lines: null as Element | null })
   const wake = useRef(() => {})
 
   // Mouse/trackpad present? (re-checked live — hybrid tablets can dock/undock)
@@ -88,6 +95,7 @@ export default function Cursor() {
       readLabel()
       setClickable(!!t?.closest(INTERACTIVE) && !t.closest('[data-cursor-hold]')) // holding a dog
       mode.current.pill = t?.closest<HTMLElement>('[data-cursor-pill]') ?? null
+      mode.current.lines = t?.closest('[data-cursor-lines]') ?? null
       if (!mode.current.pill) {
         const near = t?.closest('.player')?.querySelector<HTMLElement>('[data-ringed]')
         const b = near?.getBoundingClientRect()
@@ -101,7 +109,7 @@ export default function Cursor() {
       if (records.some((r) => r.target === labelEl)) readLabel()
     })
     labelWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-cursor-label'] })
-    const onLeave = () => { mode.current.pill = null; mode.current.label = null; setVisible(false) }
+    const onLeave = () => { mode.current.pill = null; mode.current.label = null; mode.current.lines = null; setVisible(false) }
 
     window.addEventListener('mousemove', onMove, { passive: true })
     // Things also slide under a pointer that is not moving (the nav's list as it opens).
@@ -126,10 +134,11 @@ export default function Cursor() {
     if (!enabled) return
     const svg = svgRef.current
     const own = svg?.querySelector('path')
+    const rim = svg?.querySelector('rect')
     const bubble = bubbleRef.current
     const bubbleInk = bubble?.querySelector('path')
     const name = nameRef.current
-    if (!svg || !own || !bubble || !bubbleInk || !name) return
+    if (!svg || !own || !rim || !bubble || !bubbleInk || !name) return
     let said = ''
     let nameHalf = 0
     let raf = 0
@@ -146,6 +155,10 @@ export default function Cursor() {
     const radius = { v: 0, d: 0 }
     const melt = { v: 0, d: 0 } // 0 = just the drop, 1 = a full pill
     const box = { x: { v: 0, d: 0 }, y: { v: 0, d: 0 }, hw: { v: 0, d: 0 }, hh: { v: 0, d: 0 } }
+
+    // The stretch of a line that the drop has run into, or is near: along it (x or y), and how far it gives.
+    const strand = { el: null as HTMLElement | null, flat: true, line: 0, lo: 0, hi: 0, at: { v: 0, d: 0 }, w: { v: 0, d: 0 } }
+    const heal = () => { for (const k of ['--gap-from', '--gap-to']) strand.el?.style.removeProperty(k); strand.el = null }
 
     const spring = (s: { v: number; d: number }, to: number, dt: number, k: number, c: number) => {
       if (reduce) { s.v = to; s.d = 0; return }
@@ -185,7 +198,7 @@ export default function Cursor() {
         ringed?.setAttribute('data-held', '')
         held = ringed
       }
-      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' ? R_REST : on === 'word' ? WORD.R : R_PILL) : label ? BUBBLE.R : mode.current.radius
+      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' || on === 'frame' ? R_REST : on === 'word' ? WORD.R : R_PILL) : label ? BUBBLE.R : mode.current.radius
       // Two half steps keep the springs steady at 30fps.
       for (let n = 0; n < 2; n++) {
         spring(radius, wantR, dt / 2, 550, 38)
@@ -239,9 +252,9 @@ export default function Cursor() {
       if (target) {
         const b = hug ?? target.getBoundingClientRect()
         const swap = kind !== on
-        kind = on
         const seal = on === 'round' ? (target.firstElementChild?.clientWidth ?? 0) / 2 + SEAL_PAD : 0
-        const fresh = !boxed || (swap && (on === 'ring' || on === 'bead')) // a new pill grows in place; a live one slides over
+        const fresh = !boxed || (swap && (on === 'ring' || on === 'bead' || on === 'frame' || kind === 'frame')) // a new pill grows in place; a live one slides over
+        kind = on
         boxed = true
         outline = on === 'outline'
         isDrop = !!on && on !== 'round'
@@ -253,7 +266,7 @@ export default function Cursor() {
           y: b.top + b.height / 2,
           hw: Math.abs(tx - drops[0].x) / 2 + BEAD.LINE,
           hh: BEAD.LINE,
-        } : on === 'word' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2 + WORD.PAD_X, hh: b.height / 2 + WORD.PAD_Y } : on === 'fill' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2, hh: b.height / 2 } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
+        } : on === 'frame' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2 + FRAME.PAD, hh: b.height / 2 + FRAME.PAD } : on === 'word' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2 + WORD.PAD_X, hh: b.height / 2 + WORD.PAD_Y } : on === 'fill' ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: b.width / 2, hh: b.height / 2 } : round ? { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: round, hh: round } : {
           x: b.left + b.width / 2,
           y: b.top + b.height / 2,
           hw: outline ? b.width / 2 + OUTLINE.PAD : seal || b.width / 2 - PILL_INSET,
@@ -303,6 +316,61 @@ export default function Cursor() {
         }
       }
 
+      // The frame is drawn apart from the drop: it is far too large to trace.
+      const sheet = kind === 'frame' ? pill : null
+      if (sheet) {
+        pill = null
+        for (const [k, v] of [['x', sheet.x - sheet.hw - px], ['y', sheet.y - sheet.hh - py], ['width', sheet.hw * 2], ['height', sheet.hh * 2], ['rx', 2 + Math.max(0, 1 - m) * 40]] as const) rim.setAttribute(k, v.toFixed(2))
+      }
+      rim.style.display = sheet ? '' : 'none'
+
+      // Liquid lines: the nearest one within reach of the drop gives way to it.
+      const offers: { el: HTMLElement | null; flat: boolean; line: number; lo: number; hi: number; off: number }[] = []
+      const offer = (el: HTMLElement | null, flat: boolean, line: number, lo: number, hi: number) => {
+        const [along, across] = flat ? [px, py] : [py, px]
+        const off = Math.abs(across - line) - r
+        if (off < STRAND.REACH && along > lo && along < hi ) offers.push({ el, flat, line, lo, hi, off })
+      }
+      if (!shown || label) { /* nothing to reach for */ }
+      else if (sheet && target && m > 0.9) {
+        const [l, t, w, h] = [sheet.x - sheet.hw, sheet.y - sheet.hh, sheet.x + sheet.hw, sheet.y + sheet.hh]
+        offer(null, true, t, l, w); offer(null, true, h, l, w); offer(null, false, l, t, h); offer(null, false, w, t, h)
+      } else if (!target && mode.current.lines?.isConnected) {
+        for (const el of mode.current.lines.querySelectorAll<HTMLElement>('[data-rule]')) {
+          if (Number(el.style.opacity || 1) < 1) continue // still forming
+          const b = el.getBoundingClientRect()
+          offer(el, true, b.top + b.height / 2, b.left, b.right)
+        }
+      }
+      const got = offers.sort((a, b) => a.off - b.off).at(0)
+      if (got && (strand.w.v < 1 || got.el !== strand.el || got.flat !== strand.flat || (!got.el && Math.abs(got.line - strand.line) > 40))) {
+        heal()
+        strand.at.v = got.flat ? px : py
+        strand.at.d = strand.w.v = strand.w.d = 0
+      }
+      if (got) Object.assign(strand, { el: got.el, flat: got.flat, line: got.line, lo: got.lo, hi: got.hi })
+      else if (strand.el) { const b = strand.el.getBoundingClientRect(); strand.line = b.top + b.height / 2 } // it may be scrolling
+      const give = got ? Math.min(1, 1 - Math.max(0, got.off) / STRAND.REACH) : 0
+      for (let n = 0; n < 2; n++) {
+        spring(strand.w, STRAND.HALF * give * (2 - give), dt / 2, 380, 30)
+        spring(strand.at, strand.flat ? px : py, dt / 2, 700, 44)
+      }
+      if (!pill && strand.w.v > 1 && (strand.el || sheet)) {
+        const c = strand.el && cursorCover.box
+        const cut = c && strand.line > c.top && strand.line < c.bottom ? c : null
+        const a = Math.max(strand.lo, strand.at.v - strand.w.v, cut && px > cut.right ? cut.right : -Infinity)
+        const b = Math.min(strand.hi, strand.at.v + strand.w.v, cut && px < cut.left ? cut.left : Infinity)
+        if (b > a) {
+          const [mid, half] = [(a + b) / 2, (b - a) / 2]
+          pill = strand.flat ? { x: mid, y: strand.line, hw: half, hh: STRAND.LINE } : { x: strand.line, y: mid, hw: STRAND.LINE, hh: half }
+          isDrop = true
+          outline = false
+          // The real line steps aside there, as the drop inverts what is under it.
+          strand.el?.style.setProperty('--gap-from', `${(a - strand.lo + 0.4).toFixed(1)}px`)
+          strand.el?.style.setProperty('--gap-to', `${(b - strand.lo - 0.4).toFixed(1)}px`)
+        }
+      } else heal()
+
       const inNav = pill && !isDrop
       // An outline is only liquid while it moves: at rest its corners stay true.
       const away = Math.max(0, Math.abs(drops[0].x - box.x.v) - (box.hw.v - OUTLINE.R)) / 10
@@ -339,7 +407,7 @@ export default function Cursor() {
         own.setAttribute('stroke-width', String(OUTLINE.LINE * hollow))
       }
 
-      const settled = !target && !label && moving < 0.3 && m < 0.02 && Math.abs(radius.v - wantR) < 0.05 && Math.abs(radius.d) < 0.5
+      const settled = !strand.el && !target && !label && moving < 0.3 && m < 0.02 && Math.abs(radius.v - wantR) < 0.05 && Math.abs(radius.d) < 0.5
       raf = settled ? 0 : requestAnimationFrame(frame)
     }
     wake.current = () => {
@@ -351,6 +419,7 @@ export default function Cursor() {
     return () => {
       cancelAnimationFrame(raf)
       wake.current = () => {}
+      heal()
       navPath?.setAttribute('d', '')
       inked?.removeAttribute('data-inked')
       held?.removeAttribute('data-held')
@@ -375,6 +444,7 @@ export default function Cursor() {
         style={{ overflow: 'visible', mixBlendMode: 'difference' }}
       >
         <path fill="#fff" stroke="#fff" strokeWidth={0} />
+        <rect fill="none" stroke="#fff" strokeWidth={FRAME.LINE * 2} style={{ display: 'none' }} />
       </svg>
 
       {/* The name bubble: solid ink with a dark edge, apart from the white dogs. */}

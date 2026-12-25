@@ -40,6 +40,7 @@ export const lineSolid = (k: number, n: number) => through(k, 0.7 + Math.min(n, 
 
 /** How far the type has formed: `n` 0 for the heading, then its text and the rows. */
 export const typeFormed = (k: number, n: number) => {
+  if (n === 0) return through(k, 0.58, 0.94) // large, so it takes its time
   const from = 0.62 + Math.min(n, 7) * 0.025
   return through(k, from, from + 0.18)
 }
