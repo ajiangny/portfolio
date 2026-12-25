@@ -78,8 +78,8 @@ dither cell. Two full-screen covers use it:
 - **Loading screen** (`LoadingScreen.tsx`) — covers the page while fonts load
   and the fluid gradient prewarms (`FluidScene.prewarm()`, batched-async so
   this can animate between chunks). The logo gathers out of dither grains
-  (`logoGrains.ts`), then a slow ripple from the centre carries them outward
-  and opens the page. Below-fold sections (About/Projects/Gallery/Contact)
+  (`logoGrains.ts`), then one slow swell of ink from the centre throws them
+  outward and opens the page. Below-fold sections (About/Projects/Gallery/Contact)
   don't mount until loading is done, so their layout cost doesn't compete with
   the prewarm for main-thread time.
 - **Page transition** (`PageTransition` + `TransitionProvider`) — a ripple from

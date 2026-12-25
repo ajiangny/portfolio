@@ -4,11 +4,13 @@
 // A ring of the next section's colour spreads from the click. Its edge is a
 // train of waves dithered on the background's grid (one canvas pixel per
 // dither cell, scaled up unsmoothed), with a red/cyan fringe. Covering fills
-// inward of the ring; revealing opens the page the same way.
+// inward of the ring; revealing opens the page the same way. The loading screen
+// uses a single swell of ink instead of the train.
 import { GRADIENT } from './gradient/gradientConfig'
 
 const BAND = 0.42 // depth of the wave train, as a share of the ripple's reach
 const WAVE = 0.085 // distance between crests, likewise
+const WAKE = 0.2 // single swell: how far behind the crest the page is fully open
 
 const VERT = `
 attribute vec2 aPos;
@@ -21,11 +23,14 @@ uniform vec2 uRes;     // canvas size, in dither cells
 uniform vec2 uOrigin;  // where the ripple starts, in cells (y up)
 uniform float uT;      // 0..1 how far this phase has run
 uniform float uReveal; // 0 = covering, 1 = revealing
+uniform float uSingle; // 1 = one swell of ink that opens the page behind it
 uniform vec3 uColor;
 
 const float BAND = ${BAND};
 const float WAVE = ${WAVE};
+const float WAKE = ${WAKE};
 const float FRINGE = 0.009;
+const vec3 INK = vec3(0.055, 0.055, 0.063);
 
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 // Wrapped to one 8x8 tile first: squaring large coordinates loses the precision
@@ -44,6 +49,27 @@ float filled(float x, float t) {
   return x <= 0.0 ? 0.0 : k >= 1.0 ? 1.0 : step(t, v);
 }
 
+// The single swell: ink piled up at the crest, x behind it.
+float swell(float x, float t) {
+  float w = x < 0.0 ? 0.045 : 0.05;
+  float v = exp(-x * x / (w * w)) * smoothstep(0.0, 0.1, uT) * mix(1.0, 0.7, uT);
+  return v < 0.12 ? 0.0 : step(t, v);
+}
+
+vec4 single(float r, float t) {
+  float x = uT * (1.0 + WAKE + 0.02) - r;
+  float open = smoothstep(0.0, WAKE, x);
+  open = open < 0.12 ? 0.0 : open > 0.88 ? 1.0 : step(t, open);
+  float ink = swell(x, t);
+  float red = (1.0 - ink) * swell(x + FRINGE, t);
+  float cyan = (1.0 - ink) * swell(x - FRINGE, t);
+  vec3 color = mix(uColor, INK, ink);
+  color = mix(color, vec3(0.1, 0.8, 0.9), cyan);
+  color = mix(color, vec3(0.92, 0.12, 0.2), red);
+  float alpha = max(1.0 - open, max(ink, max(red, cyan)));
+  return vec4(color * alpha, alpha);
+}
+
 void main() {
   vec2 p = gl_FragCoord.xy;
   float reach = length(max(uOrigin, uRes - uOrigin));
@@ -51,8 +77,9 @@ void main() {
   float a = atan(d.y, d.x);
   float r = length(d) / reach;
   r += (sin(a * 2.0 + 1.0) + sin(a * 3.0 + r * 7.0)) * 0.004 * smoothstep(0.0, 0.3, r);
-  float x = uT * (1.0 + BAND + 0.03) - r;
   float t = bayer8(p) + 1.0 / 128.0;
+  if (uSingle > 0.5) { gl_FragColor = single(r, t); return; }
+  float x = uT * (1.0 + BAND + 0.03) - r;
 
   float on = filled(x, t);
   float ahead = filled(x + FRINGE, t);
@@ -79,6 +106,7 @@ void main() {
 
 export interface Ripple {
   reveal: boolean
+  single?: boolean                // one swell that opens the page (always a reveal)
   color: string                   // rgb(r, g, b)
   origin: { x: number; y: number } // client px
 }
@@ -93,10 +121,10 @@ export function clickOrigin(e: MouseEvent) {
   return { x: e.clientX, y: e.clientY }
 }
 
-/** The ripple's outer edge at t, and the distance between its crests, in px. */
-export function rippleFront({ x, y }: Ripple['origin'], t: number) {
+/** How far the single swell's crest has travelled at t, in px. */
+export function swellFront({ x, y }: Ripple['origin'], t: number) {
   const reach = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
-  return { front: t * (1.03 + BAND) * reach, wave: WAVE * reach }
+  return t * (1.02 + WAKE) * reach
 }
 
 export type DrawRipple = (ripple: Ripple, t: number) => void
@@ -126,10 +154,10 @@ export function createRippleVeil(canvas: HTMLCanvasElement): DrawRipple | null {
   gl.enableVertexAttribArray(aPos)
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0)
   const at = (name: string) => gl.getUniformLocation(prog, name)
-  const u = { res: at('uRes'), origin: at('uOrigin'), t: at('uT'), reveal: at('uReveal'), color: at('uColor') }
+  const u = { res: at('uRes'), origin: at('uOrigin'), t: at('uT'), reveal: at('uReveal'), single: at('uSingle'), color: at('uColor') }
   const cell = Math.max(1, GRADIENT.DITHER_CSS_PX)
 
-  return ({ reveal, color, origin }, t) => {
+  return ({ reveal, single, color, origin }, t) => {
     const W = Math.ceil(window.innerWidth / cell)
     const H = Math.ceil(window.innerHeight / cell)
     if (canvas.width !== W || canvas.height !== H) {
@@ -144,6 +172,7 @@ export function createRippleVeil(canvas: HTMLCanvasElement): DrawRipple | null {
     gl.uniform2f(u.origin, origin.x / cell, H - origin.y / cell)
     gl.uniform1f(u.t, t)
     gl.uniform1f(u.reveal, reveal ? 1 : 0)
+    gl.uniform1f(u.single, single ? 1 : 0)
     gl.uniform3f(u.color, r / 255, g / 255, b / 255)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }

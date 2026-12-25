@@ -3,23 +3,23 @@
 // The logo is read into 2px cells, the background's dither size. Each cell is
 // a grain that starts out scattered and swirls home when its turn comes, in
 // ordered-dither order, so the mark fills in the way the dither does. To leave,
-// the ripple's crests pick the grains up and carry them outward in rings.
+// the ripple's crest hits the grains and throws them outward.
 import { GRADIENT } from './gradient/gradientConfig'
 
 const SCATTER = [0.5, 1.9] // how far out grains start, in logo sizes
-const RIDERS = 4           // grains each cell breaks into when the ripple takes it
+const BITS = 9             // grains each cell breaks into when the ripple hits it
 const TRAVEL = 0.5         // share of the whole a single grain spends moving
 
-// What a wave carries off: which crest takes it (in crests behind the front),
-// how far it slides round the ring, and how long it lasts.
-interface Rider { lag: number; drift: number; life: number }
-interface Grain { x: number; y: number; angle: number; far: number; turn: number; riders: Rider[] }
+// A thrown grain: its speed (1 = rides the crest, more = sprays ahead of it),
+// how far it veers sideways, and how long it lasts.
+interface Bit { speed: number; drift: number; life: number }
+interface Grain { x: number; y: number; angle: number; far: number; turn: number; bits: Bit[] }
 
 export interface LogoGrains {
   /** Draw at form 0 (scattered, unseen) to 1 (gathered). */
   draw: (form: number) => void
-  /** Carry the gathered logo off on a ripple from the centre (rippleFront). */
-  ripple: (t: number, front: number, wave: number) => void
+  /** Scatter the gathered logo with a ripple from the centre (swellFront). */
+  disperse: (t: number, front: number) => void
 }
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -48,9 +48,9 @@ export async function createLogoGrains(canvas: HTMLCanvasElement, src: string, s
         angle: Math.random() * Math.PI * 2,
         far: size * (SCATTER[0] + Math.random() * (SCATTER[1] - SCATTER[0])),
         turn: (BAYER[(y % 4) * 4 + (x % 4)] / 16) * 0.6 + Math.random() * 0.4,
-        riders: Array.from({ length: RIDERS }, () => ({
-          lag: 1 + Math.floor(Math.random() * 4) + (Math.random() - 0.5) * 0.45,
-          drift: (Math.random() - 0.5) * 0.9,
+        bits: Array.from({ length: BITS }, () => ({
+          speed: 0.4 + Math.random() * 1.35,
+          drift: (Math.random() - 0.5) * 1.3,
           life: Math.random(),
         })),
       })
@@ -87,18 +87,19 @@ export async function createLogoGrains(canvas: HTMLCanvasElement, src: string, s
         dot(g.x + Math.cos(a) * g.far * away, g.y + Math.sin(a) * g.far * away)
       }
     },
-    ripple(t, front, wave) {
+    disperse(t, front) {
       clear()
-      const gone = Math.max(0, (t - 0.25) / 0.65) // grains thin out as the rings widen
+      const gone = Math.max(0, (t - 0.35) / 0.6) // grains thin out as they spread
       for (const g of grains) {
         const d = Math.hypot(g.x, g.y)
         const home = Math.atan2(g.y, g.x)
-        for (const r of g.riders) {
-          if (r.life < gone) continue
-          // It stays put until its crest arrives, then travels with it.
-          const carried = Math.max(0, front - r.lag * wave - d)
-          const a = home + r.drift * Math.min(1, carried / (size * 2))
-          dot(Math.cos(a) * (d + carried), Math.sin(a) * (d + carried))
+        // It stays put until the crest arrives, then is thrown outward.
+        const pushed = Math.max(0, front - d)
+        for (const b of g.bits) {
+          if (b.life < gone) continue
+          const a = home + b.drift * Math.min(1, pushed / (size * 2))
+          const r = d + pushed * b.speed
+          dot(Math.cos(a) * r, Math.sin(a) * r)
         }
       }
     },
