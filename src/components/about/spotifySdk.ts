@@ -11,7 +11,6 @@
  * app's allowlist, login revoked) are reported as 'error' so the card can
  * fall back to the embed.
  */
-import { loudness } from '../../style/music'
 import { getToken } from './spotifyAuth'
 
 interface SdkState { paused: boolean; position: number; duration: number }
@@ -102,7 +101,7 @@ export function createSdkController(volume: number): SdkController {
     player = new window.Spotify.Player({
       name: 'Andrew Jiang · Portfolio',
       getOAuthToken: (cb) => { void getToken().then((t) => { if (t) cb(t); else fail('auth') }) },
-      volume: loudness(volume),
+      volume,
     })
     player.addListener('ready', ((e: { device_id: string }) => {
       deviceId = e.device_id
@@ -129,7 +128,7 @@ export function createSdkController(volume: number): SdkController {
       if (!loaded) void start(); else void player?.togglePlay()
     },
     seek(seconds) { void player?.seek(seconds * 1000) },
-    setVolume(v) { void player?.setVolume(loudness(v)) },
+    setVolume(v) { void player?.setVolume(v) },
     destroy() {
       destroyed = true
       window.clearInterval(poll)

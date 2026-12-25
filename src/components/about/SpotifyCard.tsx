@@ -21,7 +21,7 @@ import { useState, useEffect, useRef, type PointerEvent as ReactPointerEvent } f
 import { SPOTIFY } from '../../data/aboutData'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { onSoundChange } from '../../style/sfx'
-import { duck, musicVolume, soundForPlayer } from '../../style/music'
+import { START_VOLUME, duck, musicVolume, soundForPlayer } from '../../style/music'
 import SpotifyPrompt from './SpotifyPrompt'
 import PlayerSlider from './PlayerSlider'
 import { createDitherLine, type DitherLine } from './ditherLine'
@@ -163,7 +163,7 @@ export default function SpotifyCard() {
   // The same volume as the site's own music and the Music slider in Settings.
   useEffect(() => musicVolume.subscribe((v) => { setVolume(v); controllerRef.current?.setVolume?.(v) }), [])
   const hasVolume = backend !== 'embed'
-  const lastVolume = useRef(0.8)
+  const lastVolume = useRef(START_VOLUME)
   const toggleMute = () => {
     if (volume > 0) { lastVolume.current = volume; musicVolume.set(0) } else musicVolume.set(lastVolume.current)
   }
@@ -334,15 +334,17 @@ export default function SpotifyCard() {
     let active = true // stale fetches are ignored, so we hold the prior cover until this lands
     fetch(`/api/track?id=${t.id}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (active && d?.cover) setSongCover(d.cover) })
-      .catch(() => { })
+      .catch(() => null)
+      .then((d) => { if (active) setSongCover(d?.cover ?? null) }) // none: the playlist's, not the last song's
     return () => { active = false }
   }, [currentIndex, tracks])
 
   const current = tracks[currentIndex] || null
   const playlistName = playlistMeta?.name || SPOTIFY.track
-  const songTitle = current?.title || playlistName
-  const songArtist = current?.artist || SPOTIFY.author
+  // The playlist introduces itself, cover and all, until its first song plays.
+  const playlistBy = `By ${SPOTIFY.author}`
+  const songTitle = (started && current?.title) || playlistName
+  const songArtist = started && current ? current.artist : playlistBy
   const canPlay = ready && tracks.length > 0
   const playing = ready && !isPaused
 

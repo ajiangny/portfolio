@@ -7,8 +7,8 @@
  * token. The player calls this lazily as each song becomes current, so the
  * cover swaps in when a track plays.
  *
- * Needs SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET. Without them this 500s and
- * the card keeps showing the playlist cover (graceful).
+ * Without SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET, or if that fails, the cover
+ * comes from Spotify's public oEmbed (smaller, and no artist).
  */
 import type { ApiRequest, ApiResponse } from './_types'
 
@@ -30,6 +30,32 @@ async function getToken(clientId: string, clientSecret: string): Promise<string>
   return cachedToken.value
 }
 
+async function fromOembed(id: string) {
+  const r = await fetch(`https://open.spotify.com/oembed?url=https://open.spotify.com/track/${id}`)
+  if (!r.ok) throw new Error(`oembed request failed (${r.status})`)
+  const o = await r.json() as { title?: string; thumbnail_url?: string }
+  return { id, name: o.title ?? null, artist: '', cover: o.thumbnail_url ?? null }
+}
+
+async function fromApi(id: string, clientId: string, clientSecret: string) {
+  const token = await getToken(clientId, clientSecret)
+  const r = await fetch(`https://api.spotify.com/v1/tracks/${id}?market=US`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!r.ok) throw new Error(`track request failed (${r.status})`)
+  const t = await r.json() as {
+    name?: string
+    artists?: { name: string }[]
+    album?: { images?: { url: string }[] }
+  }
+  return {
+    id,
+    name: t.name ?? null,
+    artist: (t.artists ?? []).map((a) => a.name).join(', '),
+    cover: t.album?.images?.[0]?.url ?? null,
+  }
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
@@ -44,29 +70,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const clientId = process.env.SPOTIFY_CLIENT_ID
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET
-  if (!clientId || !clientSecret) {
-    return res.status(500).json({ error: 'spotify credentials not configured' })
-  }
-
   try {
-    const token = await getToken(clientId, clientSecret)
-    const r = await fetch(`https://api.spotify.com/v1/tracks/${id}?market=US`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    if (!r.ok) {
-      return res.status(r.status).json({ error: `track request failed (${r.status})` })
-    }
-    const t = await r.json() as {
-      name?: string
-      artists?: { name: string }[]
-      album?: { images?: { url: string }[] }
-    }
-    const payload = {
-      id,
-      name: t.name ?? null,
-      artist: (t.artists ?? []).map((a: { name: string }) => a.name).join(', '),
-      cover: t.album?.images?.[0]?.url ?? null,
-    }
+    const payload = clientId && clientSecret
+      ? await fromApi(id, clientId, clientSecret).catch((e: Error) => {
+        console.warn('[track]', e.message)
+        return fromOembed(id)
+      })
+      : await fromOembed(id)
     res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800')
     return res.status(200).json(payload)
   } catch (err) {

@@ -8,8 +8,8 @@ import { bayer, BONE, DOT } from '../style/dither'
 
 const TURN_S = 3.6        // one turn; a real 33⅓ (1.8 s) is restless at this size
 const EASE_S = 0.35       // getting up to speed, and slowing down
-const LABEL = 0.5         // of the radius
-const GROOVES = [0.61, 0.72, 0.83, 0.92]
+const LABEL = 0.7          // of the radius; far more than a real one, so the cover can be read
+const GROOVES = [0.76, 0.82, 0.88, 0.94]
 const LIGHT = -0.7        // rad, where the light falls
 const LIGHT_W = 0.55      // rad, how wide
 const CHANGE_MS = 700

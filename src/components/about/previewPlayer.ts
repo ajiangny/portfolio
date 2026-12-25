@@ -6,7 +6,7 @@
  * interface as the embed and the SDK (SpotifyCard.tsx). Through Web Audio,
  * because an <audio>'s own volume is read-only on iOS.
  */
-import { CLIP_LEVEL, loudness } from '../../style/music'
+import { CLIP_LEVEL } from '../../style/music'
 import type { PlaybackData } from './spotifySdk'
 
 const IN_S = 0.35
@@ -44,7 +44,7 @@ export function createPreviewPlayer(clips: Map<string, string>, startVolume: num
     playing = true
     // An interrupted play() (the next song was picked) also rejects; only a refusal stops.
     el.play().catch((e: Error) => { if (e.name === 'NotAllowedError') halt() })
-    ramp(CLIP_LEVEL * loudness(volume), IN_S)
+    ramp(CLIP_LEVEL * volume, IN_S)
     emit()
   }
   const pause = () => {
@@ -72,7 +72,7 @@ export function createPreviewPlayer(clips: Map<string, string>, startVolume: num
     seek(seconds: number) { el.currentTime = seconds; emit() },
     setVolume(v: number) {
       volume = v
-      if (playing) ramp(CLIP_LEVEL * loudness(v), 0.08)
+      if (playing) ramp(CLIP_LEVEL * v, 0.08)
     },
     destroy() {
       window.clearTimeout(stop)

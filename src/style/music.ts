@@ -20,9 +20,12 @@ const SRC = '/audio/bgm.mp3'
 const LEVEL = 0.54
 export const CLIP_LEVEL = 0.6
 
+/** Quiet, so nobody is startled; what a visitor sets themselves is remembered. */
+export const START_VOLUME = 0.25
+
 /** A volume that is remembered and can be followed. */
 function createVolume(key: string) {
-  let value = 0.8
+  let value = START_VOLUME
   try {
     const v = parseFloat(localStorage.getItem(key) ?? '')
     if (v >= 0 && v <= 1) value = v
@@ -43,9 +46,7 @@ function createVolume(key: string) {
 }
 export const musicVolume = createVolume('riot-music-volume')
 
-/** Slider position to gain: squared, so each step sounds about as big as the last. */
-export const loudness = (v: number) => v * v
-const level = () => LEVEL * loudness(musicVolume.get())
+const level = () => LEVEL * musicVolume.get()
 const FADE_IN = 1.6     // s
 const FADE_OUT = 0.9    // s
 const SEAM = 2.5        // s faded out before the end and back in after the loop
