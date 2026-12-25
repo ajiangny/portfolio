@@ -12,7 +12,7 @@
 
 /* ── Design Tokens ───────────────────────────────── */
 @theme {
-  --font-display: 'Instrument Serif', 'Times New Roman', serif;
+  --font-display: 'Grenze', 'Times New Roman', serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --font-sans: 'Instrument Sans', sans-serif;
 
@@ -121,6 +121,9 @@ html.lenis body {
 .lenis.lenis-smooth [data-lenis-prevent] {
   overscroll-behavior: contain;
 }
+
+/* Grenze is a blackletter/roman hybrid; its light cut carries the headings. */
+h2.font-display, h3.font-display, .ab-tagline-text { font-weight: 300; }
 
 /* ── Body Defaults ───────────────────────────────── */
 body {

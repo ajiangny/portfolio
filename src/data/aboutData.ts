@@ -37,10 +37,8 @@ export const TAGLINE = 'Engineering with an artistic eye.';
 
 // ── About description tile ───────────────────────────────────────────────────
 export const BIO_PARAGRAPHS = [
-  `Welcome to my portfolio! This is my digital playground where I experiment with new web techniques and interactive technologies.`,
-  `I'm an aspiring software engineer based in New York, currently pursuing my BS in Computer Science at Queens College.
-  Coming from an artistic background, I believe thoughtful design solves real problems and elevates how people interact with software.
-  My goal is to build digital experiences that are as intuitive as they are enjoyable.`,
+  `I'm a computer science student at Queens College in New York, looking for software engineering internships.`,
+  `I came to code from art, and the two keep overlapping. I've built a tool that matches any image to public-domain paintings, and a Unity game on my own. The artwork in the gallery is mine too.`,
   `When I'm not writing code, you can usually find me grinding Teamfight Tactics, filling up my sketchbook, or experimenting in the kitchen.`,
 ];
 

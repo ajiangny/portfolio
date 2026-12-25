@@ -409,7 +409,7 @@ export default function AboutBento({ progress, isMobile, profileTileRef }: About
         <Assemble progress={progress} start={0.50} area="ab-tagline">
           <div className="ab-tile ab-tile-hover flex h-full w-full flex-col justify-between p-4 md:p-8">
             <p
-              className="text-cream"
+              className="ab-tagline-text text-cream"
               style={{
                 fontFamily: 'var(--font-display)',
                 fontSize: isMobile ? 'clamp(1.5rem, 7vw, 2rem)' : 'clamp(2.5rem, 4.6vw, 8rem)',
