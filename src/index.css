@@ -164,7 +164,7 @@ html::-webkit-scrollbar {
    About Bento — 7-tile settled grid (AboutBento.jsx)
    ═══════════════════════════════════════════════════ */
 
-/* Desktop: tagline + about span the left; profile / status / spotify the
+/* Desktop: bonsai + about span the left; profile / status / spotify the
    centre; tech is the tall right column with socials beneath it. The grid is
    as wide as the expanded navbar (100vw − 2×40px gutter, capped 2200) and
    fills the height below it. Rows are intentionally uneven — tagline/profile/
@@ -177,21 +177,21 @@ html::-webkit-scrollbar {
   height: calc(100vh - 136px);
   gap: 16px;
   /* 4 columns so the bottom row can break the top row's column lines:
-     tagline = col1+2 (wide) while about = col1 only (narrow); status/spotify =
-     col2+3 (wide, shifted left under the tagline) while profile = col3 only.
+     bonsai = col1+2 (wide) while about = col1 only (narrow); status/spotify =
+     col2+3 (wide, shifted left under the bonsai) while profile = col3 only.
      Row 2 is a 0-height spacer so tech (rows 1-2) lands ~one gap taller than
      the profile (row 1) — "slightly longer", per the reference. */
   grid-template-columns: 2.85fr 1fr 2.05fr 2.55fr;
-  grid-template-rows: 0.6fr 0.205fr 0.105fr 0.11fr 0.11fr;
+  grid-template-rows: 60fr 20.5fr 10.5fr 2fr 11fr; /* the last is content-sized in practice */
   grid-template-areas:
-    "tagline tagline profile tech"
-    "tagline tagline profile tech"
-    "tagline tagline status  tech"
+    "bonsai  bonsai  profile tech"
+    "bonsai  bonsai  profile tech"
+    "bonsai  bonsai  status  tech"
     "about   spotify spotify tech"
     "about   spotify spotify social";
 }
 
-.ab-tagline { grid-area: tagline; }
+.ab-bonsai  { grid-area: bonsai; }
 .ab-profile { grid-area: profile; }
 .ab-tech    { grid-area: tech; }
 .ab-about   { grid-area: about; }
@@ -217,6 +217,140 @@ html::-webkit-scrollbar {
     border-color: var(--panel-line-hover);
   }
 }
+
+/* ── Contribution bonsai ───────────────────────────────
+   Tagline across the top; count and years at the left; the tree over its row of
+   months at the right. BonsaiTile sizes the tree to whole dither dots. */
+.bonsai {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 26px 32px 16px;
+  color: var(--color-cream);
+}
+.bonsai-tagline {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.1vw, 2.75rem);
+  line-height: 1;
+}
+.bonsai-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: space-between;
+}
+.bonsai-aside { flex: none; width: 8.25rem; }
+.bonsai-count {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 4.2vw, 5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.bonsai-count:empty::before { content: '0'; }
+.bonsai-caption {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-label);
+  line-height: 1.35;
+  color: rgb(var(--bone-rgb) / 0.62);
+}
+.bonsai-years {
+  position: relative;
+  z-index: 2; /* over the dog */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 12px 0 0 -12px; /* room for the cursor's pill; the type stays on the margin */
+}
+.bonsai-years button {
+  padding: 5px 12px;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  line-height: 1.2;
+  color: rgb(var(--bone-rgb) / 0.5);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.bonsai-years button[aria-pressed='true'] { color: var(--color-cream); }
+@media (hover: hover) {
+  .bonsai-years button:hover { color: var(--color-cream); }
+}
+.bonsai-years button:focus-visible,
+.bonsai-months button:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 1px; }
+
+.bonsai-stage {
+  flex: none;
+  align-self: flex-end;
+  position: relative;
+}
+.bonsai-stage canvas { display: block; image-rendering: pixelated; pointer-events: none; }
+.bonsai-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.bonsai-months button {
+  padding: 6px 2px 0;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  text-align: center;
+  color: rgb(var(--bone-rgb) / 0.62);
+  cursor: pointer;
+}
+.bonsai-months button:disabled { cursor: default; opacity: 0.45; }
+/* A month's ink: denser dither, more contributions. 2px grains, like the page's. */
+.bonsai-ink {
+  display: block;
+  height: 18px;
+  border: 1px solid rgb(var(--bone-rgb) / 0.28);
+}
+/* The month pointed at glows; the cursor melts into a line round its cell (Cursor.tsx). */
+.bonsai-months button { transition: color 0.2s ease, text-shadow 0.2s ease; }
+.bonsai-months button[data-on] {
+  color: var(--color-cream);
+  text-shadow: 0 0 4px rgb(var(--bone-rgb) / 0.9), 0 0 12px rgb(var(--bone-rgb) / 0.7);
+}
+html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border-color: var(--color-cream); }
+.bonsai-ink[data-ink='1'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath fill='%23eeece7' d='M0 0h2v2H0zM4 4h2v2H4z'/%3E%3C/svg%3E"); }
+.bonsai-ink[data-ink='2'] { background: conic-gradient(var(--color-cream) 25%, transparent 0) 0 0 / 4px 4px; }
+.bonsai-ink[data-ink='3'] { background: repeating-conic-gradient(var(--color-cream) 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
+.bonsai-ink[data-ink='4'] { background: var(--color-cream); }
+.bonsai-floor { position: absolute; left: 0; bottom: 0; height: 170px; pointer-events: none; }
+
+@media (max-width: 767px) {
+  .bonsai { padding: 16px 16px 12px; gap: 6px; }
+  .bonsai-aside { width: 4.5rem; }
+  .bonsai-count { font-size: 2.25rem; }
+  .bonsai-caption { font-size: 0.75rem; }
+  .bonsai-years { margin-top: 4px; }
+  .bonsai-years button { padding: 6px 12px; font-size: 1.05rem; }
+}
+
+/* Portrait tablets: a narrow tile, so the text gives the tree room. */
+@media (min-width: 768px) and (max-width: 1099px) and (orientation: portrait) {
+  .bonsai { padding: 20px 20px 12px; }
+  .bonsai-aside { width: 6.25rem; }
+}
+
+/* Short laptops: resume beside the icons, and tighter padding, to keep the tree large. */
+@media (min-width: 768px) and (max-height: 820px) {
+  .bonsai { padding: 18px 24px 10px; gap: 6px; }
+  .ab-social-body { flex-direction: row; align-items: center; }
+  .ab-social .icon-btn { width: 3.25rem; height: 3.25rem; }
+}
+@media (min-width: 768px) and (max-height: 820px) and (orientation: landscape) {
+  .about-bento { grid-template-rows: 60fr 20.5fr 10.5fr 13fr 11fr; }
+}
+
+/* The page's one solid button. */
+.ab-resume {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.ab-resume img { width: 20px; height: 20px; filter: invert(1); } /* drawn in white */
 
 /* ── Tech-stack mini-bento mosaic ──────────────────────
    Packed 4-col grid inside the tech tile. Cells come in two sizes — four 2×2
@@ -332,16 +466,16 @@ html::-webkit-scrollbar {
    measures .ab-profile's rect live, so the portrait handoff still lands.
    Landscape tablets keep the desktop template (a 2-col stack is too tall).
    Rows: status/spotify/social are content-sized (auto); the remaining height
-   splits between the tagline/profile rows and the about/tech row. minmax(0,…)
+   splits between the bonsai/profile rows and the about/tech row. minmax(0,…)
    drops the fr tracks' auto minimum so the bio's full text can't inflate its
    row — the About tile compresses and scrolls internally instead. */
 @media (min-width: 768px) and (max-width: 1099px) and (orientation: portrait) {
   .about-bento {
     grid-template-columns: 1.25fr 1fr;
-    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1.1fr) auto minmax(0, 1.6fr) auto auto;
+    grid-template-rows: minmax(0, 1.2fr) minmax(0, 1.2fr) auto minmax(0, 1.4fr) auto auto;
     grid-template-areas:
-      "tagline profile"
-      "tagline profile"
+      "bonsai  profile"
+      "bonsai  profile"
       "status  profile"
       "about   tech"
       "spotify tech"
@@ -359,14 +493,14 @@ html::-webkit-scrollbar {
     height: auto;
     gap: 10px;
     grid-template-columns: 0.82fr 1fr;
-    grid-template-rows: 220px 80px 130px 180px 120px 120px;
+    grid-template-rows: 220px 80px 136px 356px 180px 120px;
     grid-template-areas:
       "profile tech"
       "status status"
-      "tagline tagline"
+      "social social"
+      "bonsai bonsai"
       "about about"
-      "spotify spotify"
-      "social  social";
+      "spotify spotify";
   }
 
   /* The mobile tech tile is small and scroll-panned: drop the 2×2 anchors for

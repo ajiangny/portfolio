@@ -1,7 +1,7 @@
 /**
- * DogPet.tsx — interactive pixel-art pet for the tagline tile
+ * DogPet.tsx — interactive pixel-art pet for the bonsai tile and Contact
  *
- * A little white dog that lives on the floor of the About tagline bento tile.
+ * A little white dog that lives on the floor of its nearest positioned ancestor.
  * It autonomously cycles through behaviours (idle / walk / bark / a simple hop)
  * on randomised timers, flipping to face the direction it walks. Clicking or
  * tapping it interrupts whatever it's doing with a happy reaction — a bark plus
@@ -41,7 +41,6 @@ const SHEETS = {
 }
 
 const FLOOR = 10 // gap from the tile's bottom edge
-const RIGHT_SAFE = 140 // reserved right strip so the dog never reaches the Resume button
 
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo)
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -59,6 +58,8 @@ export interface DogPetProps {
   widthFactor?: number
   /** …but never taller than 55% of the tile (guards short screens) */
   heightFactor?: number
+  /** strip on the right the dog keeps out of */
+  rightSafe?: number
   /** one-time fall-in from off-screen above (Contact instance only) */
   spawnDrop?: boolean
 }
@@ -70,6 +71,7 @@ export default function DogPet({
   maxSize = 380,
   widthFactor = 0.36,
   heightFactor = 0.55,
+  rightSafe = 140,
   spawnDrop = false,
 }: DogPetProps) {
   const fixed = typeof size === 'number'
@@ -161,7 +163,7 @@ export default function DogPet({
     let appliedSize = -1 // last size written to the DOM
     let lastDogTx = '' // last dog transform string written
 
-    const bounds = () => Math.max(0, widthRef.current - sizeRef.current - RIGHT_SAFE)
+    const bounds = () => Math.max(0, widthRef.current - sizeRef.current - rightSafe)
 
     // Pick the next autonomous behaviour with weighted randomness.
     const pickBehaviour = (now: number) => {
@@ -293,7 +295,7 @@ export default function DogPet({
       dog.removeEventListener('click', pet)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [fixed, size, jumpScale, minSize, maxSize, widthFactor, heightFactor])
+  }, [fixed, size, jumpScale, minSize, maxSize, widthFactor, heightFactor, rightSafe])
 
   return (
     <>

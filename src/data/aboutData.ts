@@ -33,7 +33,7 @@ export const GRID_IMAGES_MOBILE = [
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── Tagline tile ────────────────────────────────────────────────────────────
-export const TAGLINE = 'Engineering with an artistic eye.';
+export const TAGLINE = 'Hi there! My name is Andrew';
 
 // ── About description tile ───────────────────────────────────────────────────
 export const BIO_PARAGRAPHS = [

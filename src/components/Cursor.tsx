@@ -5,8 +5,11 @@
  * self-inverts over light surfaces. It swells over interactive elements and
  * drags a short ink trail whose length follows the pointer's speed. Over
  * [data-cursor-pill] targets (the nav entries) it melts into a pill behind the
- * text, or with the value "round" (monogram, gear) into a seal behind the icon; that shape is painted into the nav's own [data-cursor-goo] path, solid
- * and under the type. Over [data-cursor-label] targets the drop swaps to a
+ * text, or with the value "round" (monogram, gear) into a seal behind the icon;
+ * that shape is painted into the nav's own [data-cursor-goo] path, solid and
+ * under the type. With the value "outline" (the bonsai's months) the drop opens
+ * into a liquid line round the target's first child, leaving what is inside as it is;
+ * with "blend" (its years) it is a solid pill that inverts the type itself. Over [data-cursor-label] targets the drop swaps to a
  * solid cream pill revealing the label text; with data-cursor-side="left" the
  * pill opens to the left of the pointer.
  *
@@ -16,7 +19,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { motion, useMotionValue, useReducedMotion, AnimatePresence } from 'framer-motion'
-import { gooPath, type Drop, type Pill } from './style/goo'
+import { gooPath, MELT, type Drop, type Pill } from './style/goo'
 
 const R_REST = 5         // px, drop radius
 const R_CLICKABLE = 11   // over links and buttons
@@ -26,6 +29,7 @@ const TRAIL_LAG = 0.012  // s each drop lags the one before it
 const TRAIL_MAX = 130    // px
 const PILL_HALF_H = 17   // px
 const PILL_INSET = 2     // px between the entry's box and its pill
+const OUTLINE = { PAD: 2, CORNER: 3, LINE: 1.5, R: 6 } // px; R: the drop inside it
 const SEAL_PAD = 8       // px round an icon ([data-cursor-pill="round"])
 const INTERACTIVE =
   'a, button, input, textarea, select, [role="button"], [role="slider"], [data-cursor-label]'
@@ -108,6 +112,8 @@ export default function Cursor() {
     let shown = false
     let boxed = false
     let navPath: Element | null = null
+    let isDrop = false // the pill is the drop itself, not ink under the nav's type
+    let outline = false // …and hollow
     const drops: Drop[] = Array.from({ length: TRAIL + 1 }, () => ({ x: x.get(), y: y.get(), r: 0 }))
     const radius = { v: 0, d: 0 }
     const melt = { v: 0, d: 0 } // 0 = just the drop, 1 = a full pill
@@ -129,7 +135,8 @@ export default function Cursor() {
       // Coming on screen: start from here, not from the last exit.
       if (!shown && radius.v < 0.2) for (const d of drops) { d.x = px; d.y = py }
       shown = mode.current.radius > 0
-      const wantR = target && shown ? R_PILL : mode.current.radius
+      const hug = target?.dataset.cursorPill === 'outline' ? target.firstElementChild?.getBoundingClientRect() : undefined
+      const wantR = target && shown ? (hug ? OUTLINE.R : R_PILL) : mode.current.radius
       // Two half steps keep the springs steady at 30fps.
       for (let n = 0; n < 2; n++) {
         spring(radius, wantR, dt / 2, 550, 38)
@@ -139,6 +146,14 @@ export default function Cursor() {
       // The trail: each drop chases the one ahead, so its length is the speed.
       drops[0].x = px
       drops[0].y = py
+      if (hug) {
+        // Keep the drop inside the outline, so it leads sideways but never dents a settled line.
+        const inX = Math.max(0, hug.width / 2 + OUTLINE.PAD - OUTLINE.R)
+        const cx = hug.left + hug.width / 2
+        const into = Math.min(Math.max(melt.v, 0), 1)
+        drops[0].x += (Math.max(cx - inX, Math.min(cx + inX, px)) - px) * into
+        drops[0].y += (hug.top + hug.height / 2 - py) * into
+      }
       let room = TRAIL_MAX
       const chase = reduce ? 1 : 1 - Math.exp(-dt / TRAIL_LAG)
       let moving = 0
@@ -162,11 +177,18 @@ export default function Cursor() {
 
       let pill: Pill | null = null
       if (target) {
-        const b = target.getBoundingClientRect()
+        const b = hug ?? target.getBoundingClientRect()
         const seal = target.dataset.cursorPill === 'round' ? (target.firstElementChild?.clientWidth ?? 0) / 2 + SEAL_PAD : 0
         const fresh = !boxed // a new pill grows in place; a live one slides over
         boxed = true
-        const to = { x: b.left + b.width / 2, y: b.top + b.height / 2, hw: seal || b.width / 2 - PILL_INSET, hh: seal || PILL_HALF_H }
+        outline = target.dataset.cursorPill === 'outline'
+        isDrop = outline || target.dataset.cursorPill === 'blend'
+        const to = {
+          x: b.left + b.width / 2,
+          y: b.top + b.height / 2,
+          hw: outline ? b.width / 2 + OUTLINE.PAD : seal || b.width / 2 - PILL_INSET,
+          hh: outline ? b.height / 2 + OUTLINE.PAD : seal || PILL_HALF_H,
+        }
         for (const k of ['x', 'y', 'hw', 'hh'] as const) {
           if (fresh) { box[k].v = to[k]; box[k].d = 0 }
           else for (let n = 0; n < 2; n++) spring(box[k], to[k], dt / 2, 420, 32)
@@ -181,11 +203,17 @@ export default function Cursor() {
           y: py + (box.y.v - py) * Math.min(m, 1),
           hw: box.hw.v * m,
           hh: box.hh.v * Math.min(m, 1.08),
+          // Round while it is mostly drop, squarer as it closes on the target.
+          r: outline ? OUTLINE.CORNER + (1 - Math.min(m, 1)) * 20 : undefined,
         }
       }
 
-      const d = r > 0.2 || pill ? gooPath(drops, pill, pill ? 0 : px, pill ? 0 : py) : ''
-      if (pill) {
+      const inNav = pill && !isDrop
+      // An outline is only liquid while it moves: at rest its corners stay true.
+      const away = Math.max(0, Math.abs(drops[0].x - box.x.v) - (box.hw.v - OUTLINE.R)) / 10
+      const goo = pill && outline ? Math.max(1, MELT * Math.min(1, Math.max(away, 1 - m))) : MELT
+      const d = r > 0.2 || pill ? gooPath(drops, pill, inNav ? 0 : px, inNav ? 0 : py, goo) : ''
+      if (inNav) {
         navPath ??= document.querySelector('[data-cursor-goo]')
         if (target) navPath?.setAttribute('data-ink', target.dataset.tone ?? 'light')
         navPath?.setAttribute('d', d)
@@ -195,6 +223,10 @@ export default function Cursor() {
         navPath = null
         svg.style.transform = `translate(${px}px, ${py}px)`
         own.setAttribute('d', d)
+        // Solid as a drop, hollow once it has opened.
+        const hollow = pill && outline ? Math.min(m, 1) : 0
+        own.setAttribute('fill-opacity', String(Math.max(0, 1 - hollow * 1.15)))
+        own.setAttribute('stroke-width', String(OUTLINE.LINE * hollow))
       }
 
       const settled = !target && moving < 0.3 && m < 0.02 && Math.abs(radius.v - wantR) < 0.05 && Math.abs(radius.d) < 0.5
@@ -231,7 +263,7 @@ export default function Cursor() {
         height={1}
         style={{ overflow: 'visible', mixBlendMode: 'difference' }}
       >
-        <path fill="#fff" />
+        <path fill="#fff" stroke="#fff" strokeWidth={0} />
       </svg>
 
       {/* Label pill — solid (no blend) so the text stays readable anywhere.

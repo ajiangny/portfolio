@@ -6,10 +6,11 @@
  * one outline round them is what makes the parts melt together.
  */
 export interface Drop { x: number; y: number; r: number }
-export interface Pill { x: number; y: number; hw: number; hh: number }
+/** `r`: corner radius; fully round without it. */
+export interface Pill { x: number; y: number; hw: number; hh: number; r?: number }
 
 /** How far apart (px) the dot and the pill start reaching for each other. */
-const MELT = 20
+export const MELT = 20
 
 const smin = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k
@@ -33,7 +34,7 @@ function trail(drops: Drop[], x: number, y: number) {
 }
 
 function capsule(p: Pill, x: number, y: number) {
-  const r = Math.min(p.hw, p.hh)
+  const r = Math.min(p.hw, p.hh, p.r ?? Infinity)
   const qx = Math.max(Math.abs(x - p.x) - p.hw + r, 0)
   const qy = Math.max(Math.abs(y - p.y) - p.hh + r, 0)
   return Math.hypot(qx, qy) - r
@@ -47,7 +48,7 @@ const CASES: number[][] = [
 ]
 
 /** SVG path data of the merged outline, relative to (ox, oy). */
-export function gooPath(drops: Drop[], pill: Pill | null, ox = 0, oy = 0): string {
+export function gooPath(drops: Drop[], pill: Pill | null, ox = 0, oy = 0, melt = MELT): string {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   const grow = (x: number, y: number, rx: number, ry: number) => {
     x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx)
@@ -68,7 +69,7 @@ export function gooPath(drops: Drop[], pill: Pill | null, ox = 0, oy = 0): strin
       const x = x0 + i * step
       const y = y0 + j * step
       const d = trail(drops, x, y)
-      f[j * cols + i] = pill ? smin(d, capsule(pill, x, y), MELT) : d
+      f[j * cols + i] = pill ? smin(d, capsule(pill, x, y), melt) : d
     }
   }
 

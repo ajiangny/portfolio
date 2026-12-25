@@ -155,13 +155,16 @@ and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
 its tile; phones hand over to the tile's `<img>`. It only redraws when something changes. Reduced motion or no
 WebGL2: `GridMontage`, the same layout as plain images that fade.
 
-Bento tiles: tagline + resume + **DogPet** (sprite-sheet pixel dog, compositor
-`steps()` animation, click to pet) · profile photo ·
+Bento tiles: **BonsaiTile** (GitHub contributions as a dithered tree: six
+levels in `public/animation/bonsai`, read as light and shade and printed live
+in the background's 2px Bayer dither by `bonsaiTree.ts`; grows month by month when the tile arrives or a year is
+picked; numbers from `/api/contributions`) with the tagline and **DogPet**
+(sprite-sheet pixel dog, compositor `steps()` animation, click to pet) · profile photo ·
 **TechMosaic** (packed icon grid; click a small cell to promote it to 2×2) ·
 **TypewriterBio** · **StatusTicker** (rotating status) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
 `/api/track`, hidden Spotify iframe controller, ink-dissolve cover swaps) ·
-socials. Layout is pure CSS grid (`.about-bento` in index.css) with
+resume button + socials. Layout is pure CSS grid (`.about-bento` in index.css) with
 desktop / portrait-tablet / mobile template variants; on mobile the
 taller-than-viewport grid pans vertically with leftover scroll.
 
@@ -195,6 +198,8 @@ viewport (`spawnDrop`). Socials come from `SOCIALS` in aboutData — one edit
 updates the bento tile and the footer.
 
 ### API (`api/`, Vercel functions)
+`/api/contributions` reads GitHub's public contribution calendar (no token) →
+monthly totals per year since 2023.
 `/api/playlist` harvests the public Spotify embed's `__NEXT_DATA__` (no auth) →
 name, cover, ordered tracklist. `/api/track?id=` uses Client Credentials
 (`SPOTIFY_CLIENT_ID/SECRET` in `.env`) for per-song covers. In dev,
@@ -271,9 +276,15 @@ The About gallery wall is separate: it shows `GRID_IMAGES` (desktop 5×3) /
 `GRID_IMAGES_MOBILE` (3×3) from `aboutData.ts` — swap paths there, keep
 `profile.webp` at the `GRID_PROFILE_INDEX` position (the flight depends on it).
 
+### Bonsai levels
+`LEVEL_FROM` in [src/data/contributions.ts](src/data/contributions.ts) sets the
+contributions each level needs. `SNAPSHOT` there is what shows when the API is
+down; refresh it now and then. Every sheet keeps the pot on the same pixels, so
+a redrawn level must too.
+
 ### About bento content
 All text/data in [src/data/aboutData.ts](src/data/aboutData.ts):
-`TAGLINE_SEGMENTS` (per-word weight/italic/break), `BIO_PARAGRAPHS`
+`TAGLINE` (heading of the bonsai tile), `BIO_PARAGRAPHS`
 (typewriter), `RESUME_URL` (file at `public/docs/resume.pdf`), `STATUS_ITEMS`,
 `SOCIALS`, `SPOTIFY` (playlist id + fallbacks). `TECH_STACK`: `id` doubles as
 the icon filename in `public/icons/white/` + `public/icons/default/` (white =

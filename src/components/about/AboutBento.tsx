@@ -7,8 +7,8 @@
  * around it with a staggered scroll-driven spring (opacity + rise + scale).
  *
  * Tiles (reference layout):
- *   tagline (+ resume)  ·  profile photo  ·  tech stack & hobbies (tall)
- *   about description   ·  status / spotify (stacked)  ·  socials
+ *   contribution bonsai (+ tagline)  ·  profile photo  ·  tech stack & hobbies (tall)
+ *   about description   ·  status / spotify (stacked)  ·  resume + socials
  *
  * The profile cell forwards `profileTileRef` so About.tsx can measure its rect
  * and aim the flying portrait at it. Tilt + pulse-ring live here now (the
@@ -26,10 +26,10 @@ import useInkFilter from '../../hooks/useInkFilter'
 import { BUILD, PHOTO, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
-import DogPet from './DogPet'
+import BonsaiTile from './BonsaiTile'
 import * as sfx from '../../style/sfx'
 import {
-  TAGLINE, BIO_PARAGRAPHS, RESUME_URL, TECH_STACK, SOCIALS,
+  BIO_PARAGRAPHS, RESUME_URL, TECH_STACK, SOCIALS,
 } from '../../data/aboutData'
 
 // ── Tech-stack mini-bento mosaic ─────────────────────────────────────────────
@@ -320,7 +320,7 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
   // The resume icon self-draws via SVG SMIL, which (like the Spotify play
   // button) only ever plays on its FIRST decode of a given URL — mounted this
   // early, it would otherwise finish and freeze long before the tile scrolls
-  // into view. Gate it behind the same tagline reveal threshold and mint a
+  // into view. Hold it until its tile has begun to show and mint a
   // fresh cache-busting token so it draws when the user actually sees it.
   const [resumeRevealed, setResumeRevealed] = useState(false)
   const [resumeToken, setResumeToken] = useState('resume-0')
@@ -328,7 +328,7 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
     const on = b > 0.3
     setInteractive((prev) => (prev === on ? prev : on))
     if (!bioActive && b > 0.3) setBioActive(true)
-    if (!resumeRevealed && b > 0.1) {
+    if (!resumeRevealed && b > 0.6) {
       setResumeRevealed(true)
       setResumeToken(`resume-${Math.round(performance.now())}`)
     }
@@ -365,31 +365,19 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
     return -overflowRef.current * t
   })
 
-  // Cache-busted so the resume icon's SMIL self-draw replays fresh once the
-  // tagline tile is actually visible (mirrors SpotifyCard's play-button reveal).
   const resumeBtn = (
-    <a
-      href={RESUME_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Resume"
-      data-cursor-label="Resume"
-      data-sfx
-      className="icon-btn"
-    >
-      <div className="relative h-full w-full">
-        <img
-          key={resumeToken}
-          className="h-full w-full object-contain"
-          src={`/icons/components/resume.svg?v=${resumeToken}`}
-          alt="Resume"
-          draggable="false"
-          style={{
-            opacity: resumeRevealed ? 1 : 0,
-            transition: reduceMotion ? undefined : 'opacity 0.2s ease',
-          }}
-        />
-      </div>
+    <a href={RESUME_URL} target="_blank" rel="noopener noreferrer" data-sfx className="glass-pill glass-pill--solid ab-resume">
+      <img
+        key={resumeToken}
+        src={`/icons/components/resume.svg?v=${resumeToken}`}
+        alt=""
+        draggable="false"
+        style={{
+          opacity: resumeRevealed ? 1 : 0,
+          transition: reduceMotion ? undefined : 'opacity 0.2s ease',
+        }}
+      />
+      Resume
     </a>
   )
 
@@ -405,34 +393,9 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
         style={{ y: panY }}
       >
 
-        {/* ── Tagline + resume ─────────────────────────────────────────────── */}
-        <Assemble build={build} turn={0} area="ab-tagline">
-          <div className="ab-tile ab-tile-hover flex h-full w-full flex-col justify-between p-4 md:p-8">
-            <p
-              className="ab-tagline-text text-cream"
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: isMobile ? 'clamp(1.5rem, 7vw, 2rem)' : 'clamp(2.5rem, 4.6vw, 8rem)',
-                maxWidth: isMobile ? undefined : '9em',
-                lineHeight: 1,
-                letterSpacing: '-0.01em',
-              }}
-            >
-              {TAGLINE}
-            </p>
-
-            {isMobile ? (
-              <>
-                <div className="flex justify-end">{resumeBtn}</div>
-                <DogPet size={100} />
-              </>
-            ) : (
-              <>
-                <div className="flex justify-end">{resumeBtn}</div>
-                <DogPet jumpScale={2.25} />
-              </>
-            )}
-          </div>
+        {/* ── Contribution bonsai + tagline ────────────────────────────────── */}
+        <Assemble build={build} turn={0} area="ab-bonsai">
+          <BonsaiTile build={build} isMobile={isMobile} />
         </Assemble>
 
         {/* ── Profile photo ────────────────────────────────────────────────── */}
@@ -471,9 +434,10 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
           <SpotifyCard />
         </Assemble>
 
-        {/* ── Socials ──────────────────────────────────────────────────────── */}
+        {/* ── Resume + socials ──────────────────────────────────────────────────────── */}
         <Assemble build={build} turn={5} area="ab-social">
-          <div className="ab-tile ab-tile-hover flex h-full w-full flex-col justify-start gap-4 p-5 md:p-6">
+          <div className="ab-tile ab-tile-hover ab-social-body flex h-full w-full flex-col justify-between gap-2 p-4 md:gap-3 md:p-5">
+            {resumeBtn}
             <div className="flex flex-1 items-center justify-evenly">
               {SOCIALS.map((s) => (
                 <a

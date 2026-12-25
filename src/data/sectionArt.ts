@@ -42,7 +42,7 @@ export const HERO_ART: ArtFrame[] = [
 
 // One piece each, in the section itself and when the nav previews it.
 export const SECTION_ART: Record<string, ArtFrame> = {
-  // The one lit eye, for "an artistic eye". It and the gallery's bust sit
+  // The one lit eye. It and the gallery's bust sit
   // clear of the name, for when the nav previews them over the hero.
   about: { src: '/art/art1.webp', focus: [0.6, 0.37], at: [0.3, 0.77], zoom: 0.6 },
   // A pen sketch at full speed; its lines stay legible round the cards.
