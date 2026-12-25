@@ -1,5 +1,5 @@
 /**
- * AboutBento.tsx — About Section settled state (8-tile bento)
+ * AboutBento.tsx — About Section settled state (8-tile bento, and the dogs)
  *
  * Replaces the old text cascade. After the journey portrait flies in and lands
  * (About.tsx, progress ≈ 0.52), the profile tile crossfades the real photo over
@@ -15,253 +15,26 @@
  * overlay is just the flight vehicle).
  */
 import {
-  useState, useRef, useEffect, useMemo,
+  useState, useRef, useEffect, useCallback,
   type ReactNode, type RefObject,
 } from 'react'
 import {
   motion, useTransform, useMotionValueEvent, useReducedMotion,
-  type MotionValue, type Transition,
+  type MotionValue,
 } from 'framer-motion'
+import useMediaQuery from '../../hooks/useMediaQuery'
 import useInkFilter from '../../hooks/useInkFilter'
-import { BUILD, PHOTO, through } from './wallLayout'
+import { BUILD, DOGS_OUT, PHOTO, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
 import BonsaiTile from './BonsaiTile'
 import ClockTile from './ClockTile'
-import * as sfx from '../../style/sfx'
-import {
-  BIO_PARAGRAPHS, RESUME_URL, TECH_STACK, SOCIALS,
-} from '../../data/aboutData'
-
-// ── Tech-stack mini-bento mosaic ─────────────────────────────────────────────
-// Icon — two stacked SVGs from /public/icons: white at rest, brand-colour on
-// hover (CSS crossfades them per cell). `noWhite` items have no white/ variant
-// yet, so their rest state is the colour svg forced white via a CSS filter.
-function TechIcon({ name, noWhite }: { name: string; noWhite?: boolean }) {
-  return (
-    <>
-      <img
-        className="ab-mi ab-mi-rest"
-        src={`/icons/${noWhite ? 'default' : 'white'}/${name}.svg`}
-        style={noWhite ? { filter: 'brightness(0) invert(1)' } : undefined}
-        alt=""
-        aria-hidden="true"
-        draggable="false"
-      />
-      <img className="ab-mi ab-mi-color" src={`/icons/default/${name}.svg`} alt="" aria-hidden="true" draggable="false" />
-    </>
-  )
-}
-
-const TECH_SWAP_MS = 4200
-const TECH_FLIP_MS = 1700
-// Flip order: a fixed scramble of cell indices so neighbours rarely turn back
-// to back, and every card gets a turn before any turns twice.
-const FLIP_ORDER = [3, 8, 1, 10, 5, 0, 7, 11, 2, 9, 4, 6]
-
-// Packed grid of rounded cells. Four are 2×2 anchors (the main stack at rest).
-// `queue` is a full least-→most-recently-used ordering of every cell; the
-// last four are the big anchors. Clicking a small cell promotes it (moves it
-// to the back), bumping the front of the big window back out to small. A
-// timer does the same thing automatically — it promotes whichever cell is
-// currently at the FRONT of the queue (the overall least-recently-used one,
-// which is always small since the big four occupy the back), so the
-// longest-held anchor keeps rotating out for the icon that's gone longest
-// without a turn. Paused on hover; off on mobile (flat, non-interactive
-// grid) and under reduced-motion. The whole field re-tiles in one Framer
-// `layout` spring — gated to an instant cut under reduced-motion.
-//
-// Mobile: the tech tile is a small, scroll-panned cell, so the 2×2 reflow is
-// dropped for a flat, uniform, non-interactive grid (the expand is a desktop
-// delight). Cells render as <div> there instead of <button>.
-function TechMosaic({ isMobile }: { isMobile: boolean }) {
-  const reduce = useReducedMotion()
-  const [queue, setQueue] = useState(() => [
-    ...TECH_STACK.filter((it) => !it.big).map((it) => it.id),
-    ...TECH_STACK.filter((it) => it.big).map((it) => it.id),
-  ])
-  const bigSet = new Set(queue.slice(-4))
-  const promote = (id: string) =>
-    setQueue((q) => (q[q.length - 1] === id ? q : [...q.filter((x) => x !== id), id]))
-
-  const pausedRef = useRef(false)
-  useEffect(() => {
-    if (isMobile || reduce) return
-    const id = setInterval(() => {
-      if (!pausedRef.current) setQueue((q) => [...q.slice(1), q[0]])
-    }, TECH_SWAP_MS)
-    return () => clearInterval(id)
-  }, [isMobile, reduce])
-
-  // Flip one card at a time to its `alt` logo (and back on its next turn), so
-  // the 12 cells cycle through all 24 skills. Paused while hovered, so the
-  // logo under the pointer never turns away. Runs on mobile too; reduced
-  // motion gets a crossfade instead of the turn (CSS).
-  const [flipped, setFlipped] = useState<Set<string>>(() => new Set())
-  useEffect(() => {
-    let turn = 0
-    const id = setInterval(() => {
-      if (pausedRef.current || document.hidden) return
-      const it = TECH_STACK[FLIP_ORDER[turn++ % FLIP_ORDER.length] % TECH_STACK.length]
-      if (!it.alt) return
-      setFlipped((prev) => {
-        const next = new Set(prev)
-        if (next.has(it.id)) next.delete(it.id)
-        else next.add(it.id)
-        return next
-      })
-    }, TECH_FLIP_MS)
-    return () => clearInterval(id)
-  }, [])
-
-  const layoutTx: Transition = reduce
-    ? { duration: 0 }
-    : { type: 'spring', stiffness: 300, damping: 32 }
-
-  // Mobile renders inert <div> cells; desktop gets clickable <button>s. The two
-  // motion components share the props we pass, so one button-typed alias keeps
-  // the JSX below monomorphic for TS.
-  const Cell = (isMobile ? motion.div : motion.button) as typeof motion.button
-
-  // Big cells first so the 4×4 block (rows 1–4) always fills completely;
-  // small cells fill rows 5–6. Any mix of 4 big + 8 small tiles hole-free.
-  const sortedStack = useMemo(
-    () => [...TECH_STACK].sort((a, b) => (bigSet.has(b.id) ? 1 : 0) - (bigSet.has(a.id) ? 1 : 0)),
-    [queue], // eslint-disable-line react-hooks/exhaustive-deps
-  )
-
-  return (
-    <div
-      className="ab-mosaic"
-      onMouseEnter={() => { pausedRef.current = true }}
-      onMouseLeave={() => { pausedRef.current = false }}
-    >
-      {sortedStack.map((it) => {
-        const isBig = !isMobile && bigSet.has(it.id)
-        const isFlipped = !!it.alt && flipped.has(it.id)
-        const shown = isFlipped && it.alt ? it.alt : it
-        return (
-          <Cell
-            key={it.id}
-            layout
-            transition={{ layout: layoutTx }}
-            aria-label={shown.label}
-            data-cursor-label={shown.label}
-            className={`ab-mcell${isBig ? ' ab-mcell--big' : ''}`}
-            type={isMobile ? undefined : 'button'}
-            onClick={isMobile ? undefined : () => { if (!isBig) sfx.stamp(); promote(it.id) }}
-            data-sfx={isMobile ? undefined : true}
-            aria-pressed={isMobile ? undefined : isBig}
-          >
-            <motion.span layout className="ab-micon">
-              <span className="ab-flip" data-flipped={isFlipped || undefined}>
-                <span className="ab-face ab-face-front"><TechIcon name={it.id} noWhite={it.noWhite} /></span>
-                {it.alt && (
-                  <span className="ab-face ab-face-back"><TechIcon name={it.alt.id} noWhite={it.alt.noWhite} /></span>
-                )}
-              </span>
-            </motion.span>
-          </Cell>
-        )
-      })}
-    </div>
-  )
-}
-
-
-// ── Typewriter — reveals BIO_PARAGRAPHS over ghost text once isActive fires ───
-// The full text is always rendered at ghost opacity; charCount advances the
-// opaque "revealed" portion left-to-right so layout never reflows. A ref on the
-// leading ghost span keeps the frontier scrolled into view. Skips animation
-// under reduced motion.
-interface TypewriterBioProps {
-  paragraphs: string[]
-  isActive: boolean
-  skip: boolean | null
-}
-
-function TypewriterBio({ paragraphs, isActive, skip }: TypewriterBioProps) {
-  const totalLen = paragraphs.reduce((n, p) => n + p.length + 2, 0)
-  const [charCount, setCharCount] = useState(skip ? totalLen : 0)
-  const [done, setDone] = useState(!!skip)
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  const frontierRef = useRef<HTMLSpanElement | null>(null)
-  const userScrolledUpRef = useRef(false)
-
-  useEffect(() => {
-    if (!isActive || done || skip) return
-    const id = setInterval(() => {
-      setCharCount((prev) => {
-        const next = Math.min(prev + 1, totalLen)
-        if (next >= totalLen) setDone(true)
-        return next
-      })
-    }, 50)
-    return () => clearInterval(id)
-  }, [isActive, done, skip, totalLen])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const onScroll = () => {
-      userScrolledUpRef.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [])
-
-  // Scroll just enough to keep the reveal frontier visible
-  useEffect(() => {
-    const container = scrollRef.current
-    const frontier = frontierRef.current
-    if (!container || !frontier || userScrolledUpRef.current) return
-    const cRect = frontier.getBoundingClientRect()
-    const pRect = container.getBoundingClientRect()
-    if (cRect.bottom > pRect.bottom) {
-      container.scrollTop += cRect.bottom - pRect.bottom + 8
-    }
-  }, [charCount])
-
-  // Split each paragraph into revealed / ghost at charCount
-  const chunks: { revealed: string; ghost: string; isFrontier: boolean }[] = []
-  let offset = 0
-  for (const para of paragraphs) {
-    const start = offset
-    offset += para.length + 2 // +2 for the \n\n separator
-    const revealEnd = Math.max(0, Math.min(para.length, charCount - start))
-    chunks.push({
-      revealed: para.slice(0, revealEnd),
-      ghost: para.slice(revealEnd),
-      isFrontier: charCount > start && charCount < start + para.length,
-    })
-  }
-
-  return (
-    <div
-      ref={scrollRef}
-      data-lenis-prevent
-      className="ab-about-scroll flex flex-1 min-h-0 flex-col gap-2.5 overflow-y-auto"
-    >
-      {chunks.map(({ revealed, ghost, isFrontier }, idx) => (
-        <p
-          key={idx}
-          className="font-sans"
-          style={{ fontSize: 'var(--text-body)', lineHeight: 1.65 }}
-        >
-          <span style={{ color: 'rgb(var(--bone-rgb) / 0.75)' }}>{revealed}</span>
-          {ghost && (
-            <span
-              ref={isFrontier ? frontierRef : undefined}
-              style={{ color: 'rgb(var(--bone-rgb) / 0.15)' }}
-            >
-              {ghost}
-            </span>
-          )}
-        </p>
-      ))}
-    </div>
-  )
-}
+import BioTile from './BioTile'
+import TechTile from './TechTile'
+import SocialTile from './SocialTile'
+import Dogs, { type Cue } from './Dogs'
+import { useTransitionContext } from '../../context/TransitionContext'
+import { BIO_PARAGRAPHS } from '../../data/aboutData'
 
 // ── Staggered assembly wrapper — transparent grid child, driven by `build` ───
 // Each tile INK-DISSOLVES into place (shared InkDissolve filter: opacity leads,
@@ -303,8 +76,6 @@ export interface AboutBentoProps {
 }
 
 export default function AboutBento({ progress, build, isMobile, profileTileRef, wallDrawn }: AboutBentoProps) {
-  const reduceMotion = useReducedMotion()
-
   // The photo's tile: its ink ground arrives first, then the photo forms on it.
   // ArtWall draws that; the <img> takes over on phones, stays clear on desktop
   // (where ArtWall keeps drawing, so the cursor can bend it), and simply fades
@@ -316,23 +87,15 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
   // Disable pointer + keyboard on the tiles until they've assembled, so hidden
   // links aren't clickable/focusable during Hero and the portrait flight.
   const [interactive, setInteractive] = useState(false)
-  // Fire the typewriter as soon as the About tile starts its dissolve-in.
+  // The bio starts to write itself as its tile dissolves in.
   const [bioActive, setBioActive] = useState(false)
-  // The resume icon self-draws via SVG SMIL, which (like the Spotify play
-  // button) only ever plays on its FIRST decode of a given URL — mounted this
-  // early, it would otherwise finish and freeze long before the tile scrolls
-  // into view. Hold it until its tile has begun to show and mint a
-  // fresh cache-busting token so it draws when the user actually sees it.
-  const [resumeRevealed, setResumeRevealed] = useState(false)
-  const [resumeToken, setResumeToken] = useState('resume-0')
+  // Likewise the logos, which form out of dots.
+  const [iconsShown, setIconsShown] = useState(false)
   useMotionValueEvent(build, 'change', (b) => {
     const on = b > 0.3
     setInteractive((prev) => (prev === on ? prev : on))
     if (!bioActive && b > 0.3) setBioActive(true)
-    if (!resumeRevealed && b > 0.6) {
-      setResumeRevealed(true)
-      setResumeToken(`resume-${Math.round(performance.now())}`)
-    }
+    if (!iconsShown && b > 0.6) setIconsShown(true)
   })
 
   // ── Mobile vertical pan ─────────────────────────────────────────────────────
@@ -366,23 +129,28 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
     return -overflowRef.current * t
   })
 
-  const resumeBtn = (
-    <a href={RESUME_URL} target="_blank" rel="noopener noreferrer" data-sfx className="glass-pill glass-pill--solid ab-resume">
-      <img
-        key={resumeToken}
-        src={`/icons/components/resume.svg?v=${resumeToken}`}
-        alt=""
-        draggable="false"
-        style={{
-          opacity: resumeRevealed ? 1 : 0,
-          transition: reduceMotion ? undefined : 'opacity 0.2s ease',
-        }}
-      />
-      Resume
-    </a>
-  )
+  // ── The dogs ────────────────────────────────────────────────────────────────
+  // Out of dots once the last tile has filled in, and back to dots before the
+  // page lets go or the tiles do. Behind a page transition's ripple they do
+  // neither: they are just there, or not.
+  const { phase } = useTransitionContext()
+  const snug = useMediaQuery('(max-width: 1100px), (max-height: 780px)')
+  const dogLayerRef = useRef<HTMLDivElement | null>(null)
+  const dogFrames = useCallback(() => [
+    ...(gridRef.current?.querySelectorAll<HTMLElement>('[data-frame], .ab-profile') ?? []),
+  ], [])
+  const dogCue = useCallback((): Cue => {
+    const p = progress.get()
+    const b = build.get()
+    const past = p > (isMobile ? DOGS_OUT.MOBILE : DOGS_OUT.DESKTOP)
+    if (phase !== 'idle') return p >= 1 || b === 0 ? 'hide' : 'wait'
+    if (past) return p >= 1 ? 'hide' : 'out'
+    if (p < BUILD.AT && b < 1) return b > 0 ? 'out' : 'hide'
+    return b === 1 ? 'in' : 'wait'
+  }, [progress, build, isMobile, phase])
 
   return (
+    <>
     <div
       className={`pointer-events-none absolute inset-0 flex justify-center ${isMobile ? 'items-start' : 'items-center'}`}
       style={{ paddingTop: isMobile ? 96 : 104, paddingBottom: isMobile ? 16 : 32, zIndex: 4 }}
@@ -396,7 +164,7 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
 
         {/* ── Contribution bonsai + tagline ────────────────────────────────── */}
         <Assemble build={build} turn={0} area="ab-bonsai">
-          <BonsaiTile build={build} isMobile={isMobile} />
+          <BonsaiTile build={build} />
         </Assemble>
 
         {/* ── Profile photo ────────────────────────────────────────────────── */}
@@ -416,18 +184,14 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
           <ClockTile />
         </Assemble>
 
-        {/* ── Tech stack — mini-bento mosaic ───────────────────────────────── */}
+        {/* ── Tech stack ───────────────────────────────────────────────────── */}
         <Assemble build={build} turn={2} area="ab-tech">
-          <div className="ab-tile ab-tile-hover flex h-full w-full flex-col p-4 md:p-5">
-            <TechMosaic isMobile={isMobile} />
-          </div>
+          <TechTile shown={iconsShown} />
         </Assemble>
 
         {/* ── About description ────────────────────────────────────────────── */}
         <Assemble build={build} turn={3} area="ab-about">
-          <div className="ab-tile ab-tile-hover flex h-full w-full flex-col gap-2.5 p-5 md:p-6">
-            <TypewriterBio paragraphs={BIO_PARAGRAPHS} isActive={bioActive} skip={reduceMotion} />
-          </div>
+          <BioTile paragraphs={BIO_PARAGRAPHS} active={bioActive} />
         </Assemble>
 
         {/* ── Status (rotating) ────────────────────────────────────────────── */}
@@ -442,31 +206,18 @@ export default function AboutBento({ progress, build, isMobile, profileTileRef, 
 
         {/* ── Resume + socials ──────────────────────────────────────────────────────── */}
         <Assemble build={build} turn={6} area="ab-social">
-          <div className="ab-tile ab-tile-hover ab-social-body flex h-full w-full flex-col justify-between gap-2 p-4 md:gap-3 md:p-5">
-            {resumeBtn}
-            <div className="flex flex-1 items-center justify-evenly">
-              {SOCIALS.map((s) => (
-                <a
-                  key={s.label}
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={s.label}
-                  data-cursor-label={s.label}
-                  data-sfx
-                  className="icon-btn"
-                >
-                  <div className="relative h-full w-full">
-                    <img className="icon-btn-img-rest" src={`/icons/white/${s.icon}.svg`} alt="" aria-hidden="true" draggable="false" />
-                    <img className="icon-btn-img-color" src={`/icons/default/${s.icon}.svg`} alt="" aria-hidden="true" draggable="false" />
-                  </div>
-                </a>
-              ))}
-            </div>
-          </div>
+          <SocialTile shown={iconsShown} />
         </Assemble>
 
       </motion.div>
     </div>
+
+    {/* Over ArtWall (6), which draws the photo */}
+    <div className="dog-layer" style={{ zIndex: 7 }}>
+      <motion.div ref={dogLayerRef} className="dog-layer text-cream" style={{ y: panY }}>
+        <Dogs frames={dogFrames} cue={dogCue} scale={isMobile ? 1.25 : snug ? 1.5 : 2} layerRef={dogLayerRef} />
+      </motion.div>
+    </div>
+    </>
   )
 }

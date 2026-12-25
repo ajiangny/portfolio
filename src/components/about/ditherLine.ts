@@ -6,7 +6,6 @@
 
 import { bayer, BONE, DOT } from '../style/dither'
 
-const CHANGE_MS = 1000
 const SWEEP = 0.55 // of the change, between the line's start and its end
 const SPLIT = 0.5  // dots red and cyan part by, half-way; more would pull thin letters apart
 
@@ -17,7 +16,13 @@ export interface DitherLine {
   destroy(): void
 }
 
-export function createDitherLine(canvas: HTMLCanvasElement): DitherLine {
+interface Options {
+  align?: 'left' | 'center'
+  /** How long a change takes. */
+  ms?: number
+}
+
+export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms = 1000 }: Options = {}): DitherLine {
   const ctx = canvas.getContext('2d')
   const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   let from = ''
@@ -25,7 +30,7 @@ export function createDitherLine(canvas: HTMLCanvasElement): DitherLine {
   let start = 0
   let raf = 0
   let changing = false
-  let sheet: { w: number; h: number; a: Uint8ClampedArray; b: Uint8ClampedArray; image: ImageData; ends: number } | null = null
+  let sheet: { w: number; h: number; a: Uint8ClampedArray; b: Uint8ClampedArray; image: ImageData; starts: number; ends: number } | null = null
 
   /** Set the text in the canvas's own CSS font, smaller only if it wouldn't fit. */
   const write = (c: CanvasRenderingContext2D, text: string, w: number, h: number, dpr: number) => {
@@ -37,17 +42,22 @@ export function createDitherLine(canvas: HTMLCanvasElement): DitherLine {
     if (wide > w) set((px * w) / wide)
     c.fillStyle = BONE
     c.textBaseline = 'middle'
-    c.fillText(text, 0, Math.round(h * 0.52))
-    return Math.min(wide, w)
+    const ink = Math.min(wide, w)
+    const x = align === 'center' ? Math.round((w - ink) / 2) : 0
+    c.fillText(text, x, Math.round(h * 0.52))
+    return [x, x + ink]
   }
 
   const prepare = (w: number, h: number, dpr: number) => {
     if (!ctx || !pen) return null
+    let starts = w
     let ends = 1
     const cover = (text: string) => {
       pen.canvas.width = w
       pen.canvas.height = h
-      ends = Math.max(ends, write(pen, text, w, h, dpr))
+      const [x0, x1] = write(pen, text, w, h, dpr)
+      starts = Math.min(starts, x0)
+      ends = Math.max(ends, x1)
       const { data } = pen.getImageData(0, 0, w, h)
       const out = new Uint8ClampedArray(w * h)
       for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 3]
@@ -55,7 +65,7 @@ export function createDitherLine(canvas: HTMLCanvasElement): DitherLine {
     }
     const a = cover(from)
     const b = cover(to)
-    return { w, h, a, b, ends, image: ctx.createImageData(w, h) }
+    return { w, h, a, b, starts, ends, image: ctx.createImageData(w, h) }
   }
 
   const draw = (now: number) => {
@@ -65,7 +75,7 @@ export function createDitherLine(canvas: HTMLCanvasElement): DitherLine {
     const h = Math.round(canvas.clientHeight * dpr)
     if (!w || !h) return
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-    const p = changing ? Math.min(1, Math.max(0, now - start) / CHANGE_MS) : 1
+    const p = changing ? Math.min(1, Math.max(0, now - start) / ms) : 1
     if (p === 1) {
       changing = false
       sheet = null
@@ -81,12 +91,12 @@ export function createDitherLine(canvas: HTMLCanvasElement): DitherLine {
     if (!sheet || sheet.w !== w || sheet.h !== h) sheet = prepare(w, h, dpr)
     if (!sheet) return
 
-    const { a, b, image, ends } = sheet
+    const { a, b, image, starts, ends } = sheet
     const { data } = image
     const dot = DOT * dpr
     data.fill(0)
     for (let cx = 0; cx * dot < w; cx++) {
-      const along = Math.min(1, (cx * dot) / ends)
+      const along = Math.min(1, Math.max(0, cx * dot - starts) / Math.max(1, ends - starts))
       const k = Math.min(1, Math.max(0, (p - along * SWEEP) / (1 - SWEEP)))
       const part = Math.round(SPLIT * dot * 4 * k * (1 - k))
       const x1 = Math.min(w, Math.round((cx + 1) * dot))

@@ -12,16 +12,18 @@
  * with "blend" (its years) it is a solid pill that inverts the type itself. On the
  * Spotify player, "disc" (buttons) is the same but round, "ring" (the record) a
  * liquid rim round the target that the drop runs into at the edge, and "bead"
- * (the bars) a strand from [data-cursor-thumb] to the drop, which keeps to the bar. Over [data-cursor-label] targets the drop swaps to a
- * solid cream pill revealing the label text; with data-cursor-side="left" the
- * pill opens to the left of the pointer.
+ * (the bars) a strand from [data-cursor-thumb] to the drop, which keeps to the bar. 
+ *
+ * Over [data-cursor-label] targets the drop runs to the target's top edge and a
+ * bubble with the name in it wells up out of it, joined by a neck that points at
+ * the target and follows it if it moves; on leaving it all drains back. That one is solid, so the name reads on anything.
  *
  * Mounted once in App. Adds `has-custom-cursor` to <html>, which hides the
  * native cursor via index.css. The drop is redrawn outside React, once a frame
  * and only while something moves (outline: style/goo.ts).
  */
 import { useEffect, useRef, useState } from 'react'
-import { motion, useMotionValue, useReducedMotion, AnimatePresence } from 'framer-motion'
+import { useMotionValue, useReducedMotion } from 'framer-motion'
 import { gooPath, MELT, type Drop, type Pill } from './style/goo'
 
 const R_REST = 5         // px, drop radius
@@ -36,6 +38,7 @@ const OUTLINE = { PAD: 2, CORNER: 3, LINE: 1.5, R: 6 } // px; R: the drop inside
 const DISC_PAD = 3       // px round a round button
 const RING = { PAD: 5, BAND: 2.25 } // px off the record; thickness
 const BEAD = { R: 6, LINE: 2.5 }    // px; LINE: half the strand's thickness
+const BUBBLE = { PAD: 13, HALF_H: 14, UP: 27, R: 5.5, GAP: 5, EDGE: 8 } // px; UP: off the drop; R: the drop, GAP above the target
 const SEAL_PAD = 8       // px round an icon ([data-cursor-pill="round"])
 const INTERACTIVE =
   'a, button, input, textarea, select, [role="button"], [role="slider"], [data-cursor-label]'
@@ -44,14 +47,14 @@ export default function Cursor() {
   const [enabled, setEnabled] = useState(false)
   const [visible, setVisible] = useState(false)
   const [clickable, setClickable] = useState(false)
-  const [label, setLabel] = useState<string | null>(null)
-  const [left, setLeft] = useState(false)
   const x = useMotionValue(-100)
   const y = useMotionValue(-100)
   const reduce = useReducedMotion()
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const bubbleRef = useRef<SVGSVGElement | null>(null)
+  const nameRef = useRef<HTMLSpanElement | null>(null)
   // What the drop is doing, for the drawing loop.
-  const mode = useRef({ radius: 0, pill: null as HTMLElement | null })
+  const mode = useRef({ radius: 0, pill: null as HTMLElement | null, label: null as Element | null })
   const wake = useRef(() => {})
 
   // Mouse/trackpad present? (re-checked live — hybrid tablets can dock/undock)
@@ -69,8 +72,8 @@ export default function Cursor() {
 
     let labelEl: Element | null = null
     const readLabel = () => {
-      setLabel(labelEl?.getAttribute('data-cursor-label') ?? null)
-      setLeft(labelEl?.getAttribute('data-cursor-side') === 'left')
+      mode.current.label = labelEl?.hasAttribute('data-cursor-label') ? labelEl : null
+      wake.current()
     }
     const onMove = (e: MouseEvent) => {
       x.set(e.clientX)
@@ -80,7 +83,7 @@ export default function Cursor() {
       const t = e.target instanceof Element ? e.target : null
       labelEl = t?.closest('[data-cursor-label]') ?? null
       readLabel()
-      setClickable(!!t?.closest(INTERACTIVE))
+      setClickable(!!t?.closest(INTERACTIVE) && !t.closest('[data-cursor-hold]')) // holding a dog
       mode.current.pill = t?.closest<HTMLElement>('[data-cursor-pill]') ?? null
       wake.current()
     }
@@ -90,7 +93,7 @@ export default function Cursor() {
       if (records.some((r) => r.target === labelEl)) readLabel()
     })
     labelWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-cursor-label'] })
-    const onLeave = () => { mode.current.pill = null; setVisible(false) }
+    const onLeave = () => { mode.current.pill = null; mode.current.label = null; setVisible(false) }
 
     window.addEventListener('mousemove', onMove, { passive: true })
     document.documentElement.addEventListener('mouseleave', onLeave)
@@ -103,16 +106,21 @@ export default function Cursor() {
   }, [enabled, x, y])
 
   useEffect(() => {
-    mode.current.radius = !visible || label ? 0 : clickable ? R_CLICKABLE : R_REST
+    mode.current.radius = !visible ? 0 : clickable ? R_CLICKABLE : R_REST
     wake.current()
-  }, [visible, label, clickable])
+  }, [visible, clickable])
 
   // ── The drop ───────────────────────────────────────────────────────────
   useEffect(() => {
     if (!enabled) return
     const svg = svgRef.current
     const own = svg?.querySelector('path')
-    if (!svg || !own) return
+    const bubble = bubbleRef.current
+    const bubbleInk = bubble?.querySelector('path')
+    const name = nameRef.current
+    if (!svg || !own || !bubble || !bubbleInk || !name) return
+    let said = ''
+    let nameHalf = 0
     let raf = 0
     let last = 0
     let shown = false
@@ -139,16 +147,22 @@ export default function Cursor() {
       const py = y.get()
       const target = mode.current.pill?.isConnected ? mode.current.pill : null
 
+      // A dog may walk or leap out from under a pointer that is not moving.
+      const named = target ? undefined : mode.current.label?.isConnected ? mode.current.label.getBoundingClientRect() : undefined
+      const over = named && px > named.left - 6 && px < named.right + 6 && py > named.top - 6 && py < named.bottom + 6
+      const label = over ? mode.current.label!.getAttribute('data-cursor-label') : null
+      const under = !!named && named.top < 2 * BUBBLE.UP + BUBBLE.EDGE // no room above
+
       // Coming on screen: start from here, not from the last exit.
       if (!shown && radius.v < 0.2) for (const d of drops) { d.x = px; d.y = py }
       shown = mode.current.radius > 0
       const hug = target?.dataset.cursorPill === 'outline' ? target.firstElementChild?.getBoundingClientRect() : undefined
       const on = target?.dataset.cursorPill
-      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' ? R_REST : R_PILL) : mode.current.radius
+      const wantR = target && shown ? (hug ? OUTLINE.R : on === 'bead' ? BEAD.R : on === 'ring' ? R_REST : R_PILL) : label ? BUBBLE.R : mode.current.radius
       // Two half steps keep the springs steady at 30fps.
       for (let n = 0; n < 2; n++) {
         spring(radius, wantR, dt / 2, 550, 38)
-        spring(melt, target ? 1 : 0, dt / 2, 300, target ? 25 : 32)
+        spring(melt, target || label ? 1 : 0, dt / 2, 300, target ? 25 : label ? 22 : 32)
       }
 
       // The trail: each drop chases the one ahead, so its length is the speed.
@@ -167,6 +181,11 @@ export default function Cursor() {
         const into = Math.min(Math.max(melt.v, 0), 1)
         drops[0].x += (Math.max(bar.left, Math.min(bar.right, px)) - px) * into
         drops[0].y += (bar.top + bar.height / 2 - py) * into
+      }
+      if (label && named) {
+        const into = Math.min(Math.max(melt.v, 0), 1)
+        drops[0].x += (named.left + named.width / 2 - px) * into
+        drops[0].y += ((under ? named.bottom + BUBBLE.GAP : named.top - BUBBLE.GAP) - py) * into
       }
       let room = TRAIL_MAX
       const chase = reduce ? 1 : 1 - Math.exp(-dt / TRAIL_LAG)
@@ -218,9 +237,33 @@ export default function Cursor() {
           else for (let n = 0; n < 2; n++) spring(box[k], to[k], dt / 2, 420, 32)
         }
       }
+      if (label && named) {
+        const tail = { x: named.left + named.width / 2, y: under ? named.bottom + BUBBLE.GAP : named.top - BUBBLE.GAP }
+        if (label !== said) {
+          said = name.textContent = label
+          nameHalf = name.offsetWidth / 2
+        }
+        const hw = nameHalf + BUBBLE.PAD
+        const to = {
+          // Mostly to the right, like a word bubble, and never off the screen.
+          x: Math.max(hw + BUBBLE.EDGE, Math.min(window.innerWidth - hw - BUBBLE.EDGE, tail.x + hw * 0.4)),
+          y: tail.y + (under ? BUBBLE.UP : -BUBBLE.UP),
+          hw,
+          hh: BUBBLE.HALF_H,
+        }
+        const fresh = !boxed || kind !== 'label'
+        kind = 'label'
+        boxed = true
+        outline = false
+        isDrop = true
+        for (const k of ['x', 'y', 'hw', 'hh'] as const) {
+          if (fresh) { box[k].v = to[k]; box[k].d = 0 }
+          else for (let n = 0; n < 2; n++) spring(box[k], to[k], dt / 2, 620, 32)
+        }
+      }
       // Growing out of (and draining back into) the drop.
       const m = Math.max(melt.v, 0)
-      if (!target && m < 0.02) { boxed = false; kind = undefined }
+      if (!target && !label && m < 0.02) { boxed = false; kind = undefined }
       if (m > 0.02) {
         pill = {
           x: px + (box.x.v - px) * Math.min(m, 1),
@@ -243,18 +286,27 @@ export default function Cursor() {
         if (target) navPath?.setAttribute('data-ink', target.dataset.tone ?? 'light')
         navPath?.setAttribute('d', d)
         own.setAttribute('d', '')
+        bubbleInk.setAttribute('d', '')
+        name.style.opacity = '0'
       } else {
         navPath?.setAttribute('d', '')
         navPath = null
         svg.style.transform = `translate(${px}px, ${py}px)`
-        own.setAttribute('d', d)
+        const speaks = kind === 'label' && pill
+        own.setAttribute('d', speaks ? '' : d)
+        bubbleInk.setAttribute('d', speaks ? d : '')
+        name.style.opacity = speaks ? String(Math.max(0, Math.min(1, (m - 0.55) / 0.35))) : '0'
+        if (speaks) {
+          bubble.style.transform = svg.style.transform
+          name.style.transform = `translate(${pill!.x}px, ${pill!.y}px) translate(-50%, -50%) scale(${Math.min(m, 1)})`
+        }
         // Solid as a drop, hollow once it has opened.
         const hollow = pill && outline ? Math.min(m, 1) : 0
         own.setAttribute('fill-opacity', String(Math.max(0, 1 - hollow * 1.15)))
         own.setAttribute('stroke-width', String(OUTLINE.LINE * hollow))
       }
 
-      const settled = !target && moving < 0.3 && m < 0.02 && Math.abs(radius.v - wantR) < 0.05 && Math.abs(radius.d) < 0.5
+      const settled = !target && !label && moving < 0.3 && m < 0.02 && Math.abs(radius.v - wantR) < 0.05 && Math.abs(radius.d) < 0.5
       raf = settled ? 0 : requestAnimationFrame(frame)
     }
     wake.current = () => {
@@ -272,7 +324,6 @@ export default function Cursor() {
 
   if (!enabled) return null
 
-  // The drop and label are SIBLING fixed elements sharing the x/y motion values.
   // The blend must live on the transformed element itself: a transformed
   // ANCESTOR creates a stacking context that isolates mix-blend-mode from the
   // page, killing the inversion.
@@ -291,38 +342,23 @@ export default function Cursor() {
         <path fill="#fff" stroke="#fff" strokeWidth={0} />
       </svg>
 
-      {/* Label pill — solid (no blend) so the text stays readable anywhere.
-          Its top-left corner sits exactly on the pointer, and the dot hides
-          while it's up — the pill IS the cursor. */}
-      <AnimatePresence>
-        {label && visible && (
-          <motion.div
-            key={`${label}-${left}`}
-            aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-10050"
-            style={{ x, y, width: 0, height: 0 }}
-          >
-          <motion.div
-            className="absolute top-0 whitespace-nowrap font-sans"
-            style={{
-              [left ? 'right' : 'left']: 0,
-              transformOrigin: left ? 'top right' : 'top left',
-              background: 'var(--chrome)',
-              color: 'var(--color-ink)',
-              border: '1px solid var(--color-ink)',
-              padding: '7px 12px',
-              fontSize: 12,
-            }}
-            initial={{ scale: 0.4, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.6, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-          >
-            {label}
-          </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* The name bubble: solid ink with a dark edge, apart from the white dogs. */}
+      <svg
+        ref={bubbleRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed left-0 top-0 z-10050"
+        width={1}
+        height={1}
+        style={{ overflow: 'visible' }}
+      >
+        <path fill="var(--color-cream)" stroke="var(--color-ink)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke" />
+      </svg>
+      <span
+        ref={nameRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed left-0 top-0 z-10050 whitespace-nowrap font-sans text-ink"
+        style={{ fontSize: 13, lineHeight: '18px', fontWeight: 500, opacity: 0 }}
+      />
     </>
   )
 }

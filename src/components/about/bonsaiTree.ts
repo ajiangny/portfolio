@@ -9,6 +9,7 @@
 
 export const TREE_PX = 128
 export const HEADROOM = 10 // rows no level reaches; the layout may overlap them
+export const FOOTROOM = 8  // and rows under the pot
 export const DOT = 2       // css px, as GRADIENT.DITHER_CSS_PX
 
 const FRAMES = 8

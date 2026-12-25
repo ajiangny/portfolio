@@ -4,19 +4,30 @@
  * Minimal close to the site: one row (mail / socials, each on a
  * single line — stacked on mobile) sitting just above the Hero wordmark,
  * reused full-bleed at the bottom with its same elastic per-letter repulsion
- * and ink-dissolve entrance, just its quiet echo here. DogPet roams the floor
- * in front of it. Background-transparent — the site-wide fluid gradient shows
+ * and ink-dissolve entrance, just its quiet echo here. Chanel and Coco form
+ * and roam the floor in front of it. Background-transparent — the site-wide fluid gradient shows
  * through.
  */
+import { useCallback, useRef } from 'react'
+import { useInView } from 'framer-motion'
 import InkReveal from './InkDissolve'
 import HeroWordmark from './hero/HeroWordmark'
 import { LINE } from './hero/wordmarkGlyphs'
-import DogPet from './about/DogPet'
+import Dogs, { type Cue } from './about/Dogs'
+import useMediaQuery from '../hooks/useMediaQuery'
+import { useTransitionContext } from '../context/TransitionContext'
 import { SOCIALS } from '../data/aboutData'
 
 const CONTACT_EMAIL = 'andrewjiang74@gmail.com'
 
 export default function Contact() {
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const { phase } = useTransitionContext()
+  const dogLayerRef = useRef<HTMLDivElement | null>(null)
+  const seen = useInView(dogLayerRef, { once: true, amount: 0.4 })
+  const dogFrames = useCallback(() => (dogLayerRef.current ? [dogLayerRef.current] : []), [])
+  const dogCue = useCallback((): Cue => (seen && phase === 'idle' ? 'in' : 'wait'), [seen, phase])
+
   return (
     <div
       id="contact"
@@ -49,13 +60,15 @@ export default function Contact() {
 
         {/* Wordmark — same component as Hero, full interactivity kept. Height is
             independent of the SVG's own thin aspect ratio (esp. on mobile) so
-            DogPet's floor lines up with the letter baseline instead of the dog
+            the dogs' floor lines up with the letter baseline instead of them
             floating above/clipping out of a too-short box. */}
         <div className="relative w-full" style={{ height: `max(140px, calc(96vw * ${LINE.h} / ${LINE.w} + 3vw))` }}>
           <div className="absolute inset-x-0 bottom-0 text-ink" style={{ paddingInline: '2vw', paddingBottom: '1vw' }}>
             <HeroWordmark className="block w-full select-none" />
           </div>
-          <DogPet spawnDrop />
+          <div ref={dogLayerRef} className="dog-layer text-ink" style={{ zIndex: 1 }}>
+            <Dogs frames={dogFrames} cue={dogCue} scale={isMobile ? 1.25 : 2} layerRef={dogLayerRef} />
+          </div>
         </div>
       </div>
     </div>

@@ -163,19 +163,31 @@ WebGL2: `GridMontage`, the same layout as plain images that fade.
 Bento tiles: **BonsaiTile** (GitHub contributions as a dithered tree: six
 levels in `public/animation/bonsai`, read as light and shade and printed live
 in the background's 2px Bayer dither by `bonsaiTree.ts`; grows month by month when the tile arrives or a year is
-picked; numbers from `/api/contributions`) with the tagline and **DogPet**
-(sprite-sheet pixel dog, compositor `steps()` animation, click to pet) · **ClockTile** (New York time and month, `newYork.ts`;
+picked; numbers from `/api/contributions`) with the tagline · **ClockTile** (New York time and month, `newYork.ts`;
 `clockFace.ts` draws the time and dithers what changes, in Square Sans Serif 7 by Style-7,
 outlined to `clockGlyphs.ts` by `node scripts/build-clock-glyphs.mjs <font.ttf>`; the font file
 stays out of the repo; `/api/weather` for the temperature) · profile photo ·
-**TechMosaic** (packed icon grid; click a small cell to promote it to 2×2) ·
-**TypewriterBio** · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
+**TechTile** (three large cells that change among twelve small ones; logos from
+`data/logos.ts` drawn and dissolved by `ditherIcon.ts`) ·
+**BioTile** (writes itself in dither, glides up as it goes and back to the top; stops for good once scrolled) · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
 `/api/track`; `vinyl.ts` draws the record, which turns while playing and can be
 dragged round to seek; `PlayerSlider.tsx` is its bars) ·
-resume button + socials. Layout is pure CSS grid (`.about-bento` in index.css) with
+**SocialTile** (resume and socials, four alike). Layout is pure CSS grid (`.about-bento` in index.css) with
 desktop / portrait-tablet / mobile template variants; on mobile the
 taller-than-viewport grid pans vertically with leftover scroll.
+
+**Chanel and Coco** (`Dogs.tsx` draws, `dogBrain.ts` decides; tests in
+`test/dogBrain.test.mjs`): one layer over the whole grid. They gather out of
+dots (`dogDust.ts`) when the last tile is filled and come apart at `DOGS_OUT`
+before the page lets go, or with the tiles on the way back up; behind a page
+transition they just wait. They leap between frames by themselves, but only to
+where they block no link; one put somewhere by hand stays a while. On phones they
+turn up again in a frame that is on screen. Frames too short to hold
+one are stood on. A `data-floor` element in a frame (the
+bonsai's months) is ground instead of its lower edge. Frames, and the links they
+shouldn't stop in front of, are measured from the page. Sheets: `public/animation/<dog>/`, eight frames facing
+right, feet on the lowest row; sizes in `DOGS` in `Dogs.tsx`.
 
 ### Projects (`Projects.tsx`, `projects/ProjectCard.tsx`)
 Normal-flow section (no pinning). "Selected Projects" heading + one glass card
@@ -202,8 +214,7 @@ a native horizontal scroller. The last spot is the "View All" card (flips to
 
 ### Contact (`Contact.tsx`)
 Min-100vh, transparent. Mail / tagline / socials row (InkReveals) above the
-reused `HeroWordmark`, with a second `DogPet` that drops in from the top of the
-viewport (`spawnDrop`). Socials come from `SOCIALS` in aboutData — one edit
+reused `HeroWordmark`, where the dogs form and roam its one floor. Socials come from `SOCIALS` in aboutData — one edit
 updates the bento tile and the footer.
 
 ### API (`api/`, Vercel functions)
@@ -256,8 +267,7 @@ full-screen menu that showed those figures was removed on Dec 25, 2026.
 3. Stack badges: if a `tech` label has no entry in `TECH_ICON_MAP`
    ([ProjectCard.tsx](src/components/projects/ProjectCard.tsx)), it renders as a
    2-letter chip. To give it an icon, add the svg to `public/icons/default/`
-   (and `white/` if it should also join the About Tech Stack tile) and map
-   the label → filename there. Prefer a one-colour [Simple Icons](https://simpleicons.org)
+   and map the label → filename there. Prefer a one-colour [Simple Icons](https://simpleicons.org)
    path in the brand colour; for marks Simple Icons doesn't carry (Adobe,
    Flet), copy the blocky lettered box of `photoshop.svg`. Badges hop and tilt
    on hover and tick via `data-sfx`.
@@ -295,14 +305,11 @@ a redrawn level must too.
 ### About bento content
 All text/data in [src/data/aboutData.ts](src/data/aboutData.ts):
 `TAGLINE` (heading of the bonsai tile), `BIO_PARAGRAPHS`
-(typewriter), `RESUME_URL` (file at `public/docs/resume.pdf`), `STATUS_ITEMS`,
-`SOCIALS`, `SPOTIFY` (playlist id + fallbacks). `TECH_STACK`: `id` doubles as
-the icon filename in `public/icons/white/` + `public/icons/default/` (white =
-rest, colour = hover; `noWhite: true` if only a colour svg exists). Each cell
-is a two-sided card: `alt` is the logo on its back, and TechMosaic flips one
-card every 1.7s (paused on hover), so 12 cells cycle through all 24 skills.
-**Order matters** — the four `big: true` anchors at positions 1/4/6/9 tile the
-4×6 desktop grid hole-free; re-check visually if you reorder.
+(the bio), `RESUME_URL` (file at `public/docs/resume.pdf`), `STATUS_ITEMS`,
+`SOCIALS`, `SPOTIFY` (playlist id + fallbacks). `TECH_STACK`: ids, in order of appearance, from
+[src/data/logos.ts](src/data/logos.ts). To add a logo there: a flat, one-colour
+path (outline marks filled in), with `s`/`x`/`y` to match the others' visual size.
+Languages known by their letters share one tile and alphabet.
 
 ### Add a whole section
 1. Create the component, render it in `App.tsx`, give the root element an

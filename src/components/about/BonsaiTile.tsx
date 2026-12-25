@@ -8,14 +8,13 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMotionValueEvent, useReducedMotion, type MotionValue } from 'framer-motion'
-import DogPet from './DogPet'
-import { createBonsaiTree, DOT, HEADROOM, TREE_PX } from './bonsaiTree'
+import { createBonsaiTree, DOT, FOOTROOM, HEADROOM, TREE_PX } from './bonsaiTree'
 import { TAGLINE } from '../../data/aboutData'
 import {
   LEVEL_FROM, SNAPSHOT, levelOf, openingYear, runningTotals, type ContributionYear,
 } from '../../data/contributions'
 
-const MAX_TREE = 560
+const MAX_TREE = 760
 const GROW_MS = 3000 // a full year; a shorter one takes its share
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
   'August', 'September', 'October', 'November', 'December']
@@ -27,7 +26,7 @@ const isYears = (v: unknown): v is ContributionYear[] =>
 /** How densely a month's cell is inked, 0..4. */
 const inkOf = (n: number) => [1, 10, 50, 200].filter((from) => n >= from).length
 
-export default function BonsaiTile({ build, isMobile }: { build: MotionValue<number>; isMobile: boolean }) {
+export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
   const still = !!useReducedMotion()
   const [years, setYears] = useState(SNAPSHOT)
   const [picked, setPicked] = useState<number | null>(null)
@@ -108,20 +107,16 @@ export default function BonsaiTile({ build, isMobile }: { build: MotionValue<num
     return () => { io.disconnect(); cancelAnimationFrame(raf) }
   }, [])
 
-  const bodyRef = useRef<HTMLDivElement | null>(null)
-  const asideRef = useRef<HTMLDivElement | null>(null)
-  const monthsRef = useRef<HTMLDivElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    const body = bodyRef.current
-    if (!body) return
+    const stage = stageRef.current
+    if (!stage) return
     const fit = () => {
-      const w = body.clientWidth - (asideRef.current?.offsetWidth ?? 0)
-      const h = body.clientHeight - (monthsRef.current?.offsetHeight ?? 0)
-      const px = Math.min(w, (h * TREE_PX) / (TREE_PX - HEADROOM), MAX_TREE)
-      setSize(Math.max(64, Math.floor(px / DOT) * DOT)) // whole dots
+      const h = (stage.clientHeight * TREE_PX) / (TREE_PX - HEADROOM - FOOTROOM)
+      setSize(Math.max(64, Math.floor(Math.min(stage.clientWidth, h, MAX_TREE) / DOT) * DOT)) // whole dots
     }
     const ro = new ResizeObserver(fit)
-    ro.observe(body)
+    ro.observe(stage)
     return () => ro.disconnect()
   }, [])
 
@@ -129,10 +124,9 @@ export default function BonsaiTile({ build, isMobile }: { build: MotionValue<num
 
   return (
     <div className="ab-tile ab-tile-hover bonsai">
-      <p className="ab-tagline-text bonsai-tagline" data-warp="type">{TAGLINE}</p>
-
-      <div className="bonsai-body" ref={bodyRef}>
-        <div className="bonsai-aside" ref={asideRef}>
+      <div className="bonsai-head">
+        <div>
+          <p className="ab-tagline-text bonsai-tagline" data-warp="type">{TAGLINE}</p>
           <p className="sr-only">
             {total.toLocaleString('en-US')} GitHub contributions in {year}: bonsai level {levelOf(total)} of {LEVEL_FROM.length}.
           </p>
@@ -142,41 +136,38 @@ export default function BonsaiTile({ build, isMobile }: { build: MotionValue<num
               {month === null ? <>contributions<br />in {year}</> : <>in {MONTHS[month]}<br />level {level} tree</>}
             </span>
           </div>
-          <div className="bonsai-years" role="group" aria-label="Year">
-            {years.slice(-5).reverse().map((y) => (
-              <button key={y.year} type="button" data-sfx data-cursor-pill="blend" aria-pressed={y.year === year} onClick={() => pick(y.year)}>
-                {y.year}
-              </button>
-            ))}
-          </div>
         </div>
-
-        <div className="bonsai-stage" style={{ width: size }}>
-          <canvas ref={canvasRef} data-warp="dots" style={{ width: size, height: size, marginTop: (-size * HEADROOM) / TREE_PX }} aria-hidden="true" />
-          <div className="bonsai-months" ref={monthsRef} role="group" aria-label={`Months of ${year}`} onPointerLeave={() => setMonth(null)}>
-            {MONTHS.map((name, i) => (
-              <button
-                key={name}
-                type="button"
-                disabled={i > last}
-                aria-label={`${name}: ${months[i]} contributions, ${totals[i]} so far`}
-                data-on={month === i || undefined}
-                data-cursor-pill={i > last ? undefined : 'outline'} // the cursor melts round it (Cursor.tsx)
-                onPointerEnter={() => setMonth(i)}
-                onFocus={() => setMonth(i)}
-                onBlur={() => setMonth(null)}
-              >
-                <span className="bonsai-ink" data-ink={i <= grown ? inkOf(months[i]) : 0} />
-                {name[0]}
-              </button>
-            ))}
-          </div>
+        <div className="bonsai-years" role="group" aria-label="Year">
+          {years.slice(-5).reverse().map((y) => (
+            <button key={y.year} type="button" data-sfx data-cursor-pill="blend" aria-pressed={y.year === year} onClick={() => pick(y.year)}>
+              {y.year}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* The dog keeps to the floor left of the tree. */}
-      <div className="bonsai-floor" style={{ right: size + (isMobile ? 16 : 32) }}>
-        <DogPet size={isMobile ? 56 : 84} jumpScale={isMobile ? 1 : 1.4} rightSafe={0} />
+      <div className="bonsai-stage" ref={stageRef}>
+        <canvas ref={canvasRef} data-warp="dots" style={{ width: size, height: size, marginBottom: (-size * FOOTROOM) / TREE_PX }} aria-hidden="true" />
+      </div>
+
+      {/* The ledge the tree and the dogs stand on (data-floor: Dogs.tsx) */}
+      <div className="bonsai-months" data-floor role="group" aria-label={`Months of ${year}`} onPointerLeave={() => setMonth(null)}>
+        {MONTHS.map((name, i) => (
+          <button
+            key={name}
+            type="button"
+            disabled={i > last}
+            aria-label={`${name}: ${months[i]} contributions, ${totals[i]} so far`}
+            data-on={month === i || undefined}
+            data-cursor-pill={i > last ? undefined : 'outline'} // the cursor melts round it (Cursor.tsx)
+            onPointerEnter={() => setMonth(i)}
+            onFocus={() => setMonth(i)}
+            onBlur={() => setMonth(null)}
+          >
+            <span className="bonsai-ink" data-ink={i <= grown ? inkOf(months[i]) : 0} />
+            {name[0]}
+          </button>
+        ))}
       </div>
     </div>
   )

@@ -8,6 +8,7 @@
  *   • TAGLINE / BIO_PARAGRAPHS / RESUME_URL / TECH_STACK /
  *     STATUS_ITEMS / SPOTIFY / SOCIALS — bento tile content (AboutBento.tsx)
  */
+import type { LogoId } from './logos'
 
 // ── Gallery-montage grid — shown on the white entry panel ───────────────────
 // Row-major. The centre cell is the profile photo; it survives the dissolve
@@ -42,52 +43,18 @@ export const BIO_PARAGRAPHS = [
   `Outside of code, I'm sketching, cooking, or grinding Teamfight Tactics.`,
 ];
 
-// ── Resume button (tagline tile) ─────────────────────────────────────────────
+// ── Resume (first in the socials tile) ─────────────────────────────────────────────
 export const RESUME_URL = '/docs/resume.pdf';
 
-// ── Tech Stack tile — mini-bento mosaic ──────────────────────────────────────
-// Rendered by AboutBento's <TechMosaic> as a tightly-packed grid of rounded
-// cells at two sizes: four 2×2 anchors (`big: true`) + the rest 1×1. Each cell
-// shows its icon from /public/icons (white/<id>.svg at rest → default/<id>.svg
-// colour on hover). Clicking a small cell promotes it to a 2×2 anchor and
-// demotes the longest-held — always exactly four large at a time. `id` doubles
-// as the icon filename; `noWhite` flags an icon that has no white/ variant yet
-// (rendered white via a CSS filter on the colour svg as a fallback).
-//
-// Every cell is a two-sided card: `alt` is the logo on its back, and the
-// mosaic flips one card at a time on a timer, so the tile cycles through
-// all 24 skills on the resume while keeping 12 cells. Pairs are loosely
-// related so a flip reads as a sibling (React ↔ Framer Motion, Supabase ↔
-// SQLite…). Alt marks are one-colour Simple Icons paths, or a blocky lettered
-// box where Simple Icons has no mark (photoshop.svg).
-//
-// ORDER MATTERS: this sequence (anchors at positions 1, 4, 6, 9) tiles the
-// 4-col × 6-row grid hole-free at rest (grid-auto-flow: dense). Reorder with
-// care, then re-screenshot.
-export interface TechLogo {
-  id: string
-  label: string
-  noWhite?: boolean
-}
-
-export interface TechItem extends TechLogo {
-  big?: boolean
-  alt?: TechLogo
-}
-
-export const TECH_STACK: TechItem[] = [
-  { id: 'react', label: 'React', big: true, alt: { id: 'framer-motion', label: 'Framer Motion' } },
-  { id: 'typescript', label: 'TypeScript', alt: { id: 'cplusplus', label: 'C++' } },
-  { id: 'nodejs', label: 'Node.js', alt: { id: 'docker', label: 'Docker' } },
-  { id: 'javascript', label: 'JavaScript', big: true, alt: { id: 'java', label: 'Java' } },
-  { id: 'expressjs', label: 'Express', alt: { id: 'github', label: 'GitHub' } },
-  { id: 'python', label: 'Python', big: true, alt: { id: 'gemini', label: 'Gemini API' } },
-  { id: 'vercel', label: 'Vercel', alt: { id: 'git', label: 'Git' } },
-  { id: 'supabase', label: 'Supabase', alt: { id: 'sqlite', label: 'SQLite' } },
-  { id: 'tailwindcss', label: 'Tailwind', big: true, alt: { id: 'css', label: 'CSS' } },
-  { id: 'postgresql', label: 'PostgreSQL', alt: { id: 'html5', label: 'HTML' } },
-  { id: 'threejs', label: 'Three.js', alt: { id: 'figma', label: 'Figma' } },
-  { id: 'claude-code', label: 'Claude Code', alt: { id: 'photoshop', label: 'Photoshop' } },
+// ── Tech stack tile ──────────────────────────────────────────────────────────
+// The skills on the resume, by their id in logos.ts. The first three start in
+// the large cells and the next twelve in the small ones; the rest take turns.
+export const TECH_STACK: LogoId[] = [
+  'react', 'typescript', 'nextjs',
+  'python', 'nodejs', 'postgresql', 'tailwindcss', 'supabase', 'docker',
+  'html5', 'unity', 'java', 'git', 'claude-code', 'vite',
+  'threejs', 'javascript', 'prisma', 'csharp', 'figma', 'css', 'gemini',
+  'github', 'framer-motion', 'azure', 'cplusplus', 'expressjs', 'sqlite', 'vercel',
 ];
 
 // ── Status tile ──────────────────────────────────────────────────────────────
@@ -122,15 +89,15 @@ export const SPOTIFY = {
 };
 
 // ── Socials tile ─────────────────────────────────────────────────────────────
-// GitHub + LinkedIn mirror Contact.tsx; Instagram is a placeholder.
+// Also linked from Contact.tsx.
 export interface Social {
   label: string
   href: string
-  icon: string
+  icon: LogoId
 }
 
 export const SOCIALS: Social[] = [
   { label: 'LinkedIn', href: 'https://www.linkedin.com/in/ajiangnyc/', icon: 'linkedin' },
   { label: 'GitHub', href: 'https://github.com/ajiangny', icon: 'github' },
-  { label: 'Instagram', href: 'https://instagram.com/ajiang.art/', icon: 'instagram' }, // TODO: real handle
+  { label: 'Instagram', href: 'https://instagram.com/ajiang.art/', icon: 'instagram' },
 ];

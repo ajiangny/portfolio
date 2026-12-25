@@ -52,6 +52,10 @@ export const BUILD = {
   SPAN: 0.5,       // of the whole, for one tile
 }
 
+// The dogs come apart a little before the page lets go (at 0.8, About.tsx); on
+// phones only once the tiles have finished panning.
+export const DOGS_OUT = { DESKTOP: 0.74, MOBILE: 0.775 }
+
 /** 0..1 through one of the steps above. */
 export const through = (v: number, [from, to]: readonly [number, number]) => Math.max(0, Math.min(1, (v - from) / (to - from)))
 
