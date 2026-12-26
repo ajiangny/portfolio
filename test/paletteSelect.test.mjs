@@ -1,7 +1,7 @@
 // test/paletteSelect.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { selectPalette } from '../src/components/gradient/paletteSelect.js'
+import { selectPalette } from '../src/components/gradient/paletteSelect.ts'
 
 const ORDER = ['a', 'b']
 const PALETTES = {

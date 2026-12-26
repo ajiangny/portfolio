@@ -1,7 +1,7 @@
 // test/colors.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rgb, lerp3 } from '../src/components/gradient/colors.js'
+import { rgb, lerp3 } from '../src/components/gradient/colors.ts'
 
 test('rgb normalizes 8-bit channels to 0..1', () => {
   assert.deepEqual(rgb(255, 0, 128), [1, 0, 128 / 255])

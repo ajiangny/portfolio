@@ -1,7 +1,7 @@
 // test/ambient.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ambientSplats } from '../src/components/gradient/ambient.js'
+import { ambientSplats } from '../src/components/gradient/ambient.ts'
 
 test('returns points inside the field with finite velocity', () => {
   for (const t of [0, 1.5, 42]) {

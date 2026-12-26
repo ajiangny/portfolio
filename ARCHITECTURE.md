@@ -47,6 +47,11 @@ Everything global is mounted once in `App.tsx`:
   density, refraction, film grain).
 - `three/Simulation.ts` — stable-fluids solve (splat → divergence → Jacobi →
   gradient subtract → advect) on half-float ping-pong targets.
+- **What keeps it fast:** `CELLS` works the picture out once per dither cell and `COMPOSITE` scales it up, so only
+  the type is worked out for every px, and only inside `setTypeBox()`. The type's canvas is redrawn and uploaded only
+  when something in it changed. The nav's tones are read back a few frames late (`askTones` / `readTones`), never
+  waited for. Letters that bend on a 2D canvas are drawn from pictures of them (`cellOf` in `projects/rippleWork.ts`):
+  as text, the browser cuts each one anew every frame. Tiles of About stop when out of sight (`about/inSight.ts`).
 - `three/ShaderPass.ts` / `three/shaders.ts` — fullscreen-quad plumbing + GLSL.
 - `gradientConfig.ts` — **all tuning lives here**: `SECTION_PALETTES`
   (per-section `base` 2-stop gradient, `ink` accent, `energy` stir level), `SIM`
@@ -79,14 +84,13 @@ utilities (`text-cream`, `font-display`, `text-label`…) and CSS vars
 `hero` (fluid, wordmark only) · `section` (fluid display) · `title` · `body`
 (fluid 12→14 px) · `label` (11 px, tracked uppercase) · `meta` (10 px).
 
-**Fonts** (Google Fonts, linked in index.html): `--font-display` Instrument
-Serif (400 only, so never bold it) · `--font-sans` Instrument Sans (400-700) ·
+**Fonts** (Google Fonts, linked in index.html): `--font-display` Grenze
+(headings, light) · `--font-sans` Instrument Sans (400-700) ·
 `--font-mono` IBM Plex Mono. The wordmark is Gutenberg Textura, shipped
 only as outlines.
 
-**Colours**: cream (#FFF), cobalt family (#1B3A8C…), ink. Sections are mostly
-transparent — the gradient IS the background colour system. `--color-slab` is
-the dark glass tint.
+**Colours**: bone (`cream`, #EEECE7) and ink (#0E0E10). Sections are mostly
+transparent — the gradient IS the background colour system.
 
 **The glass material** — the one surface recipe the whole UI shares (bento
 tiles `.ab-tile`, nav panel, Settings, Spotify
@@ -150,11 +154,11 @@ On desktop a swipe that would fly past the page as it arrives lands on it
 
 The wall is one WebGL2 canvas (`wallScene.ts`), fixed to the screen until About
 pins; layout and timing are in `wallLayout.ts`. A mouse drags the pictures like
-wet ink with red/cyan fringes: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
+wet ink, its colours parting: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
 and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
 its tile; phones hand over to the tile's `<img>`. There the photo is hidden in
 its own 1-bit dots, which the cursor pushes aside (all of them right out of it,
-once `ENOUGH` are); they hover there and slowly drift home (`PhotoDither.tsx`, `photoDots.ts`: a 2D canvas over this one). The rest of the finished page
+once `ENOUGH` are); they hover there a moment and drift home (`PhotoDither.tsx`, `photoDots.ts`: a 2D canvas over this one). The rest of the finished page
 bends too (`pageWarp.ts`): while the cursor's trail is near, the canvas draws the
 tiles' outlines and the `data-warp` elements and hides the page's own for that
 moment. The tree (`dots`) and the record (`bend`) bend. The large lettering
@@ -234,6 +238,9 @@ Visitors see it as "Work"; the id and file names stay `projects`.
   it, warped and split like the Hero's name (`FluidGradient.tsx`). The line under it, the
   names and the roles are `data-glow` (`about/ProximityGlow.tsx`, `ink`).
   `previewPlace.ts` keeps it on screen and off the name.
+- **Ripple** (`projects/rippleWork.ts`): while the page's ripple passes, copies of the small type's letters bend
+  in its place (`style/bend.ts`, shared with `RippleText.tsx`); the lines, link outlines, names and all the
+  colour are drawn bent on one canvas behind the list (`.work-bent`). At rest none of it is there.
 - **Open** (press, Enter): `WorkRow.tsx` unfolds in place, one at a time.
   `hold()` in `Projects.tsx` scrolls along so the pressed row stays put, or comes
   up just enough to show what opened. Escape closes.
@@ -275,7 +282,7 @@ from one screen before its own box, over the Gallery's wall, which holds still.
   fire light only what faces them; the tent shades what is behind it. Lit in the shader and printed through the 8×8 Bayer matrix. Only the fire has colour, and what
   it shines on, fading to moonlight (`lightOf`): `fire.png` is
   8 frames, R heat, G light on the logs, B where the logs are and their rim; printed in three tones with
-  a red/cyan split at its edges. Stars, moon, sparks and smoke are drawn by code,
+  an orange/blue split at its edges. Stars, moon, sparks and smoke are drawn by code,
   and a shooting star every 5 to 11 seconds (`STREAK`). The cursor
   bends it and stirs sparks near the fire; pressing the fire makes it flare.
 - **Sky** (`contact/campSky.ts`, pure, tested): all follows from the sun's height over New York. `lookAt`
@@ -331,11 +338,11 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 
 | Piece | Files |
 | --- | --- |
-| Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled three times with red/blue pushed apart (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects, ink About/Gallery/Contact) |
+| Background | `gradient/three/shaders.ts` `COMPOSITE`: the fluid field sampled along a spectrum (chromatic aberration, swells round the moving cursor and in fast flow), then each channel quantised with an 8×8 Bayer matrix on a 2px grid. Knobs: `GRADIENT.DITHER_CSS_PX`, `DITHER_LEVELS`, `ABERRATION`, `ABERRATION_HOT`, `GRAIN` in `gradientConfig.ts`; monochrome `SECTION_PALETTES` (bone Hero/Projects, ink About/Gallery/Contact) |
 | Type | `--font-display` = Grenze (headings, menu, project titles); Instrument Sans body; IBM Plex Mono only for running times and counters. The Hero wordmark is Gutenberg Textura, outlined by `node scripts/build-wordmark.mjs <path to GutenbergTextura.ttf>` → `hero/wordmarkGlyphs.ts`. Its licence allows personal and commercial use but not publishing the font file: **never add it to this repo**. In the shader the wordmark is ink on light grounds and bone on dark ones, changing over through the dither (`typeColor` in `COMPOSITE`) |
 | Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar |
-| Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-red-rgb` / `--ca-cyan-rgb` and `.ca-hover` / `.ca-on` for red/cyan hover splits (wordmark letters, card titles, buttons) |
-| Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and fringed red/cyan along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static red/cyan `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`) |
+| Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-warm-rgb` / `--ca-cool-rgb` for the orange/blue split where the shader doesn't draw it |
+| Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and parted into a spectrum along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static orange/blue `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`) |
 | Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
 | About → Projects | Over the last screen of About, which stays put (its sticky wrapper is a screen longer than the section). `projects/arrival.ts` has every timing, 0..1. Tiles dissolve (`Assemble`, `ditherTo`), `Handoff.tsx` (`DotFlight.tsx`) + `frameDots.ts` fly one GL point per dot from `[data-frame]` and the photo's dither to `[data-rule]`, `COMPOSITE` `uRise` brings the light ground up, and `Projects.tsx` forms the lines and type. Reduced motion: fades, no dots. |
 | Work → Gallery | About → Projects told backwards, over one screen in which the end of Work holds still (sticky by its lower edge, `.projects-hold`). `gallery/departure.ts` has every timing. Type and lines go (`Projects.tsx`), `uRise` runs back so the light ground drains from the top, the lines' dots fly to the prints (`projects/DotFlight.tsx`, clock reversed), and the prints gather and fill (`PrintWall.tsx`). The way out to Contact is `contact/arrival.ts`. |
@@ -438,7 +445,7 @@ live domain, any Vercel preview you test on, and
 Development Mode, only accounts added under **User Management** can log in;
 everyone else falls back to the preview clips.
 
-Known trade-offs (deliberate): one ~950 kB JS bundle (three + framer-motion,
+Known trade-offs (deliberate): one ~1.4 MB JS bundle (440 kB gzipped; three + framer-motion,
 no code-splitting — fine for a single-page site, split `three` first if it ever
 matters); SVG ink filters rasterize on CPU (see README perf note); the Spotify
 playlist harvest reads an undocumented embed payload and degrades gracefully.
@@ -457,3 +464,9 @@ playlist harvest reads an undocumented embed payload and degrades gracefully.
 - `html[data-dark]` (SiteHeader) gives the page the section's ground, which Safari's bars take their colour from. It also
   takes it from sticky boxes at the lower edge, so a stage that is waiting has to be `visibility: hidden`.
 - `useKeepPlace` keeps the section when the phone is turned.
+
+## Colour split, stars and the resting wall
+
+- **Colour split:** type and the background are sampled several times along the split and weighted by `spectrum()` (`gradient/three/shaders.ts`), so an edge runs orange, amber, ice, blue. Small canvases and CSS use two or four steps of it: `SPECTRUM` in `style/bend.ts`, `--ca-warm-rgb` / `--ca-cool-rgb`.
+- **Stars:** only in Contact's sky, where the brightest have arms (`GLINT` in `contact/stars.ts`).
+- **The art wall at rest:** `floatOf` in `about/wallLayout.ts` floats the pictures, leans them with the cursor and brings the one under it forward. `restless()` fades that out before they form or come apart. It draws every frame only while the wall is up.

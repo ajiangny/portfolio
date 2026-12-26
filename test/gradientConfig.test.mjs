@@ -1,7 +1,7 @@
 // test/gradientConfig.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SECTION_PALETTES, SIM, GRADIENT } from '../src/components/gradient/gradientConfig.js'
+import { SECTION_PALETTES, SIM, GRADIENT } from '../src/components/gradient/gradientConfig.ts'
 
 const IDS = ['hero', 'about', 'projects', 'gallery', 'contact']
 

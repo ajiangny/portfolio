@@ -18,7 +18,7 @@ npm install
 npm run dev      # Vite dev server + in-process /api/* functions
 npm run lint     # ESLint
 npm run build    # production build
-node test/<f>    # gradient unit tests (test/*.test.mjs)
+node --test 'test/*.test.mjs'
 ```
 
 The About section's Spotify player needs a `.env` with `SPOTIFY_CLIENT_ID` and
