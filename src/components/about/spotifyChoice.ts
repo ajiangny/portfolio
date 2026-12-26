@@ -1,4 +1,4 @@
-// The visitor's answer to SpotifyPrompt, remembered so it's asked once.
+// The visitor's answer to SpotifyPrompt, or to the loading screen's EntryPrompt, remembered so it's asked once.
 // 'embed': logged in on spotify.com, which only Spotify's own embed can use.
 const KEY = 'spotify-choice'
 

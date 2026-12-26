@@ -7,9 +7,13 @@
  * cannot be scrolled until it is gone (lockScroll). The fades run off the main
  * thread too.
  *
+ * A new visitor is first asked about sound (EntryPrompt.tsx), under the logo.
+ *
  * Reduced motion: a still logo and a shorter fade.
  */
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import EntryPrompt from './EntryPrompt'
 import * as sfx from '../style/sfx'
 
 declare global {
@@ -31,6 +35,7 @@ function lockScroll() {
     e.stopImmediatePropagation()
   }
   const key = (e: KeyboardEvent) => {
+    if ((e.key === ' ' || e.key === 'Tab') && document.querySelector('.entry')) return // its buttons need them, and the page is inert
     if (SCROLL_KEYS.has(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) block(e)
   }
   const how = { capture: true, passive: false }
@@ -49,30 +54,40 @@ function lockScroll() {
 /** `onOpen`: the logo is complete and the cover is about to fade. */
 export default function LoadingScreen({ ready, onOpen }: { ready: boolean; onOpen: () => void }) {
   const [gone, setGone] = useState(!window.__intro?.cover.isConnected)
+  const [asking, setAsking] = useState(false)
 
   useLayoutEffect(() => {
     if (!gone) return lockScroll()
   }, [gone])
+
+  const lifting = useRef(false)
+  const lift = useCallback(async () => {
+    if (lifting.current) return // a late Spotify login, say, after Skip
+    lifting.current = true
+    const intro = window.__intro!
+    onOpen()
+    sfx.wipe() // silent unless this visitor has sound on
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const { cover } = intro
+    const how = { fill: 'forwards' } as const
+    cover.firstElementChild!.animate({ opacity: [1, 0] }, { ...how, duration: LOGO_FADE_MS, easing: 'ease-out' })
+    await cover.animate({ opacity: [1, 0] }, { ...how, duration: still ? 300 : FADE_MS, delay: LOGO_FADE_MS * 0.7, easing: 'ease-in-out' }).finished
+    setGone(true)
+    cover.remove()
+  }, [onOpen])
 
   useEffect(() => {
     const intro = window.__intro
     if (!ready || gone) return
     if (!intro) { onOpen(); return }
     let stopped = false
-    void intro.finish().then(async () => {
+    void intro.finish().then(() => {
       if (stopped) return
-      onOpen()
-      sfx.wipe() // silent unless this visitor has sound on
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-      const { cover } = intro
-      const how = { fill: 'forwards' } as const
-      cover.firstElementChild!.animate({ opacity: [1, 0] }, { ...how, duration: LOGO_FADE_MS, easing: 'ease-out' })
-      await cover.animate({ opacity: [1, 0] }, { ...how, duration: still ? 300 : FADE_MS, delay: LOGO_FADE_MS * 0.7, easing: 'ease-in-out' }).finished
-      cover.remove()
-      setGone(true)
+      if (sfx.hasSoundChoice()) void lift()
+      else setAsking(true)
     })
     return () => { stopped = true }
-  }, [ready, gone, onOpen])
+  }, [ready, gone, onOpen, lift])
 
-  return null
+  return asking && !gone ? createPortal(<EntryPrompt onEnter={lift} />, window.__intro!.cover) : null
 }

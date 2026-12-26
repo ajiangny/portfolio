@@ -2,7 +2,7 @@
  * SpotifyPrompt.tsx — "full songs or previews?" before the first Spotify play
  *
  * Without a login Spotify only gives 30-second previews. So the first time a
- * visitor presses play we ask, on a frosted glass card: log in with Spotify
+ * visitor presses play we ask, on an ink panel: log in with Spotify
  * Premium (a popup, spotifyAuth.ts; full songs through the Web Playback SDK) or
  * skip to the previews. The answer is remembered, so it's asked once per browser.
  *
@@ -136,9 +136,7 @@ export default function SpotifyPrompt({ open, onLoggedIn, notice, onSkip, onCanc
             zIndex: 9500, // over the header and menu, under the cursor
             display: 'grid',
             placeItems: 'center',
-            background: 'rgb(var(--ink-rgb) / 0.6)',
-            backdropFilter: 'blur(14px)',
-            WebkitBackdropFilter: 'blur(14px)',
+            background: 'rgb(var(--ink-rgb) / 0.82)',
             padding: 20,
           }}
         >

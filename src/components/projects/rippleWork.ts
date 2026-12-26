@@ -1,7 +1,7 @@
 // rippleWork.ts — the page's ripple, through the list's type and lines
 //
 // While one passes, the small type is hidden under copies of its letters, each exactly
-// where the page has it, and those bend (style/bend.ts). Their colours, the lines, the outlines of the links
+// where the page has it, and those bend (style/bend.ts). Their colours, the lines
 // and, with a mouse, the names, which are drawn on canvases of their own, are drawn bent on one
 // canvas behind the list. With the last ripple gone all of it is the page's own again.
 
@@ -159,17 +159,6 @@ export function rippleWork(section: HTMLElement, canvas: HTMLCanvasElement) {
     for (const [p, q] of parts(from, from + b.width * full)) stroke(across(p, q), 2, alpha)
   }
 
-  const pill = (b: DOMRect) => {
-    const r = b.height / 2 - 0.5
-    const [l, t, right] = [b.left + 0.5, b.top + 0.5, b.right - 0.5]
-    const out: Point[] = []
-    for (let x = l + r; x < right - r; x += STEP) out.push([x, t])
-    for (let i = 0; i <= 12; i++) out.push([right - r + Math.sin((i / 12) * Math.PI) * r, t + r - Math.cos((i / 12) * Math.PI) * r])
-    for (let x = right - r; x > l + r; x -= STEP) out.push([x, b.bottom - 0.5])
-    for (let i = 0; i <= 12; i++) out.push([l + r - Math.sin((i / 12) * Math.PI) * r, t + r + Math.cos((i / 12) * Math.PI) * r])
-    stroke(out, 1, 0.5)
-  }
-
   const tinted = (from: HTMLCanvasElement) => {
     const of = drawings.get(from)
     const had = tints.get(from)
@@ -292,7 +281,6 @@ export function rippleWork(section: HTMLElement, canvas: HTMLCanvasElement) {
       rule(el, b, dpr)
       has.add(el)
     }
-    for (const c of copies.keys()) if (c.matches('.work-links a')) pill(c.getBoundingClientRect())
     for (const el of section.querySelectorAll<HTMLElement>('.work-name')) {
       const from = el.querySelector('canvas')!
       const r = from.getBoundingClientRect()

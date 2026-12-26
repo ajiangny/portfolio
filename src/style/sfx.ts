@@ -13,7 +13,8 @@
  *     a little scale (rule 4 — selection is an event you can hear)
  *
  * Sound is OFF until the visitor turns it on (browsers block audio before a
- * user gesture anyway), in Settings in the nav; the choice is remembered in
+ * user gesture anyway): the loading screen asks a new one (EntryPrompt.tsx), and
+ * it is in Settings in the nav; the choice is remembered in
  * localStorage. The AudioContext is created lazily on the enabling click.
  */
 
@@ -61,6 +62,11 @@ export function output() {
 }
 
 export function isSoundOn() { return enabled }
+
+/** Has this visitor said whether they want sound? Yes if it can't be kept, or they'd be asked every time. */
+export function hasSoundChoice() {
+  try { return localStorage.getItem(STORAGE_KEY) !== null } catch { return true }
+}
 
 /** The site's one sound switch. `passing`: on for this visit only, and without the cue. */
 export function setSound(on: boolean, passing = false) {
