@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T19:47:57Z",
+  "title": "Design System: Andrew Jiang",
+  "extensions": {
+    "colorMeta": {
+      "bone": {
+        "role": "primary",
+        "displayName": "Bone",
+        "canonical": "#EEECE7",
+        "tonalRamp": [
+          "oklch(15% 0.004 89)",
+          "oklch(26% 0.006 89)",
+          "oklch(38% 0.007 89)",
+          "oklch(49% 0.007 89)",
+          "oklch(61% 0.007 89)",
+          "oklch(72% 0.006 89)",
+          "oklch(84% 0.004 89)",
+          "oklch(95% 0.001 89)"
+        ]
+      },
+      "bone-light": {
+        "role": "neutral",
+        "displayName": "Light Bone",
+        "canonical": "#F6F5F1",
+        "tonalRamp": [
+          "oklch(15% 0.003 95)",
+          "oklch(26% 0.005 95)",
+          "oklch(38% 0.005 95)",
+          "oklch(49% 0.005 95)",
+          "oklch(61% 0.005 95)",
+          "oklch(72% 0.005 95)",
+          "oklch(84% 0.003 95)",
+          "oklch(95% 0.001 95)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#0E0E10",
+        "tonalRamp": [
+          "oklch(15% 0.002 286)",
+          "oklch(26% 0.004 286)",
+          "oklch(38% 0.004 286)",
+          "oklch(49% 0.004 286)",
+          "oklch(61% 0.004 286)",
+          "oklch(72% 0.004 286)",
+          "oklch(84% 0.002 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#2A2A2D",
+        "tonalRamp": [
+          "oklch(15% 0.003 286)",
+          "oklch(26% 0.005 286)",
+          "oklch(38% 0.005 286)",
+          "oklch(49% 0.005 286)",
+          "oklch(61% 0.005 286)",
+          "oklch(72% 0.005 286)",
+          "oklch(84% 0.003 286)",
+          "oklch(95% 0.001 286)"
+        ]
+      },
+      "silver": {
+        "role": "neutral",
+        "displayName": "Flat Silver",
+        "canonical": "#E4E5E9",
+        "tonalRamp": [
+          "oklch(15% 0.003 275)",
+          "oklch(26% 0.005 275)",
+          "oklch(38% 0.005 275)",
+          "oklch(49% 0.005 275)",
+          "oklch(61% 0.005 275)",
+          "oklch(72% 0.005 275)",
+          "oklch(84% 0.003 275)",
+          "oklch(95% 0.001 275)"
+        ]
+      },
+      "split-warm": {
+        "role": "secondary",
+        "displayName": "Split Warm",
+        "canonical": "#FF5C26",
+        "tonalRamp": [
+          "oklch(15% 0.109 37)",
+          "oklch(26% 0.177 37)",
+          "oklch(38% 0.208 37)",
+          "oklch(49% 0.208 37)",
+          "oklch(61% 0.208 37)",
+          "oklch(72% 0.184 37)",
+          "oklch(84% 0.118 37)",
+          "oklch(95% 0.037 37)"
+        ]
+      },
+      "split-cool": {
+        "role": "secondary",
+        "displayName": "Split Cool",
+        "canonical": "#3074FF",
+        "tonalRamp": [
+          "oklch(15% 0.114 262)",
+          "oklch(26% 0.185 262)",
+          "oklch(38% 0.218 262)",
+          "oklch(49% 0.218 262)",
+          "oklch(61% 0.218 262)",
+          "oklch(72% 0.193 262)",
+          "oklch(84% 0.124 262)",
+          "oklch(95% 0.039 262)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "One section heading."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Project names in Work."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Greetings and headings in panels and prompts."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Nav entries and word controls."
+      },
+      "body-large": {
+        "displayName": "Body large",
+        "purpose": "Text set straight on the page."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Text inside panels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Settings and captions."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Notes."
+      },
+      "counter": {
+        "displayName": "Counter",
+        "purpose": "Positions such as 1 / 24."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "settle",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Things moving into place."
+      },
+      {
+        "name": "ink-soak",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Lines and underlines drawing in."
+      },
+      {
+        "name": "cog",
+        "value": "cubic-bezier(0.34, 1.5, 0.5, 1)",
+        "purpose": "The gear and weather icons, a little past and back."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "767px"
+      },
+      {
+        "name": "phone-on-its-side",
+        "value": "(max-height: 500px)"
+      },
+      {
+        "name": "portrait-tablet",
+        "value": "1099px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Word Control",
+      "kind": "button",
+      "refersTo": "word-control",
+      "description": "The default button: a word alone. The cursor supplies the pill on hover.",
+      "html": "<div class=\"ds-words\"><button class=\"ds-word\">On</button><button class=\"ds-word\">Off</button></div>",
+      "css": ".ds-words{display:flex;gap:8px;padding:16px;background:var(--color-cream,#EEECE7)}.ds-word{min-width:5rem;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:none;color:var(--color-ink,#0E0E10);font-family:var(--font-display,'Grenze',serif);font-size:1.5rem;line-height:1;cursor:pointer}.ds-word:hover{background:var(--color-ink,#0E0E10);color:var(--color-cream,#EEECE7)}.ds-word:focus-visible{outline:2px solid var(--color-ink,#0E0E10);outline-offset:3px}.ds-word:active{opacity:.6}"
+    },
+    {
+      "name": "Panel Button",
+      "kind": "button",
+      "refersTo": "panel-button",
+      "description": "A setting inside a dark panel, which has to show its state.",
+      "html": "<div class=\"ds-pb\"><button class=\"ds-pbtn\">Off</button><button class=\"ds-pbtn\" aria-pressed=\"true\">On</button></div>",
+      "css": ".ds-pb{display:flex;gap:12px;padding:20px;background:var(--color-ink,#0E0E10)}.ds-pbtn{min-height:44px;min-width:64px;padding:12px 20px;border-radius:2px;border:1px solid rgb(238 236 231/.35);background:rgb(14 14 16/.6);color:var(--color-cream,#EEECE7);font-family:var(--font-sans,'Instrument Sans',sans-serif);font-size:.8125rem;letter-spacing:.02em;line-height:1;cursor:pointer;transition:background .2s,border-color .2s}.ds-pbtn:hover{border-color:rgb(238 236 231/.8)}.ds-pbtn[aria-pressed=true]{background:var(--color-silver-light,#E4E5E9);color:var(--color-ink,#0E0E10);border-color:rgb(238 236 231/.7)}.ds-pbtn:focus-visible{outline:2px solid var(--color-cream,#EEECE7);outline-offset:3px}.ds-pbtn:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "word-control",
+      "description": "Words set straight on the page, with no bar.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"true\">About</a><a href=\"#\">Work</a><a href=\"#\">Gallery</a><a href=\"#\">Contact</a></nav>",
+      "css": ".ds-nav{display:flex;padding:10px;background:var(--color-cream,#EEECE7)}.ds-nav a{padding:10px 14px;border-radius:999px;font-family:var(--font-display,'Grenze',serif);font-size:1.25rem;line-height:1.2;color:rgb(14 14 16/.7);text-decoration:none}.ds-nav a[aria-current]{color:var(--color-ink,#0E0E10)}.ds-nav a:hover{background:var(--color-ink,#0E0E10);color:var(--color-cream,#EEECE7)}.ds-nav a:focus-visible{outline:1px solid currentColor;outline-offset:-3px}"
+    },
+    {
+      "name": "Filter",
+      "kind": "chip",
+      "refersTo": "filter",
+      "description": "Plain words with a count; the chosen one is underlined.",
+      "html": "<div class=\"ds-filters\"><button class=\"ds-filter\" aria-pressed=\"true\"><span>All</span> <sup>9</sup></button><button class=\"ds-filter\"><span>Web</span> <sup>5</sup></button><button class=\"ds-filter\"><span>Games</span> <sup>2</sup></button></div>",
+      "css": ".ds-filters{display:flex;gap:4px;padding:10px;background:var(--color-cream,#EEECE7)}.ds-filter{min-height:44px;padding:0 14px;border:0;background:none;font-family:var(--font-sans,'Instrument Sans',sans-serif);font-size:1.0625rem;color:rgb(14 14 16/.68);cursor:pointer;transition:color .25s}.ds-filter sup{font-size:.75em}.ds-filter span{padding-bottom:3px;background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .4s cubic-bezier(.2,.7,.2,1)}.ds-filter:hover,.ds-filter[aria-pressed=true]{color:var(--color-ink,#0E0E10)}.ds-filter[aria-pressed=true] span{background-size:100% 1.5px}.ds-filter:focus-visible{outline:2px solid var(--color-ink,#0E0E10);outline-offset:-4px;border-radius:999px}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A flat ink surface with a hairline, over the moving background.",
+      "html": "<div class=\"ds-panel\" tabindex=\"0\"><h3>Hi there! My name is Andrew</h3><p>Text inside a panel uses the smaller body size.</p></div>",
+      "css": ".ds-panel{max-width:360px;padding:20px 24px;border:1px solid rgb(238 236 231/.16);border-radius:2px;background:rgb(14 14 16/.86);color:var(--color-cream,#EEECE7);transition:background .35s,border-color .35s}.ds-panel:hover{background:rgb(14 14 16/.95);border-color:rgb(238 236 231/.42)}.ds-panel:focus-visible{outline:2px solid var(--color-cream,#EEECE7);outline-offset:2px}.ds-panel h3{margin:0;font-family:var(--font-display,'Grenze',serif);font-weight:300;font-size:1.75rem;line-height:1}.ds-panel p{margin:12px 0 0;font-family:var(--font-sans,'Instrument Sans',sans-serif);font-size:.9375rem;line-height:1.65;color:rgb(238 236 231/.75)}"
+    },
+    {
+      "name": "Work Row",
+      "kind": "custom",
+      "refersTo": "headline",
+      "description": "A project name on a thin line. Hover soaks the line with ink.",
+      "html": "<button class=\"ds-row\"><span class=\"ds-row-name\">Burrow &amp; Blade</span><span class=\"ds-row-facts\">Game &nbsp; 2026</span></button>",
+      "css": ".ds-row{position:relative;display:flex;align-items:center;gap:24px;width:100%;padding:18px;border:0;background:var(--color-cream,#EEECE7);color:var(--color-ink,#0E0E10);text-align:left;cursor:pointer}.ds-row::before,.ds-row::after{content:'';position:absolute;inset:0 0 auto;height:1px;background:rgb(14 14 16/.28)}.ds-row::after{height:2px;background:var(--color-ink,#0E0E10);transform:scaleX(0);transform-origin:0 50%;transition:transform .55s cubic-bezier(.2,.7,.2,1)}.ds-row-name{font-family:var(--font-display,'Grenze',serif);font-weight:300;font-size:2rem;line-height:1.05;transition:transform .45s cubic-bezier(.2,.8,.2,1)}.ds-row-facts{margin-left:auto;font-family:var(--font-sans,'Instrument Sans',sans-serif);font-size:.9375rem;color:rgb(14 14 16/.68)}.ds-row:hover::after{transform:none}.ds-row:hover .ds-row-name{transform:translateX(14px);font-style:italic}.ds-row:focus-visible{outline:2px solid var(--color-ink,#0E0E10);outline-offset:-4px}"
+    },
+    {
+      "name": "Volume Slider",
+      "kind": "input",
+      "refersTo": "panel",
+      "description": "A hairline rail that fills with bone up to a square thumb.",
+      "html": "<div class=\"ds-sl\"><input class=\"ds-range\" type=\"range\" value=\"60\" aria-label=\"Volume\"></div>",
+      "css": ".ds-sl{padding:20px;background:var(--color-ink,#0E0E10)}.ds-range{-webkit-appearance:none;appearance:none;width:150px;height:18px;background:none;cursor:pointer}.ds-range::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,rgb(238 236 231/.9) 60%,rgb(238 236 231/.2) 60%)}.ds-range::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;background:#E4E5E9}.ds-range::-moz-range-track{height:2px;background:rgb(238 236 231/.3)}.ds-range::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:0;background:#E4E5E9}.ds-range:focus-visible{outline:2px solid var(--color-cream,#EEECE7);outline-offset:4px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Living Print",
+    "overview": "The site is a black-and-white print whose ink never dried. Everything is made of ink on paper: type, lines, pictures and backgrounds share one 8×8 ordered dither on 2px dots. Things appear by filling in with dots and leave by losing them. Touch the print and it responds: type ripples, lines soak with ink, and an edge that moves briefly parts into colour.\n\nAt rest it is quiet and precise. The gothic wordmark and light blackletter headings carry the drama, with a lot of empty paper around them. Effects stay subtle until someone interacts. When restraint and spectacle pull apart, restraint wins.\n\nThe artwork brings the colour. The interface stays in bone and ink, so nothing competes with it. New work stays away from four looks: frosted glass, shiny Y2K chrome, the generic tech template, and loose decoration that doesn't belong to anything.",
+    "keyCharacteristics": [
+      "Two materials, bone and ink, with colour only where ink splits",
+      "One dither, shared by backgrounds, pictures, type and transitions",
+      "Gothic display type against a plain, readable sans",
+      "Plain words for controls, with the cursor supplying the shape",
+      "Flat surfaces and hairlines, no shadows",
+      "Still at rest, alive when touched"
+    ],
+    "rules": [
+      {
+        "name": "The Split Rule",
+        "body": "Orange and blue appear only when ink splits: at the edge of something moving, bending or being touched. Never as a fill, a button or plain text. The campfire, the artwork and project pictures are content and keep their own colours. Highlighted text is the one standing exception.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Grounds Rule",
+        "body": "A section stands on bone or on ink, never on a third colour. Hero and Work are bone, About and Gallery are ink, and Contact follows the light in New York.",
+        "section": "colors"
+      },
+      {
+        "name": "The Light Heading Rule",
+        "body": "Headings use Grenze's light cut (300). Size makes the hierarchy, never bold.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plain Label Rule",
+        "body": "Labels are sentence case, with no wide letterspacing. A heading stands alone, with no small label above it and no number beside it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Ink Rule",
+        "body": "A surface is separated by a hairline or a change of ground, never by a shadow. A soft glow is allowed only behind type, to keep it readable over pictures or to mark keywords in the bio. The one shadow is in About's art wall, under a picture while it is bare: at rest they are all flat dots.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do build from bone and ink first, and check that the design holds with no colour at all.",
+      "Do bring things in with the shared 8×8 dither on 2px dots.",
+      "Do set controls as plain words in Grenze, with room for the cursor's pill and at least 44px to touch.",
+      "Do keep orange and blue as a pair, on the edge of something that is moving.",
+      "Do let the artwork be the most colourful thing on screen.",
+      "Do give every effect a still version for reduced motion, and a phone version that runs smoothly.",
+      "Do tie every ornament to something: a light source, a season, a touch."
+    ],
+    "donts": [
+      "Don't use frosted glass: no blurred translucent cards and no soft shadows.",
+      "Don't use metallic or chrome gradients. Silver is a flat fill.",
+      "Don't use the generic tech template: no numbered sections, no small label above a heading, no rows of icon cards, no purple gradients.",
+      "Don't scatter stars, marks or sparkles as decoration. Stars belong only in Contact's sky.",
+      "Don't put square outlined buttons on an open page.",
+      "Don't use orange or blue as a fill, a button or a text colour.",
+      "Don't use the wordmark's blackletter for anything but the name.",
+      "Don't let an effect cover or replace the artwork or the work."
+    ]
+  }
+}
