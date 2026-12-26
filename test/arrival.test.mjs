@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { PAN } from '../src/components/about/wallLayout.ts'
 import { ABOUT_END, ALL_BROKEN, FLIGHT, MAX_LINES, aboutScreens, arrivalOf, broken, lineSolid, linesFor, rise, typeFormed } from '../src/components/projects/arrival.ts'
 
 const H = 900
@@ -11,8 +12,8 @@ test('the transition is the last screen of About', () => {
     assert.ok(Math.abs(arrivalOf({ bottom: H, height }, phone)) < 1e-9)
     assert.ok(Math.abs(arrivalOf({ bottom: 0, height }, phone) - 1) < 1e-9)
   }
-  // After the page has come to rest (0.45), and on phones after the tiles have panned (0.77)
-  assert.ok(ABOUT_END.DESKTOP > 0.45 && ABOUT_END.PHONE > 0.77)
+  // After the page has come to rest (0.45), and on phones after the tiles have panned
+  assert.ok(ABOUT_END.DESKTOP > 0.45 && ABOUT_END.PHONE > PAN[1])
 })
 
 test('the dots go to the lines that end up on screen, wherever those are now', () => {

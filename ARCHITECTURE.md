@@ -414,3 +414,15 @@ Known trade-offs (deliberate): one ~950 kB JS bundle (three + framer-motion,
 no code-splitting — fine for a single-page site, split `three` first if it ever
 matters); SVG ink filters rasterize on CPU (see README perf note); the Spotify
 playlist harvest reads an undocumented embed payload and degrades gracefully.
+
+## Phones
+
+- "Phone" is one rule, `PHONE` in `hooks/useMediaQuery.ts`: narrow, or on its side (500px high or less). Everything
+  that shares a scroll position (About, Projects, Gallery, Contact, the background) has to use it.
+- Sections are built on `100vh`, the screen without the browser's bars. Work out distances from an element's own height
+  or `screenHeight()` (`style/screen.ts`), never `innerHeight`, which changes as the bars come and go. What has to be
+  seen at once stands in `100svh` (the Hero's name) or `100dvh` (the Gallery's and Contact's stages).
+- About's tiles go up over `PAN` (`about/wallLayout.ts`), at a bit over half the speed of the finger.
+- `html[data-dark]` (SiteHeader) gives the page the section's ground, which Safari's bars take their colour from. It also
+  takes it from sticky boxes at the lower edge, so a stage that is waiting has to be `visibility: hidden`.
+- `useKeepPlace` keeps the section when the phone is turned.

@@ -24,7 +24,7 @@ import {
 } from 'framer-motion'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { INK_STEPS, INK_TILE, inkStep, warmInk } from './inkMask'
-import { BUILD, DOGS_OUT, PHOTO, through } from './wallLayout'
+import { BUILD, DOGS_OUT, PAN, PHOTO, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
 import BonsaiTile from './BonsaiTile'
@@ -178,8 +178,7 @@ export default function AboutBento({ progress, build, leave, isMobile, profileTi
 
   const panY = useTransform(progress, (p) => {
     if (!isMobile) return 0
-    const t = Math.max(0, Math.min(1, (p - 0.47) / 0.3))
-    return -overflowRef.current * t
+    return -overflowRef.current * through(p, PAN)
   })
 
   // ── The dogs ────────────────────────────────────────────────────────────────

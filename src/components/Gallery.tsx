@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMotionValue, useReducedMotion } from 'framer-motion'
 import useCatch from '../hooks/useCatch'
-import useMediaQuery from '../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
 import useRestSnap from '../hooks/useRestSnap'
 import { useLenisContext } from '../context/LenisContext'
 import { artworks } from '../data/galleryData'
@@ -36,7 +36,8 @@ export default function Gallery() {
   const wall = useRef<WallHandle | null>(null)
   const hint = useRef<HTMLParagraphElement | null>(null)
   const ground = useRef<HTMLDivElement | null>(null)
-  const phone = useMediaQuery('(max-width: 767px)')
+  const screen = useRef<HTMLDivElement | null>(null)
+  const phone = useMediaQuery(PHONE)
   const still = !!useReducedMotion()
   const lenisRef = useLenisContext()
   const [moved, setMoved] = useState(false)
@@ -88,6 +89,8 @@ export default function Gallery() {
     const update = () => {
       const k = departureOf(section.current!.getBoundingClientRect(), phone)
       raw.set(k)
+      // While it waits under the end of Work, Safari would tint its lower bar for it.
+      screen.current!.style.visibility = phone && k <= 0 ? 'hidden' : ''
       if (hint.current) ditherTo(hint.current, moved ? 0 : Math.min(fillAt(k, 1), hintLeft(k - galleryScreens(phone))), still)
       // Reduced motion keeps the background still, so the dark ground is a panel.
       if (ground.current) ground.current.style.opacity = String(1 - light(k))
@@ -124,7 +127,7 @@ export default function Gallery() {
       <h2 id="gallery-title" className="sr-only">Gallery</h2>
       {/* From a screen above the section to a screen below it. */}
       <div className="gallery-pin" style={{ height: `${(screens + 2) * 100}vh` }}>
-        <div className="gallery-screen">
+        <div ref={screen} className="gallery-screen">
           {still && <div ref={ground} aria-hidden="true" className="gallery-ground" />}
           {phone
             ? <Slider section={section} at={at} busy={busy} onOpen={open} />

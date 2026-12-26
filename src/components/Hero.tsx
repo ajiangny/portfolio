@@ -42,7 +42,8 @@ export default function Hero() {
       {/* Blackletter name in ink, chromatically split (HeroWordmark). */}
       <motion.div
         className="absolute inset-x-0"
-        style={{ bottom: '1.5vw', opacity: wordmarkOpacity, zIndex: 2, paddingInline: '2vw' }}
+        // Above the browser's lower bar, which 100vh runs under on phones
+        style={{ bottom: 'calc(100vh - 100svh + 1.5vw)', opacity: wordmarkOpacity, zIndex: 2, paddingInline: '2vw' }}
       >
         <div className="text-ink">
           {/* Full width unless that would run taller than 82% of the screen. */}

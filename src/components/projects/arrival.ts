@@ -11,7 +11,7 @@ const through = (v: number, from: number, to: number) => Math.max(0, Math.min(1,
 export const UNIT = 6
 /** The progress at which About starts to turn into Projects. The page rests at
  *  0.45: a short scroll later on desktop; phones first pan through all the tiles. */
-export const ABOUT_END = { DESKTOP: 0.52, PHONE: 0.8 }
+export const ABOUT_END = { DESKTOP: 0.52, PHONE: 0.72 }
 export const aboutEnd = (phone: boolean) => (phone ? ABOUT_END.PHONE : ABOUT_END.DESKTOP)
 /** How many screens tall About is. The last one is the one Projects comes up over. */
 export const aboutScreens = (phone: boolean) => 1 + aboutEnd(phone) * UNIT

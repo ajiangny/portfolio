@@ -22,7 +22,8 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTransitionContext } from '../context/TransitionContext'
 import { SECTIONS, NAV_SECTIONS, goToSection } from '../config/sections'
-import useMediaQuery from '../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
+import useKeepPlace from '../hooks/useKeepPlace'
 import useActiveSection from '../hooks/useActiveSection'
 import { setHoverSection } from './gradient/hoverSignal'
 import { SECTION_PALETTES } from './gradient/gradientConfig'
@@ -49,8 +50,9 @@ const paletteTone = (id: string): Tone => {
 
 export default function SiteHeader() {
   const { navigate } = useTransitionContext()
-  const isMobile = useMediaQuery('(max-width: 767px)')
+  const isMobile = useMediaQuery(PHONE)
   const reduce = useReducedMotion()
+  useKeepPlace()
   const { index } = useActiveSection()
   const section = SECTIONS[index] ?? SECTIONS[0]
 
@@ -120,8 +122,8 @@ export default function SiteHeader() {
       window.addEventListener('scroll', onScroll, { passive: true })
       return () => window.removeEventListener('scroll', onScroll)
     }
-    // Without WebGL nobody asks, and the ground is the page's own, which is light.
-    const alone = setInterval(() => paint(parts().map(() => 1)), 300)
+    // Without WebGL nobody asks, and the ground is the page's own.
+    const alone = setInterval(() => paint(null), 300)
     toneSignal.probe = {
       points: () => parts().map((el) => {
         const r = el.getBoundingClientRect()
@@ -131,6 +133,13 @@ export default function SiteHeader() {
     }
     return () => { clearInterval(alone); toneSignal.probe = null }
   }, [reduce, isMobile, section.id])
+
+  // The page's own ground, which the browser's bars take their colour from.
+  useEffect(() => {
+    const dark = paletteTone(section.id) === 'dark'
+    document.documentElement.toggleAttribute('data-dark', dark)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E0E10' : '#EEECE7')
+  }, [section.id])
 
   const [hoveredId, setHoveredId] = useState<string | null>(null)
 

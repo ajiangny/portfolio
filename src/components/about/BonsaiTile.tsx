@@ -151,7 +151,7 @@ export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
       </div>
 
       {/* The ledge the tree and the dogs stand on (data-floor: Dogs.tsx) */}
-      <div className="bonsai-months" data-floor role="group" aria-label={`Months of ${year}`} onPointerLeave={() => setMonth(null)}>
+      <div className="bonsai-months" data-floor role="group" aria-label={`Months of ${year}`} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setMonth(null) }}>
         {MONTHS.map((name, i) => (
           <button
             key={name}
@@ -160,8 +160,9 @@ export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
             aria-label={`${name}: ${months[i]} contributions, ${totals[i]} so far`}
             data-on={month === i || undefined}
             data-cursor-pill={i > last ? undefined : 'outline'} // the cursor melts round it (Cursor.tsx)
-            onPointerEnter={() => setMonth(i)}
-            onFocus={() => setMonth(i)}
+            onPointerEnter={(e) => { if (e.pointerType === 'mouse') setMonth(i) }}
+            onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType !== 'mouse') setMonth((was) => (was === i ? null : i)) }}
+            onFocus={(e) => { if (e.target.matches(':focus-visible')) setMonth(i) }}
             onBlur={() => setMonth(null)}
           >
             <span className="bonsai-ink" data-ink={i <= grown ? inkOf(months[i]) : 0} />

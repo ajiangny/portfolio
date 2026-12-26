@@ -49,7 +49,7 @@ export default function CampFall({ section, camp, phone }: Props) {
     const el = document.getElementById('contact')
     if (!el) return null
     const view = { w: window.innerWidth, h: window.innerHeight }
-    const k = contactAt(el.getBoundingClientRect().top, view.h)
+    const k = contactAt(el.getBoundingClientRect())
     if (k <= 0 || k >= 1) return null
     const points = camp.current?.dots()
     if (!points?.length) return null

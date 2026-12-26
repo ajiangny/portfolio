@@ -7,6 +7,9 @@
  */
 import { useCallback, useSyncExternalStore } from 'react'
 
+/** Phones, on their side too: the layout to swipe through. */
+export const PHONE = '(max-width: 767px), (max-height: 500px)'
+
 export default function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
     (onStoreChange: () => void) => {

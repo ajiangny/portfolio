@@ -23,7 +23,7 @@ import {
   useInView, animate, useScroll, useVelocity, type MotionValue,
 } from 'framer-motion'
 import { ditherTo } from '../style/ditherMask'
-import useMediaQuery from '../../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../../hooks/useMediaQuery'
 import { LINE, STACKED, STAGGERED } from './wordmarkGlyphs'
 
 const OFF = -99999      // sentinel: cursor not over the wordmark
@@ -148,7 +148,7 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
   // Mobile: no negative margin — the wordmark seats at the very bottom of the
   // viewport (y≈807 of 844), so a -100px inset zone (y<744) can never contain
   // it at scroll 0 and the name stayed invisible until the first scroll.
-  const isMobile = useMediaQuery('(max-width: 767px)')
+  const isMobile = useMediaQuery(PHONE)
   const inView = useInView(svgRef, { once: true, margin: isMobile ? '0px' : '-100px' })
   const t = useMotionValue(0)
   useEffect(() => {

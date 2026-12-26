@@ -72,3 +72,11 @@ test('what is under the hand can be found on the curved wall', () => {
     assert.ok(Math.hypot(720 + (f.x - 720) * k - x, 450 + (f.y - 450) * k - y) < 0.01)
   }
 })
+
+test('on a phone on its side an opened print has nearly the whole height', () => {
+  for (const view of [{ w: 844, h: 390 }, { w: 667, h: 375 }, { w: 932, h: 430 }]) for (const a of artworks) {
+    const b = openedAt(a.w / a.h, a.h, view)
+    assert.ok(b.x >= 60 && b.y >= 12 && b.y + b.h <= view.h - 47)
+    if (a.w < a.h) assert.ok(b.h > view.h * 0.8)
+  }
+})

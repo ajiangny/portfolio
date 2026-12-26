@@ -8,8 +8,8 @@ import { BREAK_LEN, FLIGHT } from '../projects/arrival'
 
 const through = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)))
 
-/** k, from where Contact's box is on screen. Below 0 before, 1 once it is there. */
-export const contactAt = (top: number, screen: number) => 1 - top / screen
+/** k, from where Contact's box, a screen high, is. Below 0 before, 1 once it is there. */
+export const contactAt = (box: { top: number; height: number }) => 1 - box.top / box.height
 
 /** The Gallery's hint, and the phone's name and counter: first to go. */
 export const hintLeft = (k: number) => 1 - through(k, 0, 0.05)

@@ -18,7 +18,7 @@ import { campFormed, contactAt, wordsFormed } from './contact/arrival'
 import { campOf, groundOf } from './contact/campLayout'
 import { DOT } from './style/dither'
 import { ditherTo } from './style/ditherMask'
-import useMediaQuery from '../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
 import { useTransitionContext } from '../context/TransitionContext'
 import { RESUME_URL, SOCIALS } from '../data/aboutData'
 
@@ -57,7 +57,7 @@ export default function Contact() {
   const dogLayer = useRef<HTMLDivElement | null>(null)
   const fire = useRef<HTMLButtonElement | null>(null)
   const camp = useRef<CampHandle | null>(null)
-  const phone = useMediaQuery('(max-width: 767px)')
+  const phone = useMediaQuery(PHONE)
   const still = !!useReducedMotion()
   const { phase } = useTransitionContext()
   const at = useRef(0)
@@ -66,7 +66,7 @@ export default function Contact() {
     const el = screen.current!
     const parts = [...words.current!.children] as HTMLElement[]
     const update = () => {
-      const k = Math.max(0, Math.min(1, contactAt(section.current!.getBoundingClientRect().top, window.innerHeight)))
+      const k = Math.max(0, Math.min(1, contactAt(section.current!.getBoundingClientRect())))
       at.current = k
       el.toggleAttribute('data-there', k > THERE)
       el.inert = k < THERE

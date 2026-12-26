@@ -10,7 +10,7 @@
  * body cream shows through.
  */
 import { useEffect, useRef } from 'react'
-import useMediaQuery from '../../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../../hooks/useMediaQuery'
 import { SECTIONS } from '../../config/sections'
 import { FluidScene } from './three/FluidScene'
 import { SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
@@ -37,7 +37,7 @@ const ORDER = SECTIONS.map((s) => s.id)
 export default function FluidGradient() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const isMobile = useMediaQuery('(max-width: 767px)')
+  const isMobile = useMediaQuery(PHONE)
   const { onReady } = useLoadingContext()
 
   useEffect(() => {
@@ -203,7 +203,7 @@ export default function FluidGradient() {
       const base = Math.min(window.devicePixelRatio || 1, 2)
       const dpr = isMobile ? base * GRADIENT.MOBILE_SCALE : base
       w = window.innerWidth
-      h = window.innerHeight
+      h = canvasRef.current?.clientHeight || window.innerHeight // on phones it runs on under the browser's bars
       // Close-ups are cropped to the screen's shape. Phones resize as the address
       // bar hides, so only a real change of shape brings the piece in again.
       if (Math.abs(w / h / artShape - 1) > 0.2) {
@@ -623,7 +623,7 @@ export default function FluidGradient() {
       aria-hidden
       style={{
         position: 'fixed', inset: 0,
-        width: '100%', height: '100%',
+        width: '100%', height: isMobile ? '100lvh' : '100%',
         zIndex: -1, pointerEvents: 'none',
       }}
     />

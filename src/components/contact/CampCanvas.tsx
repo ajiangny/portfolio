@@ -101,7 +101,7 @@ export default function CampCanvas({ ref, section, words }: Props) {
       const now = performance.now()
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      const k = Math.min(1, contactAt(section.current!.getBoundingClientRect().top, window.innerHeight))
+      const k = Math.min(1, contactAt(section.current!.getBoundingClientRect()))
       const seen = k > 0 ? 'visible' : 'hidden'
       if (canvas.style.visibility !== seen) canvas.style.visibility = seen
       if (k <= 0 || (still && drawn === 1 && !moved.current)) return

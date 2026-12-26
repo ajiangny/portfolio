@@ -92,9 +92,10 @@ export const farOf = (p: { x: number; y: number; w: number; h: number }, view: {
 /** The largest a print is shown when opened, in the middle of the screen. */
 export function openedAt(ratio: number, natural: number, view: { w: number; h: number }) {
   const phone = view.w < 768
-  const side = phone ? 16 : 96
-  const top = phone ? 64 : 48
-  const foot = phone ? 156 : 150 // its name and the row of thumbnails
+  const flat = view.h <= 500 // a phone on its side: the name alone, and the thumbnails make way
+  const side = flat ? 72 : phone ? 16 : 96
+  const top = flat ? 12 : phone ? 64 : 48
+  const foot = flat ? 48 : phone ? 156 : 150 // its name and the row of thumbnails
   const h = Math.min(view.h - top - foot, (view.w - 2 * side) / ratio, natural * 1.25)
   return { x: (view.w - h * ratio) / 2, y: top + (view.h - top - foot - h) / 2, w: h * ratio, h }
 }

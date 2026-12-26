@@ -14,7 +14,7 @@ import { departureOf, lineLeft, typeLeft } from './gallery/departure'
 import { workSignal } from './gradient/workSignal'
 import { ditherTo } from './style/ditherMask'
 import { works, GROUPS, MORE_WORK, type Group } from '../data/projectsData'
-import useMediaQuery from '../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
 import { useLenisContext } from '../context/LenisContext'
 
 const FOLD_S = 0.6     // as .work-fold's transition
@@ -42,7 +42,7 @@ export default function Projects() {
   const names = useRef<(HTMLElement | null)[]>([])
   const lenisRef = useLenisContext()
   const still = !!useReducedMotion()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const phone = useMediaQuery(PHONE)
   const stopHold = useRef(() => {})
 
   // The names' italic is only drawn on canvas, which doesn't fetch it by itself.

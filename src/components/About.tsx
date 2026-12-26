@@ -36,7 +36,7 @@
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, useReducedMotion } from 'framer-motion'
 import { useLenisContext } from '../context/LenisContext'
-import useMediaQuery from '../hooks/useMediaQuery'
+import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
 import {
   GRID_IMAGES, GRID_COLS, GRID_PROFILE_INDEX,
   GRID_IMAGES_MOBILE, GRID_COLS_MOBILE, GRID_PROFILE_INDEX_MOBILE,
@@ -72,7 +72,7 @@ export default function About() {
   const progress = useMotionValue(0)
   // The same, but running below 0 while the Hero is still scrolling away.
   const raw = useMotionValue(-1)
-  const isMobile = useMediaQuery('(max-width: 767px)')
+  const isMobile = useMediaQuery(PHONE)
   const end = aboutEnd(isMobile)
   const screens = aboutScreens(isMobile)
   // 0..1 as the page turns into Projects.

@@ -23,6 +23,7 @@
  */
 
 import { clickOrigin } from '../components/rippleVeil'
+import { screenHeight } from '../style/screen'
 
 export interface Section {
   id: string
@@ -67,7 +68,7 @@ export type NavigateFn = (
 export function goToSection(navigate: NavigateFn, id: string, e: MouseEvent) {
   const s = getSection(id)
   const options = s?.scrollOffsetVh
-    ? { offset: window.innerHeight * s.scrollOffsetVh }
+    ? { offset: screenHeight() * s.scrollOffsetVh }
     : {}
   navigate(`#${id}`, options, getSectionColor(id), clickOrigin(e))
 }

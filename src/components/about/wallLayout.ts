@@ -54,7 +54,9 @@ export const BUILD = {
 
 // The dogs come apart a little before the page starts to turn into Projects (ABOUT_END,
 // projects/arrival.ts); on phones only once the tiles have finished panning.
-export const DOGS_OUT = { DESKTOP: 0.5, MOBILE: 0.775 }
+export const DOGS_OUT = { DESKTOP: 0.5, MOBILE: 0.695 }
+/** Phones: the tiles are taller than the screen and go up over this stretch, at a bit over half the speed of the finger. */
+export const PAN = [0.47, 0.69] as const
 
 /** 0..1 through one of the steps above. */
 export const through = (v: number, [from, to]: readonly [number, number]) => Math.max(0, Math.min(1, (v - from) / (to - from)))

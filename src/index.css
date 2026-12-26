@@ -121,6 +121,8 @@ body {
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
 }
+/* The section's ground, under the canvas: phones tint their bars with it, and show it past either end. */
+html[data-dark] body { background-color: var(--color-ink); }
 
 /* Hide the page scrollbar site-wide (scrolling still works) */
 html, body { overflow-x: clip; }
@@ -399,7 +401,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .bonsai-stage { justify-content: flex-end; padding-right: 4px; }
   .bonsai-count { font-size: 2.25rem; }
   .bonsai-caption { font-size: 0.75rem; }
-  .bonsai-years button { padding: 6px 12px; font-size: 1.05rem; }
+  .bonsai-years button { padding: 10px 12px; font-size: 1.05rem; }
 }
 
 /* Portrait tablets: a narrow tile, so the text gives the tree room. */
@@ -643,6 +645,46 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .ab-tile { box-shadow: none; }
 }
 
+/* A phone on its side: the same page to swipe through, in three columns. */
+@media (min-width: 560px) and (max-height: 500px) {
+  .about-bento {
+    width: calc(100% - 28px);
+    height: auto;
+    gap: 10px;
+    grid-template-columns: 1.45fr 0.8fr 1fr;
+    grid-template-rows: 280px 88px 250px 130px;
+    grid-template-areas:
+      "bonsai  profile tech"
+      "status  social  social"
+      "clock   about   about"
+      "spotify spotify spotify";
+  }
+  .bonsai { padding: 14px 16px 8px; }
+  .bonsai-head { inset: 14px 16px auto; }
+  .bonsai-stage { justify-content: flex-end; margin-top: 30px; padding-right: 56px; }
+  .bonsai-count { margin-top: 8px; font-size: 2.25rem; }
+  .bonsai-years button { padding-block: 5px; font-size: 1.05rem; }
+  .clock { padding: 16px 16px 10px; }
+  .status { flex-direction: row; align-items: center; gap: 8px; padding: 12px 16px; }
+  .status-line { flex: 1; }
+  .tech { padding: 12px 10px 8px; }
+  .tech-grid { grid-template: repeat(6, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .tech-grid [data-big='1'] { grid-area: 3 / 3 / span 2 / span 2; }
+  .tech-grid [data-big='2'] { grid-area: 5 / 1 / span 2 / span 2; }
+  .social { padding: 6px 10px; }
+  .player { min-height: 0; padding: 9px 14px; }
+  .gallery .slider { padding-top: 48px; gap: 0.75rem; }
+}
+
+/* The smallest of those: the greeting on one line, and the tree clear of the count. */
+@media (min-width: 560px) and (max-width: 760px) and (max-height: 500px) {
+  .about-bento { grid-template-columns: 1.75fr 0.75fr 1fr; }
+  .bonsai-tagline { font-size: 1.0625rem; white-space: nowrap; }
+  .bonsai-count { font-size: 1.75rem; }
+  .bonsai-caption { font-size: 0.75rem; }
+  .bonsai-stage { padding-right: 22px; }
+}
+
 /* ── Spotify player ────────────────────────────────────
    A record beside the song: title, bar, controls. On hover the cursor does the
    work (disc, ring and bead in Cursor.tsx). */
@@ -738,7 +780,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
    ═══════════════════════════════════════════════════ */
 .gallery { position: relative; }
 .gallery-pin { position: absolute; inset: -100vh 0 auto; pointer-events: none; }
-.gallery-screen { position: sticky; top: 0; height: 100vh; overflow: clip; }
+.gallery-screen { position: sticky; top: 0; height: 100dvh; overflow: clip; }
 .gallery-ground { position: absolute; inset: 0; background: var(--color-ink); }
 .gallery-hint { position: absolute; left: 50%; bottom: 1.25rem; translate: -50%; padding: 0.4rem 0.9rem; font-size: 0.9375rem; color: var(--color-cream); background: rgb(var(--ink-rgb) / 0.88); white-space: nowrap; }
 @media (max-height: 500px) { .gallery-hint { display: none; } }
@@ -746,7 +788,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 /* ── Contact ── the camp, over the last of the Gallery (Contact.tsx) */
 .contact { position: relative; height: 100vh; }
 .contact-pin { position: absolute; inset: -100vh 0 0; pointer-events: none; }
-.contact-screen { position: sticky; top: 0; height: 100vh; overflow: clip; color: var(--color-cream); }
+.contact-screen { position: sticky; top: 0; height: 100dvh; overflow: clip; color: var(--color-cream); }
 .camp { position: absolute; top: 0; left: 0; max-width: none; image-rendering: pixelated; }
 .camp-plain { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 100%; }
 .contact-screen[data-there] .camp-plain { pointer-events: auto; } /* so the nav finds it (data-nav-tone) */
@@ -757,6 +799,12 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .contact-mail button { padding: 0.5rem 0.25rem; font-size: 0.9375rem; color: rgb(var(--bone-rgb) / 0.72); }
 .contact-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; font-size: 1.0625rem; }
 .contact-links a { display: inline-block; padding: 0.625rem 0; }
+@media (hover: none) { /* room for a finger, with the type where it was */
+  .contact-mail a { padding-block: 0.625rem; margin-block: -0.625rem; }
+  .contact-mail button { min-height: 44px; min-width: 44px; margin-block: -0.5rem; padding-inline: 0; }
+  .contact-links a { padding-block: 0.75rem; }
+}
+@media (max-width: 350px) { .contact-links { column-gap: 0.75rem; font-size: 0.9375rem; } }
 .contact-words :is(a, button):focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; }
 .camp-dogs { position: absolute; inset: 0 0 auto; }
 .camp-fire { position: absolute; cursor: pointer; }
@@ -770,9 +818,9 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .wall img { width: 100%; height: 100%; pointer-events: none; outline: 1px solid var(--panel-line); }
 
 .slider { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.25rem; padding-top: 56px; }
-.slider ul { display: flex; align-items: flex-end; gap: 14px; height: min(62vh, 114vw); padding-inline: 9vw; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
+.slider ul { display: flex; align-items: flex-end; gap: 14px; height: min(62svh, 114vw); padding-inline: 9vw; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
 .slider ul::-webkit-scrollbar { display: none; }
-.slider li { flex: none; width: min(82vw, calc(62vh * var(--ratio))); aspect-ratio: var(--ratio); scroll-snap-align: center; scroll-snap-stop: always; }
+.slider li { flex: none; width: min(82vw, calc(62svh * var(--ratio))); aspect-ratio: var(--ratio); scroll-snap-align: center; scroll-snap-stop: always; }
 .slider button { display: block; width: 100%; height: 100%; border: 1px solid var(--panel-line); }
 .slider img { width: 100%; height: 100%; display: block; }
 .slider-name, .viewer-foot p { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; color: var(--color-cream); font-family: var(--font-display); font-size: 1.375rem; line-height: 1.2; }
@@ -804,6 +852,15 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .viewer-close { right: 8px; top: 8px; }
   .viewer-foot p { justify-content: space-between; padding-inline: 16px; }
   .viewer-strip { padding-inline: 16px; }
+}
+
+@media (max-height: 500px) { /* a phone on its side: all of it for the print */
+  .viewer-strip { display: none; }
+  .viewer-foot { padding-bottom: 12px; }
+  .viewer-foot p { justify-content: center; margin-bottom: 0; }
+  .viewer-step { display: grid; top: calc(50% - 42px); left: 12px; }
+  .viewer-step + .viewer-step { right: 12px; }
+  .viewer-close { top: 8px; right: 12px; }
 }
 
 /* ═══════════════════════════════════════════════════
@@ -889,7 +946,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .work-filter button[aria-pressed='true'] { color: var(--color-ink); }
 .work-filter button[aria-pressed='true'] span { background-size: 100% 1.5px; }
 .work-filter button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -4px; border-radius: 999px; }
-@media (max-width: 767px) { .work-filter { gap: 0; margin-left: -8px; } .work-filter button { padding: 0 8px; font-size: 0.9375rem; } }
+@media (max-width: 767px) { .work-filter { --side: clamp(5px, 2.05vw, 8px); flex-wrap: nowrap; gap: 0; margin-inline: calc(-1 * var(--side)); overflow-x: auto; scrollbar-width: none; } .work-filter button { flex: none; padding: 0 var(--side); font-size: clamp(0.875rem, 3.85vw, 0.9375rem); } }
 .work-list { margin-top: clamp(1rem, 2.5vh, 1.75rem); }
 .work-row { display: grid; grid-template-rows: minmax(0, 1fr); }
 .work-row-in { min-width: 0; min-height: 0; }
@@ -946,7 +1003,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .stage-strip { grid-auto-columns: 84px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: -4px; padding: 4px; }
 }
 .work-preview { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
-@media (min-width: 900px) {
+@media (min-width: 900px), (min-width: 761px) and (max-height: 500px) {
   .work-more { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); }
   .work-about { padding-left: clamp(8px, 1.4vw, 22px); }
 }
@@ -959,7 +1016,11 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 @media (max-width: 760px) {
   .work-head { flex-wrap: nowrap; gap: 1rem; display: grid; grid-template-columns: 1fr auto; row-gap: 0.35rem; }
   .work-facts { grid-row: 2; grid-column: 1; margin: 0; display: flex; gap: 0.75rem; }
-  .work-thumb { grid-row: 1 / 3; grid-column: 2; }
+  .work-thumb { grid-row: 1 / 3; grid-column: 2; transition: opacity 0.3s; }
+  /* Open: the pictures come first, and the small one makes way for them. */
+  .work-row[data-open] .work-thumb { opacity: 0; }
+  .work-stage { order: -1; }
+  .work-more { gap: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .work-fold, .work-name { transition: none; }
@@ -1135,6 +1196,12 @@ html[data-viewing] .wall-nav { opacity: 0; visibility: hidden; }
 }
 .riot-range:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; border-radius: 0; }
 
+
+@media (hover: none) { /* a finger is wider than the thumb */
+  .riot-range, .settings-control .riot-range { height: 44px; }
+  .riot-range::-webkit-slider-thumb { width: 18px; height: 26px; margin-top: -12px; }
+  .riot-range::-moz-range-thumb { width: 18px; height: 26px; }
+}
 
 /* Type drawn inside the background shader (FluidGradient): the DOM letters
    stay for screen readers, hit-testing and their springs, but paint nothing. */
