@@ -5,6 +5,8 @@
 // tucked behind their inner neighbours. Every size is a multiple of one unit
 // `cellW`, solved so the cluster always fits the space given.
 
+export const WALL_NAV_PX = 80        // kept clear above the wall
+export const WALL_FOOT_PX = 16
 const ASPECT = 1.5                   // portrait 2:3 (h / w)
 const SCALE_BY_RING = [1, 0.74, 0.54]
 const OPACITY_BY_RING = [1, 0.82, 0.55]
@@ -63,12 +65,36 @@ export const PAN = [0.47, 0.73] as const
 /** 0..1 through one of the steps above. */
 export const through = (v: number, [from, to]: readonly [number, number]) => Math.max(0, Math.min(1, (v - from) / (to - from)))
 
+/** While the wall rests, between forming and coming apart, it is never quite still: 0 .. 1 of that at a progress. */
+export const restless = (v: number) => Math.min(through(v, [-0.01, 0.04]), 1 - through(v, [0.12, 0.16]))
+const FLOAT = { PX: [2, 5, 9], TILT: 1.1 } // by ring; degrees
+const LEAN = { PX: [3, 9, 18], TILT: 2.4 } // with the cursor, likewise
+const NEAR = { GROW: 0.045, FLAT: 0.6 }    // the picture under it: bigger, and turned to the front
+
+/**
+ * Where a picture has floated to: px from its place, degrees, scale. `t` in s; `lean` is the
+ * cursor from the middle of the screen, -1..1; `near` how far this one has come forward, 0..1.
+ */
+export function floatOf(c: WallCell, t: number, lean: { x: number; y: number }, near: number) {
+  const own = c.x * 0.013 + c.y * 0.021 // its own time
+  const far = pick(FLOAT.PX, c.ring)
+  const shift = pick(LEAN.PX, c.ring)
+  return {
+    x: Math.sin(t * 0.43 + own * 1.7) * far * 0.6 - lean.x * shift,
+    y: Math.sin(t * 0.61 + own) * far - lean.y * shift * 0.7,
+    tiltX: (c.isProfile ? 0 : Math.sin(t * 0.5 + own * 2.3) * FLOAT.TILT) + lean.y * LEAN.TILT * (c.isProfile ? 0.5 : 1) - c.tiltX * near * NEAR.FLAT,
+    tiltY: (c.isProfile ? 0 : Math.cos(t * 0.37 + own) * FLOAT.TILT) - lean.x * LEAN.TILT * (c.isProfile ? 0.5 : 1) - c.tiltY * near * NEAR.FLAT,
+    scale: 1 + near * NEAR.GROW * (c.isProfile ? 0.4 : 1),
+  }
+}
+
 export interface WallCell {
   src: string
   isProfile: boolean
   /** Centre and size, px from the cluster's top-left. */
   x: number; y: number; w: number; h: number
   z: number
+  ring: number // from the photo outwards
   opacity: number
   tiltX: number; tiltY: number       // degrees
   driftX: number; driftY: number     // px at full drift
@@ -113,6 +139,7 @@ export function layoutWall(images: string[], cols: number, profileIndex: number,
       w: u.w * cellW,
       h: u.h * cellW,
       z: isProfile ? 60 : 40 - u.ring * 8 + (u.dx === 0 || u.dy === 0 ? 2 : 0),
+      ring: u.ring,
       opacity: pick(OPACITY_BY_RING, u.ring),
       tiltX: clamp(u.dy * TILT_PER_ROW, TILT_MAX),
       tiltY: clamp(-u.dx * TILT_PER_COL, TILT_MAX),

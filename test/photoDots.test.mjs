@@ -1,7 +1,7 @@
 // test/photoDots.test.mjs — run: node --test test/photoDots.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BACK_S, BALL_BRUSH, BRUSH, CLEAR_HOLD_S, createGrains, ENOUGH, HOLD_S } from '../src/components/about/photoDots.ts'
+import { BACK_S, CLEAR_BACK_S, BALL_BRUSH, BRUSH, CLEAR_HOLD_S, createGrains, ENOUGH, HOLD_S } from '../src/components/about/photoDots.ts'
 
 const W = 158
 const H = 236
@@ -23,9 +23,9 @@ test('it stays a while, then comes back bit by bit, all of it', () => {
   run(p, HOLD_S)
   const all = cleared(p)
   let was = all
-  run(p, 5)
-  assert.ok(cleared(p) > all * 0.9, 'slowly')
-  for (let s = 0; s < 4; s++) { run(p, 3); const now = cleared(p); assert.ok(now < was); was = now }
+  run(p, BACK_S[0] * 0.5)
+  assert.ok(cleared(p) > all * 0.9, 'not all at once')
+  for (let s = 0; s < 4; s++) { run(p, BACK_S[1] / 6); const now = cleared(p); assert.ok(now < was); was = now }
   assert.equal(run(p, BACK_S[1] + 3), false)
   assert.ok(p.x.every((g) => g === 0) && p.y.every((g) => g === 0))
 })
@@ -53,7 +53,7 @@ test('enough of it wiped, the rest goes too; then it all comes back and can be w
     p.push(50, 50, 60, 60) // a touch more does not keep it clear for good
     run(p, CLEAR_HOLD_S - 2)
     assert.ok(cleared(p) > 0.9)
-    assert.equal(run(p, HOLD_S + BACK_S[1] + 4), false)
+    assert.equal(run(p, HOLD_S + CLEAR_BACK_S[1] + 4), false)
   }
 })
 

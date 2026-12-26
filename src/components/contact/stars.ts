@@ -14,7 +14,9 @@ const HOLD = 4.2               // /s at which a fall turns into an orbit
 const HOME = { K: 9, C: 3.6 }  // the way back: a little past, and to rest
 const FASTEST = 420            // dots/s
 const TAIL_S = 0.2             // of its way that one leaves behind it
-export const MOST_DOTS = 26    // to a star, with its tail
+export const MOST_DOTS = 40    // to a star, with its tail or its arms
+const GLINT = 0.02             // of 1: the kinds that have four arms, up to
+const ARM = [6, 9]             // dots, upwards; to the sides they are half as long
 
 export interface Star { hx: number; hy: number; x: number; y: number; vx: number; vy: number; kind: number; orbit: number; held: number; ax: number; ay: number }
 
@@ -78,7 +80,7 @@ export function moveStars(stars: Star[], at: { x: number; y: number }, hold: num
 }
 
 /** For the drawing: x, y, kind and 1 (or less, along its tail) for each dot. Returns how many. */
-export function starDots(stars: Star[], into: Float32Array, still: boolean) {
+export function starDots(stars: Star[], into: Float32Array, still: boolean, time = 0) {
   let n = 0
   for (const p of stars) {
     const long = still ? 0 : Math.min(MOST_DOTS - 1, Math.floor(Math.hypot(p.vx, p.vy) * TAIL_S))
@@ -86,6 +88,14 @@ export function starDots(stars: Star[], into: Float32Array, still: boolean) {
     for (let i = 0; i <= long; i++) {
       const t = long ? (i / long) * Math.min(TAIL_S, long / Math.hypot(p.vx, p.vy)) : 0 // ago: its way bends as it did
       into.set(still ? [p.hx, p.hy, p.kind, 1] : [p.x - p.vx * t + (p.ax * t * t) / 2, p.y - p.vy * t + (p.ay * t * t) / 2, kind, i ? 0.75 * (1 - i / (long + 1)) : 1], n * 4)
+      n++
+    }
+    // At rest the brightest have four arms, which come and go as they shine; drawn in, they lose them.
+    if (p.kind > GLINT || long > 2) continue
+    const shine = still ? 0.8 : 0.7 + 0.3 * Math.sin(time * 0.9 + p.kind * 900)
+    const up = (ARM[0] + (ARM[1] - ARM[0]) * hash(p.hx, p.hy)) * shine * (1 - p.held)
+    for (const [ax, ay, size] of [[0, -1, 1], [0, 1, 1.15], [-1, 0, 0.55], [1, 0, 0.55]]) for (let i = 1; i <= up * size; i++) {
+      into.set([p.x + ax * i, p.y + ay * i, p.kind, 0.9 * (1 - i / (up * size + 1)) ** 0.8], n * 4)
       n++
     }
   }

@@ -4,8 +4,8 @@
 // dots, bone on ink. Here it stays that way until the cursor goes through it: every
 // dot is a loose grain, shoved ahead of the cursor and out to its sides, where it
 // hovers, and the photo shows in the gap. Once enough of them have been moved, the
-// rest are blown right out of the frame. Left alone, they wait a little and then drift
-// slowly back to where they belong.
+// rest are blown right out of the frame. Left alone, they wait a moment and then drift
+// back to where they belong.
 
 import { bayer, DOT } from '../style/dither.ts'
 
@@ -16,11 +16,12 @@ const BANK = 0.75        // how far past it they come to rest, as a share of it
 const FLING = 0.35       // and further for a quick stroke, as a share of its length
 const FLING_MAX = 16     // dots
 const CHASE = [5, 11]    // how briskly a dot gets there, per second
-export const HOLD_S = 2.5 // it hovers there
-export const BACK_S = [9, 18] // then a dot takes between these to drift home
+export const HOLD_S = 1.2 // it hovers there
+export const BACK_S = [3, 6] // then a dot takes between these to drift home
 export const ENOUGH = 0.33 // of the picture pushed by hand, and the rest goes too
 const SPREAD = 230       // dots a second, from the cursor outwards
-export const CLEAR_HOLD_S = 7 // all of it stays clear longer
+export const CLEAR_HOLD_S = 10 // all of it stays clear longer
+export const CLEAR_BACK_S = [9, 18] // and takes its time
 const SWAY = 1.6         // dots, how far a hovering one bobs
 const INK = [14, 14, 16]
 const BONE = [238, 236, 231]
@@ -39,6 +40,7 @@ export function createGrains(w: number, h: number) {
   const hold = new Float32Array(n) // seconds until it sets off back
   const byHand = new Uint8Array(n) // pushed, since it was last home or all of it went
   const out = new Uint8Array(n)    // blown out of the picture, and not on its way back yet
+  const slow = new Uint8Array(n)   // was blown out, and not home since
   const own = Float32Array.from({ length: n }, (_, i) => hash(i + 0.3)) // its own pace
   let at = [0, 0]   // where it was last pushed
   let front = -1    // how far from there the rest has gone; -1 when it isn't going
@@ -107,7 +109,7 @@ export function createGrains(w: number, h: number) {
             const t = Math.min(tx, ty)
             const past = 4 + own[i] * 24
             send(i, at[0] + ux * t + (tx <= ty ? Math.sign(ux) * past : 0), at[1] + uy * t + (ty < tx ? Math.sign(uy) * past : 0), CLEAR_HOLD_S)
-            out[i] = 1
+            out[i] = slow[i] = 1
             byHand[i] = 0
           }
         }
@@ -115,12 +117,12 @@ export function createGrains(w: number, h: number) {
         if (!away[i] && !x[i] && !y[i]) continue
         busy = true
         if (hold[i] > 0) hold[i] -= dt
-        else { out[i] = 0; away[i] = Math.max(0, away[i] - dt / (BACK_S[0] + (BACK_S[1] - BACK_S[0]) * own[i])) }
+        else { out[i] = 0; const [a, b] = slow[i] ? CLEAR_BACK_S : BACK_S; away[i] = Math.max(0, away[i] - dt / (a + (b - a) * own[i])) }
         const k = ease(away[i])
         const go = 1 - Math.exp(-dt * (CHASE[0] + (CHASE[1] - CHASE[0]) * own[i]))
         x[i] += (toX[i] * k - x[i]) * go
         y[i] += (toY[i] * k - y[i]) * go
-        if (!away[i] && Math.abs(x[i]) + Math.abs(y[i]) < 0.3) x[i] = y[i] = byHand[i] = 0
+        if (!away[i] && Math.abs(x[i]) + Math.abs(y[i]) < 0.3) x[i] = y[i] = byHand[i] = slow[i] = 0
       }
       if (front > Math.hypot(w, h) * 1.2) front = -1
       else if (front < 0 && pushed > n * ENOUGH) front = 0

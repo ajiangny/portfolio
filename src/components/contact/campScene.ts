@@ -5,7 +5,7 @@
 // each piece is lit by the moon and by the fire, which flickers, and printed
 // through the 8×8 Bayer matrix from the back forwards. The fire alone is in
 // colour: its frames are a map of heat, which rises, tears and is printed in
-// three tones of flame, with a little red and cyan coming away at its edges. By night
+// three tones of flame, with a little orange and blue coming away at its edges. By night
 // the dots are light on dark; by day they are ink on paper, in the colours the sun's height
 // gives them (lookAt in campSky.ts), and the paper isn't drawn here but comes through
 // (FluidGradient.tsx). In between, the one is laid over the other by degrees.
@@ -96,8 +96,8 @@ vec2 ripple(vec2 p) {
   }
   return vec2(sum.x, -sum.y) * uRes.y * ${GRADIENT.PULSE_PUSH};
 }
-const vec3 RED = vec3(1.0, 0.165, 0.24);
-const vec3 CYAN = vec3(0.0, 0.784, 0.94);
+const vec3 WARM = vec3(1.0, 0.44, 0.19);
+const vec3 COOL = vec3(0.36, 0.57, 1.0);
 // How much of the camp is there at p, 0 loose dots .. 1: from the ground up (arrival.ts).
 float formAt(vec2 p) { return clamp((uK - ${FORM.FROM} - ${FORM.UP} * clamp(1.0 - p.y / uGround, 0.0, 1.0)) / ${FORM.LEN}, 0.0, 1.0); }
 // The words themselves, line by line: 0 on them .. 1 well clear. Stars and clouds fade towards them.
@@ -259,7 +259,8 @@ void main() {
   float t = bayer8(p);
   vec4 a = lit(q - d * 0.35), b = lit(q + d * 0.35);
   float r = a.x + a.y, c = b.x + b.y;
-  vec3 night = mix(DARK, lightOf(a.x + b.x, a.y + b.y), vec3(step(t, r), step(t, c), step(t, c)));
+  bool one = r > t, two = c > t;
+  vec3 night = one && two ? lightOf(a.x + b.x, a.y + b.y) : one ? WARM : two ? COOL : DARK;
   vec3 day = mix(inkAt(uInked.x), inkAt(uInked.y), step(t, a.z));
   day = mix(day, inkAt(min(3.0, uInked.y + 0.7)), step(t, a.w)); // where it faces the sun
   day = warmed(day, a.y, t);
@@ -304,8 +305,11 @@ vec4 nightAt(vec2 p, vec2 q, float t) {
     vec2 to = q - uStreak.xy;
     float behind = -dot(to, uStreak.zw), off = dot(to, vec2(-uStreak.w, uStreak.z));
     float v = behind < -1.0 ? 0.0 : uTail.y * clearOf(p) * pow(clamp(1.0 - behind / uTail.x, 0.0, 1.0), 1.4);
+    // Its head is a star, with four arms.
+    float arm = max(abs(behind), abs(off)) / 8.0;
+    if (abs(behind) * abs(off) < 3.0 * (1.0 - arm) && uTail.y * clearOf(p) * (1.0 - arm) > t * 0.7) return vec4(BONE, 1.0);
     if (abs(off) < 0.95 && v > t * 0.8) return vec4(BONE, 1.0);
-    if (abs(off) < 2.0 && v * 0.42 > t) return vec4(off < 0.0 ? RED : CYAN, 1.0);
+    if (abs(off) < 2.0 && v * 0.42 > t) return vec4(off < 0.0 ? WARM : COOL, 1.0);
   }
   // Under the cursor it glows.
   float shine = clamp(1.0 - (length(q - uMoon.xy) - uMoon.z) / (uMoon.z * 2.4), 0.0, 1.0);
@@ -314,7 +318,7 @@ vec4 nightAt(vec2 p, vec2 q, float t) {
 void main() {
   vec2 p = here();
   if (hash(p + 5.0) > formAt(p)) discard;
-  vec2 push = ripple(p), q = p - pull(p) * 0.6 - push; // red and cyan part as it goes by
+  vec2 push = ripple(p), q = p - pull(p) * 0.6 - push; // its colours part as it goes by
   float t = bayer8(p);
   o = vec4(0.0);
   // The sun, or the moon: one disc, that turns from the one into the other.
@@ -322,7 +326,7 @@ void main() {
   bool on = moonAt(q, t), red = moonAt(q + s, t), cyan = moonAt(q - s, t);
   if (uBare < 0.5 && (on || red || cyan)) {
     vec3 face = mix(sunColour(), BONE, uMoonly);
-    o = vec4(on ? red == cyan ? face : mix(face, red ? RED : CYAN, 0.45) : red ? RED : CYAN, 1.0);
+    o = vec4(on ? red == cyan ? face : mix(face, red ? WARM : COOL, 0.45) : red ? WARM : COOL, 1.0);
     return;
   }
   if (uDay < 1.0) o = nightAt(p, q, t);
@@ -354,7 +358,7 @@ void main() {
   if (uCut > 0.5) { o = vec4(1.0 - 0.4 * step(length(p - uDisc.xy), uDisc.z)); return; } // the sun, or the moon, shines through a little
   float crowd = clamp(1.0 - room * 0.09, 0.15, 2.0);
   float torn = smoothstep(4.0, 22.0, length(push)) * 0.8;
-  vec3 tint = hash(p) < 0.5 ? RED : CYAN;
+  vec3 tint = hash(p) < 0.5 ? WARM : COOL;
   // By day its shade is printed, by night the moonlight on it.
   vec4 day = v.g * crowd > t ? vec4(mix(mix(uInks[1], uInks[4], 0.35), tint, torn), 1.0) : vec4(0.0);
   vec4 night = v.b * 0.62 * crowd > t ? vec4(mix(BONE, tint, torn), 1.0) * (0.34 + 0.3 * v.b) : vec4(0.0);
@@ -377,8 +381,8 @@ void main() {
   vec2 push = ripple(at);
   at += push;
   vec2 p = floor(at);
-  // Some catch red and some cyan as it goes by.
-  vec3 tint = mix(vec3(1.0), hash(aStar.xy + 3.0) < 0.5 ? RED : CYAN, smoothstep(4.0, 22.0, length(push)) * 0.8);
+  // Some turn warm and some cool as it goes by.
+  vec3 tint = mix(vec3(1.0), hash(aStar.xy + 3.0) < 0.5 ? WARM : COOL, smoothstep(4.0, 22.0, length(push)) * 0.8);
   float clear = clearOf(p);
   if (clear <= 0.0 || hash(p + 5.0) > formAt(p)) return;
   gl_Position = vec4((p + 0.5) / uRes * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
@@ -507,13 +511,13 @@ void main() {
   // Three tones, each breaking into the next dot by dot, and the last into the night.
   float v = heatAt(q) * 3.05;
   float tone = floor(v) + step(t, fract(v));
-  // Red and cyan part from it, further up and as it flickers, and with the cursor.
+  // Orange and blue part from it, further up and as it flickers, and with the cursor.
   float up = clamp((0.78 - uv.y) / 0.78, 0.0, 1.0);
   vec2 s = vec2((noise(vec2(uv.y * 5.0 - uTime * 2.4, uTime * 0.8)) - 0.5) * 9.0 * up * (1.0 + uFlare), 0.0) * uScale + d * 0.4;
   s.x += (s.x < 0.0 ? -1.0 : 1.0) * 1.1 * up * uScale;
   if (tone < 0.5) {
     bool red = heatAt(q - s) * 2.2 > t, cyan = heatAt(q + s) * 2.2 > t;
-    if (red != cyan) { o = vec4(red ? vec3(1.0, 0.165, 0.24) : vec3(0.0, 0.784, 0.94), 1.0); return; }
+    if (red != cyan) { o = vec4(red ? vec3(1.0, 0.3, 0.12) : COOL, 1.0); return; }
   }
   if (tone > 0.5) {
     o = vec4(tone > 2.5 ? vec3(1.0, 0.94, 0.78) : tone > 1.5 ? vec3(1.0, 0.6, 0.2) : vec3(0.86, 0.25, 0.06), 1.0);
@@ -832,7 +836,7 @@ export function createCampScene(canvas: HTMLCanvasElement): CampScene | null {
           starData = new Float32Array(all.length * MOST_DOTS * 4)
         }
         if (!still) moveStars(all, heavy, hold, f.dt)
-        const n = starDots(all, starData, still)
+        const n = starDots(all, starData, still, time)
         gl.bindVertexArray(starVao)
         gl.bindBuffer(gl.ARRAY_BUFFER, starBuffer)
         gl.bufferData(gl.ARRAY_BUFFER, starData.subarray(0, n * 4), gl.DYNAMIC_DRAW)

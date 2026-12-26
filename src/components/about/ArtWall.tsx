@@ -8,8 +8,11 @@
  * arrives. The photo sets off early, crossing as grains to re-form in its own tile.
  * Scrubbed by scroll, so it runs both ways.
  *
- * Moving a mouse over the pictures drags them like wet ink, with red and cyan
- * fringes. On desktop this layer keeps drawing the photo in its tile for the
+ * At rest the pictures float a little, the outer ones more. The wall leans with the
+ * cursor, and the picture under it comes forward (floatOf in wallLayout.ts).
+ *
+ * Moving a mouse over the pictures drags them like wet ink, and their colours
+ * part. On desktop this layer keeps drawing the photo in its tile for the
  * rest of About, so it bends there too, with the tiles' outlines and the page's
  * other pictures (pageWarp.ts); phones hand over to the tile's <img>.
  *
@@ -18,15 +21,13 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { frame, cancelFrame, type MotionValue } from 'framer-motion'
-import { layoutWall, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, type WallCell } from './wallLayout'
+import { floatOf, layoutWall, restless, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, WALL_FOOT_PX, WALL_NAV_PX, type WallCell } from './wallLayout'
 import { createPageWarp } from './pageWarp'
 import { ditherTo } from '../style/ditherMask'
 import { BREAK_LEN, broken } from '../projects/arrival'
 import { createCursorTrail } from '../style/cursorTrail'
 import { createWallScene, type Frame, type Picture, type Trail } from './wallScene'
 
-const NAV_PX = 80        // kept clear above the wall
-const FOOT_PX = 16
 const FIT_W = 0.88
 const DRIFT_END = 0.15   // progress at which the pictures stop drifting apart
 const FIXED_UNTIL = 0.3  // anywhere while About is pinned; the swap is unseen
@@ -68,9 +69,9 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
   }, [])
 
   const wall = useMemo(() => {
-    const l = layoutWall(images, cols, profileIndex, size.w * FIT_W, size.h - NAV_PX - FOOT_PX)
+    const l = layoutWall(images, cols, profileIndex, size.w * FIT_W, size.h - WALL_NAV_PX - WALL_FOOT_PX)
     const left = (size.w - l.width) / 2
-    const top = NAV_PX + (size.h - NAV_PX - FOOT_PX - l.height) / 2
+    const top = WALL_NAV_PX + (size.h - WALL_NAV_PX - WALL_FOOT_PX - l.height) / 2
     return l.cells.map((c) => ({ ...c, x: c.x + left, y: c.y + top })).sort((a, b) => a.z - b.z)
   }, [images, cols, profileIndex, size])
 
@@ -120,6 +121,39 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       if (!frames.length) return [NOWHERE, NOWHERE]
       const far = (f: Frame) => Math.hypot(f.x + f.w / 2 - c.x, f.y + f.h / 2 - c.y)
       return [frames.reduce((a, f) => (far(f) < far(a) ? f : a)), frames[turn % frames.length]]
+    }
+
+    // How it floats: the cursor, followed softly, and how far each picture has come forward.
+    const mouse = { x: 0, y: 0, on: false }
+    const lean = { x: 0, y: 0 }
+    const near = new Map<number, number>()
+    const keyOf = (c: WallCell) => c.x * 10000 + c.y
+    const onMouse = (e: PointerEvent) => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true } }
+    const offMouse = () => { mouse.on = false }
+    window.addEventListener('pointermove', onMouse, { passive: true })
+    document.documentElement.addEventListener('pointerleave', offMouse)
+    const follow = (cells: WallCell[], w: number, h: number, dt: number) => {
+      const soft = 1 - Math.exp(-dt / 0.35)
+      lean.x += ((mouse.on ? (mouse.x / w) * 2 - 1 : 0) - lean.x) * soft
+      lean.y += ((mouse.on ? (mouse.y / h) * 2 - 1 : 0) - lean.y) * soft
+      const over = mouse.on ? [...cells].reverse().find((c) => Math.abs(mouse.x - c.x) < c.w / 2 && Math.abs(mouse.y - canvasTop - c.y) < c.h / 2) : undefined
+      for (const c of cells) {
+        const was = near.get(keyOf(c)) ?? 0
+        near.set(keyOf(c), was + ((c === over ? 1 : 0) - was) * (1 - Math.exp(-dt / 0.16)))
+      }
+    }
+    const afloat = (p: Picture, c: WallCell, v: number, now: number): Picture => {
+      const much = restless(v)
+      if (much <= 0) return p
+      const close = (near.get(keyOf(c)) ?? 0) * much
+      const f = floatOf(c, (now - start) / 1000, lean, near.get(keyOf(c)) ?? 0)
+      const scale = 1 + (f.scale - 1) * much
+      return {
+        ...p,
+        x: p.x + f.x * much, y: p.y + f.y * much, w: p.w * scale, h: p.h * scale,
+        tiltX: p.tiltX + f.tiltX * much * p.fill, tiltY: p.tiltY + f.tiltY * much * p.fill,
+        opacity: p.opacity + (1 - p.opacity) * close * 0.8,
+      }
     }
 
     const pictureOf = (c: WallCell, turn: number, v: number, now: number, tileFrames: Frame[]): Picture | null => {
@@ -188,6 +222,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     let lastBuild = NaN
     let moving = true
     let wasTrailing = false
+    let lastAt = 0
     const start = performance.now()
     const render = () => {
       const { wall: cells, size: s } = live.current
@@ -204,7 +239,10 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       const now = performance.now()
       cursor.update(now)
       const b = build.get()
-      if (v === lastV && b === lastBuild && !live.current.dirty && !moving && !trail.count && !wasTrailing) return
+      const floats = restless(v) > 0
+      if (floats) follow(cells, s.w, s.h, Math.min(0.05, (now - lastAt) / 1000))
+      lastAt = now
+      if (!floats && v === lastV && b === lastBuild && !live.current.dirty && !moving && !trail.count && !wasTrailing) return
       lastV = v
       lastBuild = b
       live.current.dirty = false
@@ -212,7 +250,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       scene.resize(s.w, s.h, Math.min(window.devicePixelRatio || 1, 2))
       canvasTop = canvas.getBoundingClientRect().top
       const frames = v > 0.1 && (b < 1 || v < BUILD.AT) ? framesNow() : []
-      const pictures = cells.flatMap((c, i) => (c.isProfile ? photosOf(c, v, now) : pictureOf(c, i, v, now, frames) ?? []))
+      const pictures = cells.flatMap((c, i) => (c.isProfile ? photosOf(c, v, now) : [pictureOf(c, i, v, now, frames) ?? []].flat()).map((p) => (floats ? afloat(p, c, v, now) : p)))
       moving = loaded.size < new Set(images).size || pictures.some((p) => p.fill < 1 && !(p.route.kind === 'frames' && p.form <= 0))
       // The page bends once it has finished building.
       const bent = page.update(live.current.keepPhoto && b >= 1 && leave.get() <= 0 ? trail : STILL, canvasTop)
@@ -226,6 +264,8 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       offLeave()
       cancelFrame(render)
       cursor.dispose()
+      window.removeEventListener('pointermove', onMouse)
+      document.documentElement.removeEventListener('pointerleave', offMouse)
       canvas.removeEventListener('webglcontextlost', onLost)
       page.dispose()
       scene.dispose()
