@@ -11,7 +11,7 @@ import ProximityGlow from './about/ProximityGlow'
 import WorkPreview from './projects/WorkPreview'
 import { rippleWork } from './projects/rippleWork'
 import { arrivalOf, lineSolid, linesFor, typeFormed } from './projects/arrival'
-import { departureOf, lineLeft, typeLeft } from './gallery/departure'
+import { departureOf, galleryScreens, lineLeft, typeLeft } from './gallery/departure'
 import { workSignal } from './gradient/workSignal'
 import { ditherTo } from './style/ditherMask'
 import { works, GROUPS, MORE_WORK, type Group } from '../data/projectsData'
@@ -51,6 +51,29 @@ export default function Projects() {
   useEffect(() => () => stopHold.current(), [])
 
   const section = useRef<HTMLElement | null>(null)
+
+  // Folding makes the page shorter. At the end of the list that would pull the Gallery up
+  // under it, and the page would glide on there (useRestSnap): the end stays where it was.
+  const end = useRef({ k: -1, height: 0 }) // how far in the Gallery was when the list last had this height
+  /** px the page can go down without letting more of the Gallery in. */
+  const roomLeft = useCallback(() => {
+    const box = document.getElementById('gallery')?.getBoundingClientRect()
+    if (!box || end.current.k > 0.1) return Infinity
+    return ((Math.max(0, end.current.k) - departureOf(box, phone)) * box.height) / galleryScreens(phone)
+  }, [phone])
+  const goTo = useCallback((y: number) => {
+    if (lenisRef?.current) lenisRef.current.scrollTo(y, { immediate: true, force: true })
+    else window.scrollTo(0, y)
+  }, [lenisRef])
+  useEffect(() => {
+    const note = () => {
+      const box = document.getElementById('gallery')?.getBoundingClientRect()
+      if (box && section.current!.offsetHeight === end.current.height) end.current.k = departureOf(box, phone)
+    }
+    window.addEventListener('scroll', note, { passive: true })
+    return () => window.removeEventListener('scroll', note)
+  }, [phone])
+
   useEffect(() => {
     const about = document.getElementById('about')
     const rules = [...section.current!.querySelectorAll<HTMLElement>('[data-rule]')]
@@ -154,10 +177,15 @@ export default function Projects() {
   // Where it holds still while the Gallery comes up over it: by its lower edge.
   useEffect(() => {
     const el = section.current!
-    const ro = new ResizeObserver(() => { el.style.top = `calc(100vh - ${el.offsetHeight}px)` })
+    const ro = new ResizeObserver(() => {
+      el.style.top = `calc(100vh - ${el.offsetHeight}px)`
+      const room = roomLeft()
+      if (end.current.height && room < -0.5) goTo(window.scrollY + room)
+      end.current.height = el.offsetHeight
+    })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [roomLeft, goTo])
 
   // The page's ripple runs through the type and the lines too.
   const bent = useRef<HTMLCanvasElement | null>(null)
@@ -183,12 +211,8 @@ export default function Projects() {
     let raf = 0
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / (still ? 1 : FOLD_S * 1000 + 60))
-      const off = row.getBoundingClientRect().top - (from + (to - from) * (1 - (1 - t) ** 3))
-      if (Math.abs(off) > 0.5) {
-        const y = window.scrollY + off
-        if (lenisRef?.current) lenisRef.current.scrollTo(y, { immediate: true, force: true })
-        else window.scrollTo(0, y)
-      }
+      const off = Math.min(roomLeft(), row.getBoundingClientRect().top - (from + (to - from) * (1 - (1 - t) ** 3)))
+      if (Math.abs(off) > 0.5) goTo(window.scrollY + off)
       if (t < 1) raf = requestAnimationFrame(step)
       else stopHold.current()
     }
@@ -202,7 +226,7 @@ export default function Projects() {
     window.addEventListener('wheel', stop, { passive: true })
     window.addEventListener('touchmove', stop, { passive: true })
     stopHold.current = stop
-  }, [lenisRef, still])
+  }, [goTo, roomLeft, still])
 
   return (
     <div id="projects" className="projects-box">
