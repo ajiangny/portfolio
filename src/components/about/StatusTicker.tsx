@@ -7,12 +7,13 @@
  */
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from 'framer-motion'
-import { STATUS_ITEMS } from '../../data/aboutData'
+import { STATUS_ITEMS, TAGLINE } from '../../data/aboutData'
 import { createDitherLine } from './ditherLine'
 
 const ROTATE_MS = 4000
 
-export default function StatusTicker() {
+/** `greets`: with the tagline over it, as the photo's caption (upright phones). */
+export default function StatusTicker({ greets }: { greets: boolean }) {
   const still = !!useReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const pausedRef = useRef(false)
@@ -44,6 +45,7 @@ export default function StatusTicker() {
       onMouseEnter={() => { pausedRef.current = true }}
       onMouseLeave={() => { pausedRef.current = false }}
     >
+      {greets && <p className="ab-tagline-text status-greeting" data-glow>{TAGLINE}</p>}
       <p className="status-label">
         STATUS:<span className="sr-only"> {STATUS_ITEMS.map((s) => s.value).join('. ')}.</span>
       </p>

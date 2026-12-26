@@ -13,8 +13,8 @@ import { PHOTO, through } from './wallLayout'
 
 const CRISP = 1.1 // how far each dot is pushed from the average round it: a face reads better in 1 bit
 
-/** How bright `img` is at each of `w` × `h` dots, cropped as in the tile (cover, from the top). */
-function lightOf(img: HTMLImageElement, w: number, h: number) {
+/** How bright `img` is at each of `w` × `h` dots, cropped as in the tile (cover, `focus` of the way down). */
+function lightOf(img: HTMLImageElement, w: number, h: number, focus: number) {
   const canvas = document.createElement('canvas')
   const pen = canvas.getContext('2d', { willReadFrequently: true })
   if (!pen || !img.naturalWidth) return null
@@ -23,7 +23,7 @@ function lightOf(img: HTMLImageElement, w: number, h: number) {
     canvas.width = Math.ceil(w * scale)
     canvas.height = Math.ceil(h * scale)
     pen.imageSmoothingQuality = 'high'
-    pen.drawImage(img, ((w - img.naturalWidth * k) / 2) * scale, 0, img.naturalWidth * k * scale, img.naturalHeight * k * scale)
+    pen.drawImage(img, ((w - img.naturalWidth * k) / 2) * scale, (h - img.naturalHeight * k) * focus * scale, img.naturalWidth * k * scale, img.naturalHeight * k * scale)
     const { data, width, height } = pen.getImageData(0, 0, canvas.width, canvas.height)
     const v = Float32Array.from({ length: width * height }, (_, i) => ((data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) / 255) ** 0.8)
     // Between its pixels, too
@@ -56,9 +56,11 @@ interface Props {
   src: string
   progress: MotionValue<number>
   tileRef: RefObject<HTMLDivElement | null>
+  /** PHOTO_FOCUS in wallLayout.ts. */
+  focus: number
 }
 
-export default function PhotoDither({ ref: wiperRef, src, progress, tileRef }: Props) {
+export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, focus }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null)
   const still = !!useReducedMotion()
   const byBall = useRef<Wiper['wipe']>(() => {})
@@ -70,7 +72,7 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef }: P
     const tile = tileRef.current
     if (!canvas || !tile) return
     const img = new Image()
-    const dither = createPhotoDither(canvas, still, (w, h) => lightOf(img, w, h))
+    const dither = createPhotoDither(canvas, still, (w, h) => lightOf(img, w, h, focus))
     let at: { x: number; y: number } | null = null // where it is pushing
     let raf = 0
     let last = 0
@@ -123,7 +125,7 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef }: P
     window.addEventListener('scroll', lift, on)
     document.documentElement.addEventListener('pointerleave', lift, on)
     return () => { cancelAnimationFrame(raf); ro.disconnect(); off.abort(); byBall.current = () => {} }
-  }, [src, progress, tileRef, still])
+  }, [src, progress, tileRef, focus, still])
 
   return <motion.canvas ref={ref} className="photo-dither" aria-hidden="true" style={{ opacity }} />
 }

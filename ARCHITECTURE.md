@@ -422,7 +422,10 @@ playlist harvest reads an undocumented embed payload and degrades gracefully.
 - Sections are built on `100vh`, the screen without the browser's bars. Work out distances from an element's own height
   or `screenHeight()` (`style/screen.ts`), never `innerHeight`, which changes as the bars come and go. What has to be
   seen at once stands in `100svh` (the Hero's name) or `100dvh` (the Gallery's and Contact's stages).
-- About's tiles go up over `PAN` (`about/wallLayout.ts`), at a bit over half the speed of the finger.
+- About's tiles go up over `PAN` (`about/wallLayout.ts`), near the speed of the finger.
+- Upright (`UPRIGHT`), About is one column in reading order: photo with greeting and status, bio, links, bonsai, tech,
+  music, clock. The bio has no scroll of its own, the logos are a row to swipe, and the clock's calendar folds away. The
+  tiles are put in that order in the page too, so focus and screen readers follow it.
 - `html[data-dark]` (SiteHeader) gives the page the section's ground, which Safari's bars take their colour from. It also
   takes it from sticky boxes at the lower edge, so a stage that is waiting has to be `visibility: hidden`.
 - `useKeepPlace` keeps the section when the phone is turned.

@@ -7,6 +7,8 @@
  * it has one (holidays.ts), which the dogs may remark on; pointing at the weather
  * puts it in words there. The weather is that day's while one is pointed at
  * (/api/weather-month), with its average temperature.
+ *
+ * `folds` (upright phones): a slim strip, and pressing it unfolds the calendar.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from 'framer-motion'
@@ -23,7 +25,8 @@ const WAVE_MS = 55   // a click's ripple, per cell
 const DWELL_MS = 350 // on a holiday, before the dogs notice
 const TOUCH_MS = 3000
 
-export default function ClockTile() {
+export default function ClockTile({ folds }: { folds: boolean }) {
+  const [unfolded, setUnfolded] = useState(false)
   const still = !!useReducedMotion()
   const [now, setNow] = useState(() => new Date())
   const [weather, setWeather] = useState<Weather | null>(null)
@@ -115,7 +118,7 @@ export default function ClockTile() {
   }
 
   return (
-    <div className="ab-tile ab-tile-hover clock" data-now={date.split(',')[0]}>
+    <div className="ab-tile ab-tile-hover clock" data-now={date.split(',')[0]} data-folds={folds || undefined} data-unfolded={(folds && unfolded) || undefined}>
       <p className="sr-only">
         {`${ny.hour}:${ny.minute} ${ny.half}, ${date}${today ? `, ${today.name}` : ''}`}
       </p>
@@ -134,22 +137,29 @@ export default function ClockTile() {
           {outside && <span>{outside.f}°F</span>}
         </p>
       </div>
-      <div className="clock-month" aria-hidden="true" onPointerLeave={(e) => { if (e.pointerType === 'mouse') point(-1) }}>
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i} className="clock-weekday" data-on={(over >= 0 && over % 7 === i) || undefined}>{d}</span>)}
-        {cells.map((d, i) => (
-          <span
-            key={`d${i}`}
-            data-when={!d ? undefined : d < ny.day ? 'past' : d === ny.day ? 'today' : 'ahead'}
-            data-holiday={occasion(d) ? '' : undefined}
-            data-wave={wave.turn && !still ? wave.turn % 2 : undefined}
-            data-cursor-pill={d ? 'outline' : undefined}
-            style={{ '--near': over < 0 ? 0 : Math.max(0, 1 - far(i, over) / GLOW), '--wave': `${Math.round(far(i, wave.from) * WAVE_MS)}ms` } as CSSProperties}
-            onPointerEnter={(e) => { if (e.pointerType === 'mouse') point(d ? i : -1) }}
-            onClick={(e) => { if (d) press(i, (e.nativeEvent as PointerEvent).pointerType === 'touch') }}
-          >
-            <i>{d || ''}</i>
-          </span>
-        ))}
+      {folds && (
+        <button type="button" className="clock-open" data-sfx aria-expanded={unfolded} aria-label="Calendar" onClick={() => { setUnfolded(!unfolded); point(-1) }}>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 4 6 8.5 10.5 4" /></svg>
+        </button>
+      )}
+      <div className="clock-fold" inert={(folds && !unfolded) || undefined}>
+        <div className="clock-month" aria-hidden="true" onPointerLeave={(e) => { if (e.pointerType === 'mouse') point(-1) }}>
+          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i} className="clock-weekday" data-on={(over >= 0 && over % 7 === i) || undefined}>{d}</span>)}
+          {cells.map((d, i) => (
+            <span
+              key={`d${i}`}
+              data-when={!d ? undefined : d < ny.day ? 'past' : d === ny.day ? 'today' : 'ahead'}
+              data-holiday={occasion(d) ? '' : undefined}
+              data-wave={wave.turn && !still ? wave.turn % 2 : undefined}
+              data-cursor-pill={d ? 'outline' : undefined}
+              style={{ '--near': over < 0 ? 0 : Math.max(0, 1 - far(i, over) / GLOW), '--wave': `${Math.round(far(i, wave.from) * WAVE_MS)}ms` } as CSSProperties}
+              onPointerEnter={(e) => { if (e.pointerType === 'mouse') point(d ? i : -1) }}
+              onClick={(e) => { if (d) press(i, (e.nativeEvent as PointerEvent).pointerType === 'touch') }}
+            >
+              <i>{d || ''}</i>
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   )

@@ -26,7 +26,8 @@ const isYears = (v: unknown): v is ContributionYear[] =>
 /** How densely a month's cell is inked, 0..4. */
 const inkOf = (n: number) => [1, 10, 50, 200].filter((from) => n >= from).length
 
-export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
+/** `greets`: the tagline stands here (on upright phones it is under the photo). */
+export default function BonsaiTile({ build, greets }: { build: MotionValue<number>; greets: boolean }) {
   const still = !!useReducedMotion()
   const [years, setYears] = useState(SNAPSHOT)
   const [picked, setPicked] = useState<number | null>(null)
@@ -126,7 +127,7 @@ export default function BonsaiTile({ build }: { build: MotionValue<number> }) {
     <div className="ab-tile ab-tile-hover bonsai" data-now={`${year} ${total}`}>
       <div className="bonsai-head">
         <div>
-          <p className="ab-tagline-text bonsai-tagline" data-glow>{TAGLINE}</p>
+          {greets && <p className="ab-tagline-text bonsai-tagline" data-glow>{TAGLINE}</p>}
           <p className="sr-only">
             {total.toLocaleString('en-US')} GitHub contributions in {year}: bonsai level {levelOf(total)} of {LEVEL_FROM.length}.
           </p>

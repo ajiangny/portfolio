@@ -9,6 +9,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 
 /** Phones, on their side too: the layout to swipe through. */
 export const PHONE = '(max-width: 767px), (max-height: 500px)'
+/** A phone held upright: About is one column. */
+export const UPRIGHT = '(max-width: 767px) and (min-height: 501px)'
 
 export default function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(

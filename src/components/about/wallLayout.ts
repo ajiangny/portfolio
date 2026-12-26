@@ -41,6 +41,8 @@ export const PHOTO = {
   FILL: [0.32, 0.39],
   TILE: [0.26, 0.32], // the tile's ink ground, for the grains to land on
 } as const
+/** How far down the photo its tile looks, 0..1: a wide tile would show mostly sky. */
+export const PHOTO_FOCUS = { GRID: 0, COLUMN: 0.72 }
 // Then the other tiles fill in by themselves, on a clock instead of the scroll:
 // the moment that says you have arrived.
 export const BUILD = {
@@ -54,9 +56,9 @@ export const BUILD = {
 
 // The dogs come apart a little before the page starts to turn into Projects (ABOUT_END,
 // projects/arrival.ts); on phones only once the tiles have finished panning.
-export const DOGS_OUT = { DESKTOP: 0.5, MOBILE: 0.695 }
-/** Phones: the tiles are taller than the screen and go up over this stretch, at a bit over half the speed of the finger. */
-export const PAN = [0.47, 0.69] as const
+export const DOGS_OUT = { DESKTOP: 0.5, MOBILE: 0.735 }
+/** Phones: the tiles are taller than the screen and go up over this stretch, near the speed of the finger. */
+export const PAN = [0.47, 0.73] as const
 
 /** 0..1 through one of the steps above. */
 export const through = (v: number, [from, to]: readonly [number, number]) => Math.max(0, Math.min(1, (v - from) / (to - from)))

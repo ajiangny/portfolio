@@ -86,3 +86,20 @@ export default function TechTile({ shown }: { shown: boolean }) {
     </div>
   )
 }
+
+/** Upright phones: every logo with its name, in a row to swipe. */
+export function TechRow({ shown }: { shown: boolean }) {
+  const [lit, setLit] = useState<LogoId | null>(null)
+  return (
+    <div className="ab-tile ab-tile-hover tech tech-row" data-now={lit ? LOGOS[lit].label : ''}>
+      <div className="tech-strip" role="group" aria-label="Tech stack">
+        {TECH_STACK.map((id) => (
+          <button key={id} type="button" data-sfx data-pulse aria-pressed={lit === id} onClick={() => setLit((was) => (was === id ? null : id))}>
+            <span className="tech-cell"><LogoIcon id={shown ? id : null} lit={lit === id} /></span>
+            <span className="tech-name">{LOGOS[id].label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

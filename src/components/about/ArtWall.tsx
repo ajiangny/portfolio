@@ -50,10 +50,12 @@ interface Props {
   tileRef: RefObject<HTMLDivElement | null>
   /** Keep drawing the photo once it has formed there. */
   keepPhoto: boolean
+  /** PHOTO_FOCUS in wallLayout.ts. */
+  photoFocus: number
   onUnavailable: () => void
 }
 
-export default function ArtWall({ images, cols, profileIndex, raw, build, leave, tileRef, keepPhoto, onUnavailable }: Props) {
+export default function ArtWall({ images, cols, profileIndex, raw, build, leave, tileRef, keepPhoto, photoFocus, onUnavailable }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
 
@@ -73,8 +75,8 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
   }, [images, cols, profileIndex, size])
 
   // The loop reads the latest layout without tearing the GL scene down.
-  const live = useRef({ wall, keepPhoto, size, dirty: true })
-  useEffect(() => { live.current = { wall, keepPhoto, size, dirty: true } }, [wall, keepPhoto, size])
+  const live = useRef({ wall, keepPhoto, photoFocus, size, dirty: true })
+  useEffect(() => { live.current = { wall, keepPhoto, photoFocus, size, dirty: true } }, [wall, keepPhoto, photoFocus, size])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -152,7 +154,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     const photosOf = (c: WallCell, v: number, now: number): Picture[] => {
       const tex = loaded.get(c.src)
       if (!tex) return []
-      const look = { texture: tex.texture, ratio: tex.ratio, focus: [0.5, 0] as [number, number], tiltX: 0, tiltY: 0, opacity: 1 }
+      const look = { texture: tex.texture, ratio: tex.ratio, focus: [0.5, live.current.photoFocus] as [number, number], tiltX: 0, tiltY: 0, opacity: 1 }
       const arrived = clamp01((now - tex.at) / (LOAD_S * 1000))
       const onWall = { x: c.x, y: c.y, w: c.w, h: c.h }
       const broken = through(v, PHOTO.BREAK)

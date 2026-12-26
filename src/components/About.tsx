@@ -36,7 +36,7 @@
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, useReducedMotion } from 'framer-motion'
 import { useLenisContext } from '../context/LenisContext'
-import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
+import useMediaQuery, { PHONE, UPRIGHT } from '../hooks/useMediaQuery'
 import {
   GRID_IMAGES, GRID_COLS, GRID_PROFILE_INDEX,
   GRID_IMAGES_MOBILE, GRID_COLS_MOBILE, GRID_PROFILE_INDEX_MOBILE,
@@ -44,7 +44,7 @@ import {
 import ArtWall from './about/ArtWall'
 import GridMontage from './about/GridMontage'
 import AboutBento from './about/AboutBento'
-import { BUILD, DOGS_OUT } from './about/wallLayout'
+import { BUILD, DOGS_OUT, PHOTO_FOCUS } from './about/wallLayout'
 import Handoff from './projects/Handoff'
 import { ALL_BROKEN, CATCH, UNIT, aboutEnd, aboutScreens } from './projects/arrival'
 import useCatch from '../hooks/useCatch'
@@ -73,6 +73,7 @@ export default function About() {
   // The same, but running below 0 while the Hero is still scrolling away.
   const raw = useMotionValue(-1)
   const isMobile = useMediaQuery(PHONE)
+  const upright = useMediaQuery(UPRIGHT)
   const end = aboutEnd(isMobile)
   const screens = aboutScreens(isMobile)
   // 0..1 as the page turns into Projects.
@@ -178,6 +179,7 @@ export default function About() {
               leave={leave}
               tileRef={profileTileRef}
               keepPhoto={!isMobile}
+              photoFocus={upright ? PHOTO_FOCUS.COLUMN : PHOTO_FOCUS.GRID}
               onUnavailable={onWallUnavailable}
             />
           ) : (

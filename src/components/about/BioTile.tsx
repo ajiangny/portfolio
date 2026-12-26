@@ -10,13 +10,16 @@
  * As the edge nears the bottom the text glides up under it, and once all is
  * written it glides back to the first line. Any scrolling, touch or key in the
  * tile ends the gliding for good.
+ *
+ * `open` (upright phones): the tile is as tall as its text, which has no scroll of
+ * its own, and is written once it comes into view, faster, as nobody waits for it.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { bayer, BONE, DOT } from '../style/dither'
 import { piecesOf, readMarks } from './bioMarks'
 
-const SPEED = 460        // px of line a second
+const SPEED = { BOX: 460, OPEN: 1000 } // px of line a second
 const EDGE = 90          // px over which letters form
 const SPLIT = 3          // px red and cyan part by, at the start of the edge
 const FULL = 0.72        // opacity of written text
@@ -53,12 +56,21 @@ function readLines(box: HTMLElement, paras: HTMLElement[]): Line[] {
   return lines
 }
 
-export default function BioTile({ paragraphs: source, active }: { paragraphs: string[]; active: boolean }) {
+export default function BioTile({ paragraphs: source, active, open }: { paragraphs: string[]; active: boolean; open: boolean }) {
   const marked = useMemo(() => source.map(readMarks), [source])
   const paragraphs = useMemo(() => marked.map((m) => m.text), [marked])
   const still = !!useReducedMotion()
   const boxRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [seen, setSeen] = useState(false)
+  const writes = active && (seen || !open)
+
+  useEffect(() => {
+    if (!open || !active) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect() } }, { rootMargin: '0px 0px -15% 0px' })
+    io.observe(boxRef.current!)
+    return () => io.disconnect()
+  }, [open, active])
 
   // Soften the top or bottom edge when there is more text past it.
   useEffect(() => {
@@ -79,7 +91,7 @@ export default function BioTile({ paragraphs: source, active }: { paragraphs: st
     const box = boxRef.current
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d', { willReadFrequently: true })
-    if (!box || !canvas || !ctx || still || !active) return
+    if (!box || !canvas || !ctx || still || !writes) return
     const paras = [...box.querySelectorAll<HTMLElement>('p')]
 
     let raf = 0
@@ -198,15 +210,15 @@ export default function BioTile({ paragraphs: source, active }: { paragraphs: st
       last = now
       const line = lines[at]
       if (line) {
-        along += SPEED * dt
+        along += (open ? SPEED.OPEN : SPEED.BOX) * dt
         draw()
         // A line of room is kept under the one being written.
-        if (!hands) glide(line.y + line.h * 2.6 - box.clientHeight, dt, 5)
+        if (!hands && !open) glide(line.y + line.h * 2.6 - box.clientHeight, dt, 5)
         if (along >= line.w + EDGE) { at++; along = 0; setLine() }
         return
       }
       if (!doneAt) doneAt = now
-      if (hands || (now - doneAt > REST_MS && glide(0, dt, 2.6))) cancelAnimationFrame(raf)
+      if (hands || open || (now - doneAt > REST_MS && glide(0, dt, 2.6))) cancelAnimationFrame(raf)
     }
 
     const start = () => {
@@ -255,11 +267,11 @@ export default function BioTile({ paragraphs: source, active }: { paragraphs: st
       canvas.style.visibility = 'hidden'
       paras.forEach((para, p) => { para.textContent = paragraphs[p] })
     }
-  }, [active, still, paragraphs, marked])
+  }, [writes, open, still, paragraphs, marked])
 
   return (
-    <div className="ab-tile ab-tile-hover bio">
-      <div ref={boxRef} data-lenis-prevent className="bio-text" tabIndex={0} role="region" aria-label="About Andrew">
+    <div className="ab-tile ab-tile-hover bio" data-open={open || undefined}>
+      <div ref={boxRef} data-lenis-prevent={open ? undefined : true} className="bio-text" tabIndex={open ? undefined : 0} role="region" aria-label="About Andrew">
         {marked.map((m) => (
           <p key={`${still}${m.text}`} style={{ color: ink(still ? FULL : GHOST) }}>
             {still ? piecesOf(m).map((x) => (x.marked ? <mark key={x.from} data-cursor-pill="word">{x.text}</mark> : x.text)) : m.text}
