@@ -100,7 +100,7 @@ export function openedAt(ratio: number, natural: number, view: { w: number; h: n
   return { x: (view.w - h * ratio) / 2, y: top + (view.h - top - foot - h) / 2, w: h * ratio, h }
 }
 
-// While it is dragged the wall lies round a ball the size of the screen (orb() in
+// Dragged or left alone, the wall lies round a ball the size of the screen (orb() in
 // about/wallScene.ts): `r` 0 at the middle .. 1 in the corners, `amount` 0 flat .. 1.
 export const ORB = 0.85 // radians from its middle to a corner
 const orbed = (r: number, amount: number) => r + (Math.sin(Math.min(r * ORB, Math.PI / 2)) / Math.sin(ORB) - r) * amount
@@ -119,4 +119,21 @@ export function flatAt(p: Vec, amount: number, view: { w: number; h: number }): 
   }
   const k = lo / seen
   return { x: view.w / 2 + q.x * k, y: view.h / 2 + q.y * k }
+}
+
+/** A print's box as it is seen on the curved wall: round its corners and the middles of its sides. */
+export function boxOn(p: { x: number; y: number; w: number; h: number }, amount: number, view: { w: number; h: number }) {
+  if (!amount) return { x: p.x, y: p.y, w: p.w, h: p.h }
+  const size = Math.hypot(view.w, view.h) / 2
+  const xs: number[] = []
+  const ys: number[] = []
+  for (const i of [0, 0.5, 1]) for (const j of [0, 0.5, 1]) {
+    const q = { x: p.x + p.w * i - view.w / 2, y: p.y + p.h * j - view.h / 2 }
+    const r = Math.hypot(q.x, q.y) / size
+    const k = r < 1e-4 ? 1 : orbed(r, amount) / r
+    xs.push(view.w / 2 + q.x * k)
+    ys.push(view.h / 2 + q.y * k)
+  }
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
 }

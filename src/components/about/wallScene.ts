@@ -181,6 +181,7 @@ uniform vec3 uShadow;   // y offset, blur, alpha
 uniform float uDots;    // 1: the picture is dither dots itself, and they stay on its grid
 uniform float uCoarse;  // 1: breaks into dither where it bends hardest
 uniform float uEdge;    // how dark the hairline round the print is
+uniform float uDim;     // 0 as it is .. 1 black
 in vec2 vLocal;
 out vec4 o;
 
@@ -221,11 +222,12 @@ void main() {
   vec2 e = uSize * 0.5 - abs(l);
   col *= 1.0 - (1.0 - step(1.0, min(e.x, e.y))) * g.a * uEdge;
 
-  // The picture fills in cell by cell, in its own grid.
   // Round the ball, it darkens towards the rim.
   float rim = length(at - uRes * 0.5) / (length(uRes) * 0.5);
   col *= 1.0 - uOrb * 0.28 * smoothstep(0.35, 1.05, rim);
+  col *= 1.0 - uDim;
 
+  // The picture fills in cell by cell, in its own grid.
   vec2 own = floor((l + uSize * 0.5) / uCell);
   float on = step(mix(bayer8(own), hash(own), 0.6) + 0.001, uFill);
   col *= on; a *= on;
@@ -297,6 +299,8 @@ export interface Picture {
   onPage?: 'whole' | 'dots'
   /** On a light page: its grains are ink, and so is the line round it. */
   ink?: boolean
+  /** How much darker it is, 0..1. It stays solid. */
+  dim?: number
 }
 
 /** `orb`: 0 flat .. 1 everything lies round a ball. Outlines stay flat: leave them out. */
@@ -449,6 +453,7 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           gl.uniform1f(pics.at('uDots'), p.onPage === 'dots' ? 1 : 0)
           gl.uniform1f(pics.at('uCoarse'), p.onPage ? 0 : 1)
           gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : p.ink ? 0.92 : 0.25)
+          gl.uniform1f(pics.at('uDim'), p.dim ?? 0)
           const mesh = trail.orb ? MESH : 1
           gl.uniform1i(pics.at('uMesh'), mesh)
           gl.drawArrays(gl.TRIANGLES, 0, mesh * mesh * 6)

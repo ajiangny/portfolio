@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { artworks } from '../src/data/galleryData.ts'
-import { flatAt, glide, ORB, makeWall, openedAt, placesOf, ROWS, startOf, towards } from '../src/components/gallery/wallGrid.ts'
+import { boxOn, flatAt, glide, ORB, makeWall, openedAt, placesOf, ROWS, startOf, towards } from '../src/components/gallery/wallGrid.ts'
 
 const ratio = (id) => { const a = artworks.find((x) => x.id === id); return a.w / a.h }
 const VIEWS = [[768, 1024], [1024, 768], [1200, 700], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [5120, 1440]].map(([w, h]) => ({ w, h }))
@@ -78,5 +78,16 @@ test('on a phone on its side an opened print has nearly the whole height', () =>
     const b = openedAt(a.w / a.h, a.h, view)
     assert.ok(b.x >= 60 && b.y >= 12 && b.y + b.h <= view.h - 47)
     if (a.w < a.h) assert.ok(b.h > view.h * 0.8)
+  }
+})
+
+test('a button lies where its print is seen on the curved wall', () => {
+  const view = { w: 1440, h: 900 }
+  const p = { x: 200, y: 484, w: 300, h: 360 }
+  assert.deepEqual(boxOn(p, 0, view), p)
+  const b = boxOn(p, 1, view)
+  for (const [i, j] of [[0.02, 0.5], [0.98, 0.5], [0.5, 0.02], [0.5, 0.98], [0.5, 0.5]]) { // what is seen just inside it is the print
+    const f = flatAt({ x: b.x + b.w * i, y: b.y + b.h * j }, 1, view)
+    assert.ok(f.x > p.x - 12 && f.x < p.x + p.w + 12 && f.y > p.y - 12 && f.y < p.y + p.h + 12)
   }
 })

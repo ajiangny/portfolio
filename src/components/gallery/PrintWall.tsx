@@ -5,8 +5,9 @@
  * prints are drawn on one canvas with the About wall's scene, so they bend and split
  * along the cursor's path; buttons lie over them for the mouse, keys and screen
  * readers. The page's wheel still scrolls the page; a sideways swipe moves the wall.
- * Until it is touched the wall drifts, very slowly. Without WebGL2 the buttons
- * hold plain images instead.
+ * Left alone, the wall lies round a ball that keeps turning, very slowly, the way it
+ * was last thrown. The print under the mouse comes a little nearer, bent as the wall
+ * is, and the others step back into the dark. Without WebGL2 the buttons hold plain images instead.
  */
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { frame, cancelFrame, useReducedMotion } from 'framer-motion'
@@ -15,13 +16,18 @@ import { createCursorTrail } from '../style/cursorTrail'
 import { artworks } from '../../data/galleryData'
 import { departureOf, exitOf, fillAt, formAt, outlineAt } from './departure'
 import { printLeft } from '../contact/arrival'
-import { capped, farOf, flatAt, glide, makeWall, openedAt, placesOf, startOf, towards, type Vec } from './wallGrid'
+import { boxOn, capped, farOf, flatAt, glide, makeWall, openedAt, placesOf, startOf, towards, type Place, type Vec } from './wallGrid'
 
-const DRIFT = 9          // px/s
+const DRIFT = 16         // px/s, as the ball turns by itself
+const DRIFT_S = 1        // it gets going, and stops, over this
+const SWAY = { BY: 0.4, S: 11 } // radians its way wanders to either side; S: how slowly
+const LOOK_S = 1.6       // after the mouse last moved on a print the ball turns on
 const DRAG_PX = 5        // moved further than this it is a drag, not a press
-const ORB_FAST = 900     // px/s at which a gliding wall is all the way round the ball
-const ORB_IN_S = 0.16
+const ORB_IN_S = 0.9
+const ORB_HELD_S = 0.16  // the same, once it is dragged
 const ORB_OUT_S = 0.3
+const NEAR = { BY: 9, IN_S: 0.09, OUT_S: 0.18, PRESSED: 0.35 } // the print pointed at: px it grows to each side (gaps are 20)
+const DIM = { BY: 0.25, S: 0.22 } // the others, while the mouse is looking
 const OPEN_S = 0.55
 const LOAD_S = 0.6       // a picture that arrives late still forms, over this
 const LINE = 0.3         // round the one that is up
@@ -79,9 +85,16 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     let was = pos // as last drawn
     let v: Vec = { x: 0, y: 0 }
     let going: { from: Vec; by: Vec; at: number } | null = null
-    let held: { id: number; x: number; y: number; start: Vec; to: Vec; moved: boolean; print: number | null; path: { x: number; y: number; t: number }[] } | null = null
+    let held: { id: number; x: number; y: number; start: Vec; grip: Vec; to: Vec; moved: boolean; print: number | null; path: { x: number; y: number; t: number }[] } | null = null
     let touched = false
-    let resting = false // the mouse is on a print
+    let looked = -1e9 // when the mouse last moved on a print
+    let mouse: Vec = { x: -1, y: -1 }
+    let over = false // the mouse is on the wall
+    const near = new Map<string, number>() // prints on their way to the mouse or back, 0..1
+    let dim = 0
+    let keyed = false // the keys are on a print: it stays put, and flat, until the mouse moves
+    let drift = 0 // px/s
+    let way = Math.PI // of the drift, radians
     let orb = 0 // how far the wall lies round the ball
     let dirty = true
 
@@ -111,7 +124,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     io.observe(section.current!)
 
     // ── The print that is open, or on its way ──
-    let up: { id: number; t: number; way: 1 | -1; from: { x: number; y: number; w: number; h: number }; done?: () => void; hidden: boolean } | null = null
+    let up: { id: number; t: number; way: 1 | -1; from: Place; done?: () => void; hidden: boolean } | null = null
     hands.current = {
       open(id, done) {
         if (!scene || !loaded.has(id)) return false
@@ -133,16 +146,23 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     }
 
     // ── Dragging ──
-    const stop = () => { v = { x: 0, y: 0 }; going = null }
+    const stop = () => { v = { x: 0, y: 0 }; going = null; drift = 0 }
     const touch = () => { if (!touched) { touched = true; link.current.onMoved() } }
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0 || link.current.busy) return
       stop()
+      keyed = false
       const print = (e.target as Element).closest<HTMLElement>('[data-print]')
-      held = { id: e.pointerId, x: e.clientX, y: e.clientY, start: pos, to: { x: e.clientX, y: e.clientY }, moved: false, print: print ? Number(print.dataset.id) : null, path: [] }
+      held = { id: e.pointerId, x: e.clientX, y: e.clientY, start: pos, grip: flatAt({ x: e.clientX, y: e.clientY }, orb, wall.view), to: { x: e.clientX, y: e.clientY }, moved: false, print: print ? Number(print.dataset.id) : null, path: [] }
     }
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') resting = !!(e.target as Element).closest?.('[data-print]')
+      // Prints that pass under a mouse that is still don't count.
+      if (e.pointerType === 'mouse' && (e.clientX !== mouse.x || e.clientY !== mouse.y)) {
+        mouse = { x: e.clientX, y: e.clientY }
+        keyed = false
+        over = true
+        looked = (e.target as Element).closest?.('[data-print]') ? performance.now() : -1e9
+      }
       if (!held || held.id !== e.pointerId) return
       const dx = e.clientX - held.x
       const dy = e.clientY - held.y
@@ -191,6 +211,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
       const id = (e.target as HTMLElement).dataset.id
       if (!id || !(e.target as Element).matches(':focus-visible')) return
       const by = towards(wall, pos, Number(id))
+      keyed = true
       v = { x: 0, y: 0 }
       touch()
       if (still) pos = { x: pos.x + by.x, y: pos.y + by.y }
@@ -205,7 +226,9 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     el.addEventListener('click', onClick)
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('focusin', onFocus)
-    const onLeave = () => { resting = false }
+    const onBlur = () => { keyed = false }
+    el.addEventListener('focusout', onBlur)
+    const onLeave = () => { looked = -1e9; over = false }
     el.addEventListener('pointerleave', onLeave)
 
     const ro = new ResizeObserver(() => {
@@ -221,6 +244,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     const cursor = createCursorTrail(() => (el.style.visibility === 'hidden' ? null : el.getBoundingClientRect().top))
     const trail: Trail = cursor.trail
     let lastK = NaN
+    let lastOrb = 0
     let last = performance.now()
     let settled = false
     const render = () => {
@@ -233,47 +257,73 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
       const on = k > 0 && exit < 1
       const seen = on ? 'visible' : 'hidden'
       if (el.style.visibility !== seen) { el.style.visibility = seen; dirty = true }
-      if (!on) { v = { x: 0, y: 0 }; return }
+      if (!on) { v = { x: 0, y: 0 }; drift = orb = dim = 0; near.clear(); return }
       const ready = k > 0.97 && exit < 0.3
       el.style.pointerEvents = ready ? 'auto' : 'none'
 
       // Where the wall is
+      const alone = !still && !up && !keyed && !link.current.busy && k > 0.995 && exit <= 0
+      const turns = alone && !held && !going && !v.x && !v.y && now - looked > LOOK_S * 1000
+      drift += ((turns ? DRIFT : 0) - drift) * (1 - Math.exp(-dt / DRIFT_S))
+      if (!turns && drift < 0.2) drift = 0
       if (going) {
         const t = Math.min(1, (now - going.at) / 450)
         const e = 1 - (1 - t) ** 3
         pos = { x: going.from.x + going.by.x * e, y: going.from.y + going.by.y * e }
         if (t === 1) going = null
       } else if (!held && (v.x || v.y)) {
+        way = Math.atan2(v.y, v.x)
         const g = glide(v, dt)
         v = g.v
         pos = { x: pos.x + g.by.x, y: pos.y + g.by.y }
-      } else if (!touched && !still && !held && !resting && !up && !link.current.busy && k > 0.995 && exit <= 0) pos = { x: pos.x - DRIFT * dt, y: pos.y }
-      const speed = dt ? Math.hypot(pos.x - was.x, pos.y - was.y) / dt : 0
-      const round = still || !scene ? 0 : held?.moved ? 1 : link.current.busy || speed < 40 ? 0 : clamp01(speed / ORB_FAST)
-      orb += (round - orb) * (1 - Math.exp(-dt / (round > orb ? ORB_IN_S : ORB_OUT_S)))
-      if (!round && orb < 0.004) orb = 0
+      } else if (!held && drift && !up && !link.current.busy) {
+        const to = way + SWAY.BY * Math.sin(now / 1000 / SWAY.S)
+        pos = { x: pos.x + Math.cos(to) * drift * dt, y: pos.y + Math.sin(to) * drift * dt }
+      }
+      const round = scene && (alone || held?.moved) ? 1 : 0
+      orb += (round - orb) * (1 - Math.exp(-dt / (!round ? ORB_OUT_S : held?.moved ? ORB_HELD_S : ORB_IN_S)))
+      if (Math.abs(round - orb) < 0.002) orb = round
       trail.orb = orb
       // What was picked up stays under the hand, however far it has curved.
       if (held?.moved) {
-        const a = flatAt(held, 0, wall.view)
         const b = flatAt(held.to, orb, wall.view)
-        pos = { x: held.start.x + b.x - a.x, y: held.start.y + b.y - a.y }
+        pos = { x: held.start.x + b.x - held.grip.x, y: held.start.y + b.y - held.grip.y }
       }
-      if (el.hasAttribute('data-round') !== orb > 0.03) el.toggleAttribute('data-round', orb > 0.03)
       cursor.update(now)
 
       if (up) {
         up.t = clamp01(up.t + (up.way * dt) / OPEN_S)
         if (up.way === 1 && up.t === 1 && up.done) { up.done(); up.done = undefined }
       }
+      const places = placesOf(wall, pos)
+      // Which print the mouse is on: asked of the curve itself, not of the buttons' boxes.
+      let easing = false
+      if (scene) {
+        const m = over && ready && !up && !keyed && !held?.moved && !link.current.busy ? flatAt(mouse, orb, wall.view) : null
+        const on = m && places.find((p) => p.seen && m.x >= p.x && m.x <= p.x + p.w && m.y >= p.y && m.y <= p.y + p.h)
+        const key = on ? `${on.id}-${on.copy}` : ''
+        if (key && !near.has(key)) near.set(key, 0)
+        for (const [id, n] of near) {
+          const to = id !== key ? 0 : held ? NEAR.PRESSED : 1
+          const next = n + (to - n) * (1 - Math.exp(-dt / (to > n ? NEAR.IN_S : NEAR.OUT_S)))
+          if (n !== to) easing = true
+          if (Math.abs(to - next) > 0.004) near.set(id, next)
+          else if (to) near.set(id, to)
+          else near.delete(id)
+        }
+        const to = on && now - looked < LOOK_S * 1000 ? 1 : 0
+        if (dim !== to) easing = true
+        dim += (to - dim) * (1 - Math.exp(-dt / DIM.S))
+        if (Math.abs(to - dim) < 0.004) dim = to
+      }
       const moved = pos !== was
       was = pos
-      if (!moved && !dirty && k === lastK && !up && !trail.count && !orb && settled && exit <= 0) return
-      const relaid = moved || dirty
+      if (!moved && !dirty && k === lastK && !up && !trail.count && orb === lastOrb && !easing && settled && exit <= 0) return
+      const relaid = moved || dirty || orb !== lastOrb
+      lastOrb = orb
       dirty = false
       lastK = k
 
-      const places = placesOf(wall, pos)
       if (relaid) {
         for (const [i, p] of places.entries()) {
           // The button keys can reach is always the one on screen.
@@ -284,7 +334,8 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
           if (b.style.display) continue
           b.style.width = `${p.w}px`
           b.style.height = `${p.h}px`
-          b.style.transform = `translate(${p.x}px, ${p.y}px)`
+          const on = boxOn(p, orb, wall.view)
+          b.style.transform = `translate(${on.x}px, ${on.y}px) scale(${on.w / p.w}, ${on.h / p.h})`
         }
       }
       if (!scene) {
@@ -296,12 +347,15 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
       const apart = up ? smooth(up.t) : 0 // the others, while one is up
       settled = loaded.size === artworks.length && (!up || up.hidden)
       const pictures: Picture[] = []
+      const nearest: Picture[] = [] // drawn over the rest
       const outlines: Outline[] = []
       const none = { y: 0, blur: 1, a: 0 }
       const look = { focus: [0.5, 0.5] as [number, number], tiltX: 0, tiltY: 0, opacity: 1, shadow: none }
       for (const p of places) {
         if (!p.seen) continue
-        const mine = up?.id === p.id && up.from.y === p.y
+        const mine = up?.id === p.id && up.from.copy === p.copy
+        const close = smooth(near.get(`${p.id}-${p.copy}`) ?? 0)
+        const grow = 1 + (2 * NEAR.BY * close) / Math.max(p.w, p.h)
         const far = farOf(p, wall.view)
         const at = { x: p.x + p.w / 2, y: p.y + p.h / 2 }
         const left = printLeft(exit, at.y / wall.view.h)
@@ -314,14 +368,18 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
         const form = Math.min(formAt(k, far), left.form, clamp01(late / 0.6), clamp01((1 - apart) / 0.6))
         const fill = Math.min(fillAt(k, far), left.fill, clamp01((late - 0.4) / 0.6), clamp01((1 - apart - 0.4) / 0.6))
         if (form <= 0) continue
-        pictures.push({ ...look, ...at, w: p.w, h: p.h, texture: tex.texture, ratio: ratioOf(p.id), form, fill, route: { kind: 'place', ...at, w: p.w * SMALL, h: p.h * SMALL } })
+        const one: Picture = { ...look, ...at, w: p.w * grow, h: p.h * grow, dim: DIM.BY * dim * (1 - close), texture: tex.texture, ratio: ratioOf(p.id), form, fill, route: { kind: 'place', ...at, w: p.w * SMALL, h: p.h * SMALL } }
+        if (close) nearest.push(one)
+        else pictures.push(one)
       }
+      pictures.push(...nearest)
       if (up && !up.hidden) {
         const a = up.from
         const b = openedAt(ratioOf(up.id), byId.get(up.id)!.h, wall.view)
         const t = smooth(up.t)
         const mix = (m: number, n: number) => m + (n - m) * t
-        const [w, h] = [mix(a.w, b.w), mix(a.h, b.h)]
+        const grow = 1 + (2 * NEAR.BY * smooth(near.get(`${a.id}-${a.copy}`) ?? 0)) / Math.max(a.w, a.h) // still going back
+        const [w, h] = [mix(a.w, b.w) * grow, mix(a.h, b.h) * grow]
         const at = { x: mix(a.x + a.w / 2, b.x + b.w / 2), y: mix(a.y + a.h / 2, b.y + b.h / 2) }
         pictures.push({ ...look, ...at, w, h, texture: loaded.get(up.id)!.texture, ratio: ratioOf(up.id), form: 1, fill: 1, route: { kind: 'ink' } })
         outlines.push({ ...at, w, h, alpha: LINE })
@@ -347,6 +405,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
       el.removeEventListener('click', onClick)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('focusin', onFocus)
+      el.removeEventListener('focusout', onBlur)
       el.removeEventListener('pointerleave', onLeave)
       scene?.dispose()
     }
@@ -363,7 +422,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
             type="button"
             data-print={`${id}-${copy}`}
             data-id={id}
-            data-cursor-pill="frame"
+            data-cursor-pill={images ? 'frame' : undefined}
             data-nav-tone={LIGHT.has(id) ? 'light' : 'dark'}
             aria-hidden={copy === 1 || undefined}
             tabIndex={copy === 1 ? -1 : undefined}

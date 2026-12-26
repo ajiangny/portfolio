@@ -254,8 +254,10 @@ Visitors see it as "Work"; the id and file names stay `projects`.
   (pure, tested) has the places, the glide and the orb; `pos` is how far the wall has
   moved. Drawn on one canvas with the About wall's scene (`about/wallScene.ts`) so the
   prints bend and split along the cursor's path (`style/cursorTrail.ts`); real buttons
-  lie over it. While it is dragged the whole wall lies round a ball (`ORB`, `orb()` in
-  `wallScene.ts`; `flatAt` keeps the print under the hand). Drifts until first touched.
+  lie over it. Dragged or left alone, the whole wall lies round a ball (`ORB`, `orb()` in
+  `wallScene.ts`; `flatAt` keeps the print under the hand, `boxOn` the buttons on the prints), which turns
+  slowly by itself. It waits while the mouse moves on a print, and lies flat for the keys.
+  The print under the mouse comes nearer (`NEAR`) and the others dim (`DIM`), in the drawing.
   The wheel scrolls the page; a sideways swipe moves the wall.
 - **Slider** (`gallery/Slider.tsx`, phones): native scroll-snap, plain images.
 - **Viewer** (`gallery/GalleryLightbox.tsx`): the wall flies the print to the middle while
