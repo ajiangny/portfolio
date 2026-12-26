@@ -8,8 +8,9 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { artworks } from '../../data/galleryData'
 import type { CampHandle } from './CampCanvas'
 import DotFlight, { type Flight } from '../projects/DotFlight'
+import { campInk } from './campNow'
 import { MAX_LINES } from '../projects/arrival'
-import { campFormed, contactAt, printStart, SWEEP } from './arrival'
+import { campFormed, contactAt, dayRise, printStart, SWEEP } from './arrival'
 
 const DOTS = { DESKTOP: 34000, PHONE: 9000 }
 const CELL = 64         // px of the atlas a print gets
@@ -66,7 +67,7 @@ export default function CampFall({ section, camp, phone }: Props) {
       lines: [],
       solid: Array.from({ length: MAX_LINES }, (_, i) => campFormed(k, i ? 1 : 0)), // at the ground, and at the top
       k,
-      light: 0,
+      light: dayRise(k) * campInk(),
       points,
       atlas: atlas.current,
       sweep: SWEEP,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { register } from 'node:module'
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { try { return await n(s, c) } catch (e) { if (s.startsWith('.')) return n(s + '.ts', c); throw e } }`))
 const a = await import('../src/components/contact/arrival.ts')
-const { campOf, groundOf } = await import('../src/components/contact/campLayout.ts')
+const { campOf, CREST, groundOf } = await import('../src/components/contact/campLayout.ts')
 
 test('nothing of Contact is there at the start, and all of it at the end', () => {
   for (const f of [a.fireLit, (k) => a.campFormed(k, 0), (k) => a.campFormed(k, 1), (k) => a.wordsFormed(k, 0), (k) => a.wordsFormed(k, 2)]) {
@@ -30,5 +30,16 @@ test('the camp fits every screen, with the fire clear of the tent', () => {
     for (const s of [...c.spots, c.fire]) assert.ok(s.y > -30 * c.scale, `${w}: ${s.art} ${s.y}`)
     const line = c.spots.filter((s) => s.art === 'line')
     assert.ok(line[0].x <= 0 && line.at(-1).x + line.at(-1).w >= c.w)
+  }
+})
+
+test('what is nearer stands lower and is drawn later, and all of it stands on the ground', () => {
+  for (const [w, h] of [[390, 844], [768, 1024], [1440, 900], [2560, 1440]]) {
+    const c = campOf({ w, h })
+    const stood = c.spots.filter((s) => s.art === 'tent' || s.art.startsWith('pine'))
+    stood.forEach((s, i) => {
+      assert.ok(s.foot > c.ground - (CREST - 6) * c.scale && s.foot <= c.ground, `${w}: ${s.art}`)
+      if (i) assert.ok(s.foot > stood[i - 1].foot, `${w}: ${s.art} before ${stood[i - 1].art}`)
+    })
   }
 })

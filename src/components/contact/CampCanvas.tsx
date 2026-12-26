@@ -2,7 +2,7 @@
  * CampCanvas.tsx — runs the camp (campScene.ts): the light, the sparks, the cursor
  *
  * Only draws while Contact is on screen. The cursor bends it and draws sparks from
- * the fire when it comes near. Reduced motion: one still picture. No WebGL2: a saved one.
+ * the fire when it comes near; at night it draws in the stars (stars.ts). Reduced motion: one still picture. No WebGL2: a saved one.
  */
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
 import { cancelFrame, frame, useReducedMotion } from 'framer-motion'
@@ -13,7 +13,8 @@ import { createCursorTrail } from '../style/cursorTrail'
 import { DOT } from '../style/dither'
 import { contactAt, fireLit } from './arrival'
 import { campOf } from './campLayout'
-import { createCampScene, inDots, type CampScene } from './campScene'
+import { campLook, campNow, keepNight } from './campNow'
+import { createCampScene, inDots, type Box, type CampScene } from './campScene'
 
 const NEAR = 110       // px from the fire at which the cursor stirs it
 const LEAN_S = 0.35
@@ -49,13 +50,17 @@ export default function CampCanvas({ ref, section, words }: Props) {
       moved.current ||= dogs.some((d, i) => d.x !== shades.current[i]?.x || d.solid !== shades.current[i]?.solid)
       shades.current = dogs
     },
-    flare: () => scene.current?.flare(70, 1), dots: () => dots.current, fire: () => light.current && { ...light.current, power: scene.current?.power() ?? 0.95 } }), [])
+    flare: () => scene.current?.flare(70, 1), dots: () => dots.current, fire: () => {
+      const { eve, day } = campLook()
+      return light.current ? { ...light.current, power: (scene.current?.power() ?? 0.95) * (0.3 + 0.7 * eve), day: day * (1 - 0.75 * eve) } : null
+    } }), [])
 
   useEffect(() => {
     if (plain) return
     const canvas = canvasRef.current!
     const made = createCampScene(canvas)
     if (!made) {
+      keepNight()
       const { light: at } = campOf({ w: document.documentElement.clientWidth, h: window.innerHeight })
       light.current = { x: at.x * DOT, y: at.y * DOT }
       const id = setTimeout(() => setPlain(true))
@@ -65,6 +70,7 @@ export default function CampCanvas({ ref, section, words }: Props) {
     const view = () => ({ w: document.documentElement.clientWidth, h: canvas.parentElement!.clientHeight || window.innerHeight })
     let camp = campOf(view())
     let box = { x0: 0, y0: 0, x1: 0, y1: 0 }
+    let text: Box[] = []
     let drawn = NaN
     const measure = () => {
       camp = campOf(view())
@@ -74,6 +80,12 @@ export default function CampCanvas({ ref, section, words }: Props) {
       const at = canvas.parentElement!.getBoundingClientRect()
       const r = words.current!.getBoundingClientRect()
       box = { x0: (r.left - at.left) / DOT - CLEAR, y0: (r.top - at.top) / DOT - CLEAR, x1: (r.right - at.left) / DOT + CLEAR, y1: (r.bottom - at.top) / DOT + CLEAR }
+      text = [...words.current!.querySelectorAll('h2, a, button, .contact-now')].map((el) => {
+        const line = document.createRange()
+        line.selectNodeContents(el)
+        const t = line.getBoundingClientRect()
+        return { x0: (t.left - at.left) / DOT, y0: (t.top - at.top) / DOT, x1: (t.right - at.left) / DOT, y1: (t.bottom - at.top) / DOT }
+      })
       drawn = NaN
       dots.current = null
     }
@@ -81,22 +93,28 @@ export default function CampCanvas({ ref, section, words }: Props) {
     const ro = new ResizeObserver(measure)
     ro.observe(canvas.parentElement!)
     ro.observe(words.current!)
-    void made.ready.then(() => { drawn = NaN }).catch((e) => { console.warn('[camp]', e); setPlain(true) })
+    void made.ready.then(() => { drawn = NaN }).catch((e) => { console.warn('[camp]', e); keepNight(); setPlain(true) })
 
     const cursor = createCursorTrail(() => (still || canvas.style.visibility === 'hidden' ? null : canvas.getBoundingClientRect().top))
     const trail: Trail = { data: new Float32Array(TRAIL_MAX * 4), count: 0 }
     const lean = { x: 0, y: 0 }
     const to = { x: 0, y: 0 }
+    let mouse: { x: number; y: number } | null = null // on the screen, in px
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || still) return
+      mouse = { x: e.clientX, y: e.clientY }
       to.x = (e.clientX / window.innerWidth) * 2 - 1
       to.y = (e.clientY / window.innerHeight) * 2 - 1
       const fast = Math.hypot(e.movementX, e.movementY)
       if (fast > 5 && Math.hypot(e.clientX - camp.light.x * DOT, e.clientY - camp.light.y * DOT) < NEAR) made.flare(1, Math.min(0.05, fast / 600))
     }
+    const onLeave = () => { mouse = null }
     window.addEventListener('pointermove', onMove, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onLeave)
 
     let last = performance.now()
+    let under = campNow().sky
+    let was = campLook()
     const render = () => {
       const now = performance.now()
       const dt = Math.min(0.05, (now - last) / 1000)
@@ -104,6 +122,9 @@ export default function CampCanvas({ ref, section, words }: Props) {
       const k = Math.min(1, contactAt(section.current!.getBoundingClientRect()))
       const seen = k > 0 ? 'visible' : 'hidden'
       if (canvas.style.visibility !== seen) canvas.style.visibility = seen
+      const { sky } = campNow()
+      const look = still ? campNow().look : campLook(now)
+      if (sky !== under || look !== was) { under = sky; was = look; drawn = NaN; dots.current = null }
       if (k <= 0 || (still && drawn === 1 && !moved.current)) return
       moved.current = false
       cursor.update(now)
@@ -111,7 +132,7 @@ export default function CampCanvas({ ref, section, words }: Props) {
       const ease = 1 - Math.exp(-dt / LEAN_S)
       lean.x += (to.x - lean.x) * ease
       lean.y += (to.y - lean.y) * ease
-      const moment = { camp, k: still ? 1 : k, lit: still ? 1 : fireLit(k), trail, words: box, lean, time: now / 1000, dt, still, shades: shades.current }
+      const moment = { camp, k: still ? 1 : k, lit: still ? 1 : fireLit(k), trail, words: box, text, lean, mouse: mouse && { x: mouse.x / DOT, y: mouse.y / DOT }, time: now / 1000, dt, still, shades: shades.current, sky, look }
       if (!still && k < 1) dots.current ??= made.dots(moment)
       made.draw(moment)
       drawn = 1
@@ -122,6 +143,7 @@ export default function CampCanvas({ ref, section, words }: Props) {
       ro.disconnect()
       cursor.dispose()
       window.removeEventListener('pointermove', onMove)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
       made.dispose()
       scene.current = null
     }

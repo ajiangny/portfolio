@@ -27,6 +27,7 @@ import useKeepPlace from '../hooks/useKeepPlace'
 import useActiveSection from '../hooks/useActiveSection'
 import { setHoverSection } from './gradient/hoverSignal'
 import { SECTION_PALETTES } from './gradient/gradientConfig'
+import { campNow, useCampNow } from './contact/campNow'
 import { toneSignal } from './gradient/toneSignal'
 import GearIcon from './style/GearIcon'
 import SettingsPanel from './style/SettingsPanel'
@@ -44,6 +45,7 @@ type Tone = 'light' | 'dark'
 // Before the canvas has answered (or when it is static, under reduced motion):
 // the section palette's top colour.
 const paletteTone = (id: string): Tone => {
+  if (id === 'contact') return campNow().look.light ? 'light' : 'dark'
   const [r, g, b] = (SECTION_PALETTES[id] ?? SECTION_PALETTES.hero).base[0]
   return 0.299 * r + 0.587 * g + 0.114 * b > 0.5 ? 'light' : 'dark'
 }
@@ -134,12 +136,13 @@ export default function SiteHeader() {
     return () => { clearInterval(alone); toneSignal.probe = null }
   }, [reduce, isMobile, section.id])
 
+  const { light: daylight } = useCampNow().look
   // The page's own ground, which the browser's bars take their colour from.
   useEffect(() => {
     const dark = paletteTone(section.id) === 'dark'
     document.documentElement.toggleAttribute('data-dark', dark)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E0E10' : '#EEECE7')
-  }, [section.id])
+  }, [section.id, daylight])
 
   const [hoveredId, setHoveredId] = useState<string | null>(null)
 
@@ -193,7 +196,7 @@ export default function SiteHeader() {
   return (
     // Full-width, pointer-events-none strip so the fixed header never blocks
     // clicks across the top of the page; only the entries are interactive.
-    <header ref={headerRef} className="wall-nav" data-plates={index > 0 && isMobile ? '' : undefined}>
+    <header ref={headerRef} className="wall-nav" data-sky={section.id === 'contact' && daylight ? '' : undefined} data-plates={index > 0 && isMobile ? '' : undefined}>
       <button
         type="button"
         className="wall-nav-logo"

@@ -1,4 +1,4 @@
-// dogLight.ts — a dog, or its ball, by the light of a fire and the moon
+// dogLight.ts — a dog, or its ball, by the light of a fire and the moon, or the sun
 //
 // The sprite is white fur with grey in its folds. Each px of it gets a direction, as if
 // every part of the dog were round, and then its share of the two lights: warm
@@ -16,9 +16,18 @@ const MOON = [0.5, 0.62, 0.6]
 export const COOL = [[70, 70, 80], [128, 127, 134], [184, 182, 181], [238, 236, 231]]
 export const WARM = [[104, 56, 32], [196, 112, 54], [255, 178, 98], [255, 226, 178]]
 
-export interface Fire { x: number; y: number; power: number }
+// The same by day: white, and slate in the shade; the fire is only a touch of warmth.
+const DAY = [[148, 159, 174], [190, 198, 208], [226, 229, 231], [250, 249, 245]]
+const DAY_WARM = [[166, 152, 146], [218, 194, 174], [248, 222, 192], [255, 242, 224]]
+const STAGES = 24
+const between = (a: number[][], b: number[][]) => Array.from({ length: STAGES + 1 }, (_, n) => a.map((c, i) => c.map((v, j) => Math.round(v + (b[i][j] - v) * (n / STAGES)))))
+const COOLS = between(COOL, DAY)
+const WARMS = between(WARM, DAY_WARM)
+
+/** `day`: how far it is day, 0..1. */
+export interface Fire { x: number; y: number; power: number; day?: number }
 /** `right`: how far the fire is to the right of the dog as drawn, `up`, above its feet, in css px. `side`: which way it is drawn. */
-export interface Lit { right: number; up: number; power: number; side: number }
+export interface Lit { right: number; up: number; power: number; side: number; day?: number }
 interface Sprite { id: string; w: number; h: number; mid: number; trickW: number; body: { w: number; h: number } }
 
 export interface Light {
@@ -32,7 +41,8 @@ export function fireOn(nx: number, ny: number, nz: number, dx: number, dy: numbe
   const far = Math.hypot(dx, dy, FRONT)
   return (Math.min(1.5, power) * 1.15 * Math.max(0, (nx * dx + ny * dy + nz * FRONT) / far)) / (1 + (far / REACH) ** 2)
 }
-export const moonOn = (nx: number, ny: number, nz: number) => 0.3 + 0.42 * Math.max(0, nx * MOON[0] + ny * MOON[1] + nz * MOON[2])
+/** The moon's, or by day the sun's, from the same side. */
+export const moonOn = (nx: number, ny: number, nz: number, day = 0) => 0.3 + 0.12 * day + (0.42 + 0.16 * day) * Math.max(0, nx * MOON[0] + ny * MOON[1] + nz * MOON[2])
 /** Which of four tones, and whether of the warm ones; `t` is the dither, -0.5..0.5, `shade` how light the thing is. */
 export const toneOf = (fire: number, moon: number, t: number, shade = 1) => ({
   warm: fire / (fire + moon) + t * 0.16 > 0.42,
@@ -108,6 +118,8 @@ export function createLight(canvas: HTMLCanvasElement, sprite: Sprite, px: numbe
 
   const light = (data: Uint8ClampedArray, way: Float32Array, w: number, at: Lit) => {
     const h = data.length / 4 / w
+    const day = at.day ?? 0
+    const [cools, warms] = [COOLS[Math.round(day * STAGES)], WARMS[Math.round(day * STAGES)]]
     const mid = w === sprite.trickW && w !== sprite.w ? w / 2 : sprite.mid
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -118,8 +130,8 @@ export function createLight(canvas: HTMLCanvasElement, sprite: Sprite, px: numbe
         const ny = way[i * 2 + 1]
         const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
         const fire = fireOn(nx, ny, nz, at.right - (x - mid) * px, at.up - (h - y) * px, at.power)
-        const { warm, tone: n } = toneOf(fire, moonOn(nx * at.side, ny, nz), bayer(x & 7, y & 7) - 0.5, fur > 200 ? 1 : 0.62)
-        const tone = (warm ? WARM : COOL)[n]
+        const { warm, tone: n } = toneOf(fire, moonOn(nx * at.side, ny, nz, day), bayer(x & 7, y & 7) - 0.5, fur > 200 ? 1 : 0.62)
+        const tone = (warm ? warms : cools)[n]
         data[i * 4] = tone[0]
         data[i * 4 + 1] = tone[1]
         data[i * 4 + 2] = tone[2]
@@ -136,7 +148,7 @@ export function createLight(canvas: HTMLCanvasElement, sprite: Sprite, px: numbe
         if (shown) { ctx.clearRect(0, 0, canvas.width, canvas.height); shown = '' }
         return
       }
-      const near = { ...at, right: Math.round(at.right / 6) * 6, up: Math.round(at.up / 6) * 6, power: Math.round(at.power * STEPS) / STEPS }
+      const near = { ...at, right: Math.round(at.right / 6) * 6, up: Math.round(at.up / 6) * 6, power: Math.round(at.power * STEPS) / STEPS, day: Math.round((at.day ?? 0) * STAGES) / STAGES }
       const key = `${sheet} ${frame} ${Object.values(near).join(' ')}`
       if (key === shown) return
       shown = key

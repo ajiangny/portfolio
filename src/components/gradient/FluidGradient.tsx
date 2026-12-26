@@ -18,6 +18,8 @@ import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
 import { departureOf, light } from '../gallery/departure'
 import { arrivalOf, rise } from '../projects/arrival'
+import { contactAt, dayRise } from '../contact/arrival'
+import { campInk, campLook } from '../contact/campNow'
 import { toneSignal } from './toneSignal'
 import { hoverSignal } from './hoverSignal'
 import { workSignal } from './workSignal'
@@ -360,6 +362,7 @@ export default function FluidGradient() {
     // liquid and the picture as it passes (pulseAt in shaders.ts).
     const pulses = [0, 1, 2].map(() => ({ x: 0, y: 0, amp: 0, since: 0, s: 1 }))
     let pulseSlot = 0
+    let rippling = false
     function pulse(x: number, y: number, amp: number, s: number = GRADIENT.PULSE_S) {
       pulses[pulseSlot] = { x, y, amp, since: performance.now(), s }
       pulseSlot = (pulseSlot + 1) % pulses.length
@@ -371,7 +374,11 @@ export default function FluidGradient() {
         const k = Math.max(0, now - p.since) / 1000 / p.s
         if (k >= 1) p.amp = 0
         scene.setPulse(i, p.x, p.y, Math.min(k, 1), p.amp)
+        pulseSignal.now.set([p.x, p.y, Math.min(k, 1), p.amp], i * 4)
       })
+      const on = pulses.some((p) => p.amp > 0)
+      if (on || rippling) pulseSignal.heard.forEach((f) => f(on))
+      rippling = on
     }
 
     // Artwork close-ups (data/sectionArt.ts): the dither gathers into the piece
@@ -519,6 +526,11 @@ export default function FluidGradient() {
     }
     function updateRise() {
       const up = Math.min(rise(arrival()), light(departure()))
+      const there = document.getElementById('contact')?.getBoundingClientRect()
+      const day = there ? dayRise(contactAt(there)) : 0 // Contact, until it is night in New York
+      const look = campLook()
+      const ink = campInk()
+      if (day > 0) { scene.setRise(look.day > 0 ? day : 0, look.paper, w, h, look.day, ink); return }
       scene.setRise(up < 1 ? up : 0, SECTION_PALETTES.projects.base[0], w, h)
     }
 
@@ -607,6 +619,8 @@ export default function FluidGradient() {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseleave', onLeave)
       window.removeEventListener('click', onClick)
+      pulseSignal.now.fill(0)
+      pulseSignal.heard.forEach((f) => f(false))
       if (pulseSignal.fire === firePulse) pulseSignal.fire = null
       window.removeEventListener('touchstart', onTouch)
       window.removeEventListener('touchmove', onTouch)

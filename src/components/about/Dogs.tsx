@@ -436,7 +436,7 @@ export default function Dogs({ frames, cue, scale, layerRef, onBall, fire, onSha
       const sheet = SHEET_OF[d.mode]
       const back = d.mode === 'wake'
       const glow = away ? null : live.current.fire?.()
-      const lit: Lit | null = glow ? { right: (glow.x - d.x) * d.face, up: d.y - glow.y, power: glow.power, side: d.face } : null
+      const lit: Lit | null = glow ? { right: (glow.x - d.x) * d.face, up: d.y - glow.y, power: glow.power, side: d.face, day: glow.day } : null
       const shown = away ? '' : `${sheet} ${whole} ${back}`
       if (shown !== p.shown) {
         // The dots start from the frame that was showing.

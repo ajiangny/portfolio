@@ -29,6 +29,8 @@ export const ALL_LANDED = printStart(1) + BREAK_LEN + FLIGHT * SWEEP[1]
 /** The camp itself, coming up under the dots that have landed: `up` 0 the ground .. 1 the top of the screen. */
 export const FORM = { FROM: 0.42, UP: 0.2, LEN: 0.24 }
 export const campFormed = (k: number, up: number) => through(k, FORM.FROM + FORM.UP * up, FORM.FROM + FORM.UP * up + FORM.LEN)
+/** By day the light ground comes up under it (RISE_GLSL in projects/arrival.ts). */
+export const dayRise = (k: number) => through(k, 0.26, 0.74)
 /** The fire, 0 cold logs .. 1. */
 export const fireLit = (k: number) => through(k, 0.84, 0.99)
 /** The words: the heading, the email, the links. */

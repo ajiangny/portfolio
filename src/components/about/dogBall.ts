@@ -123,7 +123,7 @@ export function createBall(el: HTMLElement, px: number) {
       const lit = () => {
         const [nx, ny] = [d.x / (BALL / 2), -d.y / (BALL / 2)]
         const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
-        const { warm, tone } = toneOf(fireOn(nx, ny, nz, fire!.x - x - d.x * px, y + d.y * px - fire!.y, fire!.power), moonOn(nx, ny, nz), d.grain - 0.5)
+        const { warm, tone } = toneOf(fireOn(nx, ny, nz, fire!.x - x - d.x * px, y + d.y * px - fire!.y, fire!.power), moonOn(nx, ny, nz, fire!.day), d.grain - 0.5)
         return (stripe > 0.35 + d.grain * 0.3 ? WHITES : REDS)[+warm][tone]
       }
       const ink = loose ? DOT_INKS(d.beat) : fire ? lit()

@@ -146,6 +146,8 @@ uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
 uniform float uDrift;       // how far the grains of type stray as it dissolves (1 = the name's)
 uniform float uRise;        // 0..1 About → Projects: the light ground coming up (projects/arrival.ts)
 uniform vec3 uRiseColor;
+uniform float uRiseMix;     // how much of it there is over the liquid: less as night falls (contact/campSky.ts)
+uniform float uRiseInk;     // 1: the type on it is ink, 0: bone
 uniform vec2 uScreen;       // css px
 uniform vec2 uFloodOrigin;  // where the flood starts (the name), in uv
 varying vec2 vUv;
@@ -359,12 +361,12 @@ void main() {
   if (uRise > 0.0) {
     vec2 at = cell / uRes;
     risen = riseAt(vec2(at.x, 1.0 - at.y) * uScreen, uScreen, uRise);
-    color = mix(color, uRiseColor, dithered(risen, frag / max(uDitherPx, 1.0)));
+    color = mix(color, uRiseColor, uRiseMix * dithered(risen, frag / max(uDitherPx, 1.0)));
   }
 
   // Type is ink on a light ground and bone on a dark one. It changes over cell
   // by cell through the dither while the ground passes mid-grey.
-  float toBone = (1.0 - smoothstep(0.45, 0.53, ground)) * (1.0 - risen);
+  float toBone = (1.0 - smoothstep(0.45, 0.53, ground)) * (1.0 - risen * uRiseInk);
   vec3 typeColor = mix(uTextColor, uTextLight, dithered(toBone, frag / max(uDitherPx, 1.0)));
 
   // Type rides the same flow: it stays put and crisp at rest, but where the

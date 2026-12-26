@@ -1,5 +1,5 @@
 /**
- * Contact.tsx — the end of the site: a camp at night, and how to get in touch
+ * Contact.tsx — the end of the site: a camp under New York's sky, and how to get in touch
  *
  * The words stand in the open sky over the camp (contact/campScene.ts), with
  * Chanel and Coco about the fire. Pressing the fire makes
@@ -16,6 +16,9 @@ import CampCanvas, { type CampHandle } from './contact/CampCanvas'
 import CampFall from './contact/CampFall'
 import { campFormed, contactAt, wordsFormed } from './contact/arrival'
 import { campOf, groundOf } from './contact/campLayout'
+import { campNow, useCampNow } from './contact/campNow'
+import { newYorkAt } from './about/newYork'
+import RippleText from './style/RippleText'
 import { DOT } from './style/dither'
 import { ditherTo } from './style/ditherMask'
 import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
@@ -43,7 +46,7 @@ function Copy() {
   return (
     <button type="button" data-sfx data-cursor-pill="word" aria-label="Copy the email address" className="grid justify-items-start" onClick={copy}>
       {[!copied, copied].map((on, i) => (
-        <DitherReveal key={i} on={on} duration={0.4} className="col-start-1 row-start-1">{i ? 'Copied' : 'Copy'}</DitherReveal>
+        <DitherReveal key={i} on={on} duration={0.4} className="col-start-1 row-start-1"><RippleText>{i ? 'Copied' : 'Copy'}</RippleText></DitherReveal>
       ))}
       <span role="status" className="sr-only">{copied ? 'Email address copied' : ''}</span>
     </button>
@@ -60,7 +63,10 @@ export default function Contact() {
   const phone = useMediaQuery(PHONE)
   const still = !!useReducedMotion()
   const { phase } = useTransitionContext()
+  const ground = useRef<HTMLDivElement | null>(null)
   const at = useRef(0)
+  const { look, at: now } = useCampNow()
+  const ny = newYorkAt(now)
 
   useEffect(() => {
     const el = screen.current!
@@ -72,10 +78,11 @@ export default function Contact() {
       el.inert = k < THERE
       el.style.visibility = k > 0 ? 'visible' : 'hidden'
       // A still picture of the camp doesn't form, it fades.
-      const scene = el.firstElementChild as HTMLElement
+      const scene = el.querySelector<HTMLElement>('.camp, picture')!
+      if (ground.current) ground.current.style.opacity = `${campFormed(k, 0) * campNow().look.day}`
       scene.style.opacity = still || scene.tagName === 'PICTURE' ? `${campFormed(k, 0)}` : ''
       parts.forEach((part, i) => {
-        const v = wordsFormed(k, i)
+        const v = wordsFormed(k, Math.min(i, 2))
         ditherTo(part, v, still)
         part.dataset.form = v.toFixed(3) // the heading's, for the background shader
       })
@@ -93,7 +100,7 @@ export default function Contact() {
     window.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', update)
     return () => { ro.disconnect(); window.removeEventListener('scroll', update); window.removeEventListener('resize', update) }
-  }, [still])
+  }, [still, look])
 
   const dogFrames = useCallback(() => (dogLayer.current ? [dogLayer.current] : []), [])
   const firelight = useCallback(() => camp.current?.fire() ?? null, [])
@@ -103,24 +110,29 @@ export default function Contact() {
   return (
     <section id="contact" ref={section} aria-labelledby="contact-title" className="contact">
       <div className="contact-pin">
-        <div ref={screen} className="contact-screen" style={{ visibility: 'hidden' }}>
+        <div ref={screen} className="contact-screen" data-light={look.light || undefined} style={{ visibility: 'hidden' }}>
+          {/* Reduced motion keeps the background as it is, so until night the ground is a panel. */}
+          {still && look.day > 0 && <div ref={ground} aria-hidden="true" className="contact-ground" style={{ background: `rgb(${look.paper.map((v) => Math.round(v * 255)).join(' ')})` }} />}
           <CampCanvas ref={camp} section={section} words={words} />
           <div ref={words} className="contact-words">
             <h2 id="contact-title" data-gl-type className="font-display">Contact</h2>
             <p className="contact-mail">
-              <a href={`mailto:${CONTACT_EMAIL}`} data-sfx data-cursor-pill="word" data-glow>{CONTACT_EMAIL}</a>
+              <a href={`mailto:${CONTACT_EMAIL}`} data-sfx data-cursor-pill="word"><RippleText glow>{CONTACT_EMAIL}</RippleText></a>
               <Copy />
             </p>
             <p className="contact-links">
-              {LINKS.map((l) => <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" data-sfx data-cursor-pill="word">{l.label}</a>)}
+              {LINKS.map((l) => <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" data-sfx data-cursor-pill="word"><RippleText>{l.label}</RippleText></a>)}
+            </p>
+            <p className="contact-now">
+              <RippleText glow>{`${ny.hour}:${ny.minute} ${ny.half} in New York`}</RippleText>
             </p>
           </div>
-          <div ref={dogLayer} className="camp-dogs">
+          <div ref={dogLayer} className="camp-dogs" data-now={!look.light ? 'stars' : undefined}>
             {/* An extra, for the mouse and fingers. */}
             <button ref={fire} type="button" tabIndex={-1} aria-hidden="true" data-sfx data-warm className="camp-fire" onClick={() => camp.current?.flare()} />
             <Dogs frames={dogFrames} cue={dogCue} scale={phone ? 1.25 : 2} layerRef={dogLayer} fire={firelight} onShade={shade} />
           </div>
-          <ProximityGlow within={screen} ready={formed} />
+          <ProximityGlow within={screen} ready={formed} ink={look.light} />
         </div>
       </div>
       {!still && <CampFall section={section} camp={camp} phone={phone} />}

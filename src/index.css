@@ -850,8 +850,12 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .contact-words { position: absolute; left: 1.5rem; top: clamp(4.75rem, 11vh, 8rem); }
 .contact-screen[data-there] .contact-words, .contact-screen[data-there] .camp-fire { pointer-events: auto; }
 .contact-words h2 { width: max-content; font-size: var(--text-section); line-height: 0.95; letter-spacing: -0.03em; }
+.contact-ground { position: absolute; inset: 0; background: var(--color-cream); }
+.contact-screen { transition: color 2.4s linear; }
+.contact-screen[data-light] { color: var(--color-ink); }
+.contact-now { margin-top: 0.75rem; font-size: 0.9375rem; line-height: 1.4; color: color-mix(in srgb, currentColor 72%, transparent); }
 .contact-mail { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.25rem; margin-top: clamp(1.25rem, 3vh, 2rem); font-size: clamp(1.25rem, 2vw, 1.875rem); line-height: 1.2; }
-.contact-mail button { padding: 0.5rem 0.25rem; font-size: 0.9375rem; color: rgb(var(--bone-rgb) / 0.72); }
+.contact-mail button { padding: 0.5rem 0.25rem; font-size: 0.9375rem; color: color-mix(in srgb, currentColor 72%, transparent); }
 .contact-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 0.75rem; font-size: 1.0625rem; }
 .contact-links a { display: inline-block; padding: 0.625rem 0; }
 @media (hover: none) { /* room for a finger, with the type where it was */
@@ -860,15 +864,17 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .contact-links a { padding-block: 0.75rem; }
 }
 @media (max-width: 350px) { .contact-links { column-gap: 0.75rem; font-size: 0.9375rem; } }
-.contact-words :is(a, button):focus-visible { outline: 2px solid var(--color-cream); outline-offset: 4px; }
+.contact-words :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.ripple-text { position: relative; display: inline-block; white-space: pre; }
+.ripple-text > span { display: inline-block; }
 .camp-dogs { position: absolute; inset: 0 0 auto; }
 .camp-fire { position: absolute; cursor: pointer; }
 
 .wall { position: absolute; inset: 0; overflow: clip; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .wall[data-held] { cursor: grabbing; }
 .wall canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.wall button { position: absolute; top: 0; left: 0; cursor: inherit; }
-.wall[data-round] button { pointer-events: none; } /* they lie flat, and the prints don't */
+.wall button { position: absolute; top: 0; left: 0; transform-origin: 0 0; cursor: inherit; }
+.wall[data-held] button { pointer-events: none; }
 .wall button:focus-visible { outline-offset: 4px; }
 .wall img { width: 100%; height: 100%; pointer-events: none; outline: 1px solid var(--panel-line); }
 
@@ -1128,6 +1134,9 @@ html[data-viewing] .wall-nav { opacity: 0; visibility: hidden; }
 /* Nothing behind the type but a breath of the ground's tone, for what scrolls under it. */
 .wall-nav-list .wall-nav-link { text-shadow: 0 0 10px rgb(var(--bone-rgb) / 0.9), 0 0 3px rgb(var(--bone-rgb) / 0.6); }
 .wall-nav-list .wall-nav-link[data-tone='dark'] { text-shadow: 0 0 10px rgb(var(--ink-rgb) / 0.9), 0 0 3px rgb(var(--ink-rgb) / 0.6); }
+/* And over Contact's blue sky, some more. */
+.wall-nav[data-sky] [data-dim][data-tone='light'] { color: rgb(var(--ink-rgb) / 0.86); }
+.wall-nav[data-sky] .wall-nav-list .wall-nav-link[data-tone='light'] { text-shadow: 0 0 2px rgb(var(--bone-rgb) / 0.8), 0 0 5px rgb(var(--bone-rgb) / 0.8), 0 0 12px rgb(var(--bone-rgb) / 0.9); }
 /* Over a card or its picture it needs more. */
 .wall-nav-list .wall-nav-link[data-over] { --ground: var(--color-cream); color: var(--color-ink); text-shadow: 0 0 2px var(--ground), 0 0 5px var(--ground), 0 0 9px var(--ground), 0 0 16px var(--ground); }
 .wall-nav-list .wall-nav-link[data-over][data-tone='dark'] { --ground: var(--color-ink); color: var(--color-cream); }

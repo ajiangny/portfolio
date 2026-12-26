@@ -95,6 +95,8 @@ export class FluidScene {
         uFloodOrigin: { value: new Vector2(0.3, 0.3) },
         uRise: { value: 0 },
         uRiseColor: { value: new Vector3() },
+        uRiseMix: { value: 1 },
+        uRiseInk: { value: 1 },
         uScreen: { value: new Vector2(1, 1) },
       },
     })
@@ -141,10 +143,12 @@ export class FluidScene {
   }
 
   // About → Projects: how far the light ground has come up over the dark one.
-  setRise(k: number, color: readonly number[], w: number, h: number) {
+  setRise(k: number, color: readonly number[], w: number, h: number, much = 1, ink = 1) {
     if (!this.supported) return
     const u = this.composite.uniforms
     u.uRise.value = k
+    u.uRiseMix.value = much
+    u.uRiseInk.value = ink
     u.uRiseColor.value.set(color[0], color[1], color[2])
     u.uScreen.value.set(w, h)
   }

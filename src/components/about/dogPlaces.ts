@@ -19,7 +19,7 @@ export function placeOf(el: Element | undefined): Place | null {
   if (!el) return null
   if (el.classList.contains('ab-profile')) return { id: 'photo', now: '' }
   const tile = el.querySelector<HTMLElement>('.ab-tile')
-  if (!tile) return { id: 'contact', now: '' }
+  if (!tile) return { id: 'contact', now: (el as HTMLElement).dataset?.now ?? '' }
   const id = PLACES.find((p) => tile.classList.contains(p))
   return id ? { id, now: tile.dataset.now ?? '' } : null
 }
@@ -65,7 +65,7 @@ const ALWAYS: Record<PlaceId, Lines> = {
   },
   contact: {
     chanel: ['You reached the end. Well done.', 'Write to Andrew. Mention steak.', 'I guard this fire. It is mine.', 'The tent is also mine.', 'Steak goes on the fire. Just saying.'],
-    coco: ['Send an email! I love mail!', 'Do not go yet! Stay a bit!', 'So many stars! I counted ten!', 'The fire is so warm! And bright!', 'Can we have marshmallows? Please?', 'Say hi to Andrew for me!'],
+    coco: ['Send an email! I love mail!', 'Do not go yet! Stay a bit!', 'The fire is so warm! And bright!', 'Can we have marshmallows? Please?', 'Say hi to Andrew for me!'],
   },
 }
 
@@ -91,6 +91,7 @@ function showing({ id, now }: Place): Lines | null {
     }
   }
   if (id === 'status') return Object.entries(STATUS).find(([word]) => now.includes(word))?.[1] ?? null
+  if (id === 'contact') return { chanel: ['Stars. Too many to guard.'], coco: ['So many stars! I counted ten!'] }
   const it = sayable(now)
   if (!it) return null
   if (id === 'clock') return {

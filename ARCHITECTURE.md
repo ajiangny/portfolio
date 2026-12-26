@@ -267,7 +267,7 @@ Visitors see it as "Work"; the id and file names stay `projects`.
   Reduced motion: plain images, fades and an ink panel; no WebGL2: plain images.
 
 ### Contact (`Contact.tsx`)
-A camp at night: the words in the sky, a fire with Chanel and Coco about it. Pinned
+A camp under New York's sky as it is now: the words in the sky, a fire with Chanel and Coco about it. Pinned
 from one screen before its own box, over the Gallery's wall, which holds still.
 - **Scene** (`contact/campScene.ts`, run by `CampCanvas.tsx`): one WebGL2 canvas, one px per
   dot (`DOT`). PixelLab art in `public/animation/camp/`, a normal map in the same
@@ -278,13 +278,39 @@ from one screen before its own box, over the Gallery's wall, which holds still.
   a red/cyan split at its edges. Stars, moon, sparks and smoke are drawn by code,
   and a shooting star every 5 to 11 seconds (`STREAK`). The cursor
   bends it and stirs sparks near the fire; pressing the fire makes it flare.
-- **Layout** (`contact/campLayout.ts`): where each piece goes, wide and portrait.
+- **Sky** (`contact/campSky.ts`, pure, tested): all follows from the sun's height over New York. `lookAt`
+  gives one ink in four tones on one paper (slate by day, dusty warm at sunset, then indigo), how much of
+  that print lies over the night's (`day`), how much the fire lights (`eve`), and whether the words are ink
+  or bone (`light`, which turns over where both read as well). The page's ground takes the paper's colour
+  (`updateRise` in `FluidGradient.tsx`); the sky opens round the words (`openOf`). `contact/campNow.ts` keeps
+  it up to date. In development: `?hour=17`, or `?day=60` for a whole day in 60 seconds.
+- **Stars** (`contact/stars.ts`, pure, tested): over open sky at night the cursor has mass. Stars
+  within `REACH` fall to it and go round it, and swing home when it leaves.
+- **Clouds** (`contact/clouds.ts`, pure, tested): each is built once as a sheet of cover and shade
+  (`sheetOf`) and goes across without end (`acrossAt`), under a dither that stays still on the screen: one
+  that went along with it would flicker. A moving cursor stirs the air (`createDraught`), which carries their dots
+  along and lets them back. Their white is the page's ground, cut out of the sky. At night
+  the moonlight on them is printed instead, dim, and they pass before the stars.
+- **Ripple**: a click's, from `FluidGradient.tsx`, is read from `pulseSignal.now` and bends the sky too (`ripple`
+  in `campScene.ts`). Small type moves letter by letter
+  in the DOM (`style/RippleText.tsx`, `gradient/ripple.ts`), so the cursor's flow never bends it.
+- **Sun and moon** are one disc (`disc` in `campScene.ts`): a white sun that sinks behind the mountain's
+  shoulder and warms (`sunk`), then takes on the moon's face and tonight's phase (`moon`) and comes up again.
+  Under the cursor it glows.
+- **Shadows** (`shadeOf`) fall away from the disc and are longer when it is low. The tent's starts at the hem of
+  its cloth (`hem`, `roof`), without its ropes and pegs; a pine's starts where its trunk ends (`TRUNK`), as
+  its roots lie on the ground. The normals of the art are smooth (its broad shapes only); the detail is in R.
+- **Light by day**: the same normals, turned to the sun: shade, light, and a third ink where a thing faces it (`lit`).
+  The fire is then a faint warmth on what faces it (`warmed`). The dogs and the ball go over into day tones too
+  (`day` in `dogLight.ts`).
+- **Layout** (`contact/campLayout.ts`): where each piece goes, wide and portrait. Each stands by its
+  real foot (`ART.foot`), the further off the higher and the earlier drawn: pines, tent, fire and dogs.
 - **Way in** (`contact/arrival.ts` has every timing): the prints come apart from the top,
   their dots fall in the prints' colours and land on the camp's own dots, from the ground
   up (`CampFall.tsx`, read back from the scene), then the fire catches and the words form.
 - **Dogs** keep near `[data-warm]` (`World.warm` in `about/dogBrain.ts`). They and their ball are lit by it and the
   moon as if round (`about/dogLight.ts`), and shade the ground and the tent (`onGround`, `onThings`).
-- Reduced motion: one still frame, which fades. No WebGL2: `still.webp` / `still-tall.webp`;
+- Reduced motion: one still frame, which fades. No WebGL2: `still.webp` / `still-tall.webp`, always at night;
   take them again if the scene changes. Links come from `SOCIALS` in aboutData.
 
 ### API (`api/`, Vercel functions)

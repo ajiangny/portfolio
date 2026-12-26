@@ -17,7 +17,7 @@ const INK_HALOS = [[11, 0.6, '255 42 61', -8], [11, 0.75, '0 200 240', 8], [1, 0
 const LAG = 0.07         // s it trails the cursor by
 const FADE = 0.14        // s to come and go
 const PAD = 12           // px round an element's box, for letters that reach out of it
-const HIDDEN = '[inert], [data-dither]:not([data-dither="32"])' // folded away, or still forming
+const HIDDEN = '[inert], [data-dither]:not([data-dither="32"]), [data-bent]' // folded away, still forming, or in a ripple
 const FAR = 4000         // px off the canvas, where what casts the halo is
 
 interface Sheet { key: string; canvas: HTMLCanvasElement }
@@ -31,15 +31,18 @@ function copyOf(el: HTMLElement, box: DOMRect, dpr: number, had?: Sheet): Sheet 
   canvas.height = Math.ceil((box.height + 2 * PAD) * dpr)
   const ctx = canvas.getContext('2d')
   const node = el.firstChild
-  if (!ctx || !(node instanceof Text)) return { key, canvas }
+  const spans = [...el.children] as HTMLElement[] // a letter each (style/RippleText.tsx)
+  if (!ctx || !(node instanceof Text || spans.length)) return { key, canvas }
   const css = getComputedStyle(el)
   // A canvas only takes tabular figures from its own style, and only while in the page.
   canvas.style.cssText = `position:fixed;visibility:hidden;font-variant-numeric:${css.fontVariantNumeric}`
   document.body.append(canvas)
   ctx.font = `${css.fontStyle} ${css.fontWeight} ${parseFloat(css.fontSize) * dpr}px ${css.fontFamily}`
   const ascent = ctx.measureText('A').fontBoundingBoxAscent
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText('A')
+  for (const l of spans) ctx.fillText(l.textContent ?? '', (l.offsetLeft + PAD) * dpr, (l.offsetTop + l.offsetHeight / 2 + PAD) * dpr + (up - down) / 2)
   const range = document.createRange()
-  for (let i = 0; i < node.length; i++) {
+  if (node instanceof Text) for (let i = 0; i < node.length; i++) {
     range.setStart(node, i)
     range.setEnd(node, i + 1)
     const r = range.getBoundingClientRect()
