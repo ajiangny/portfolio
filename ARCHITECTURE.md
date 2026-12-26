@@ -351,9 +351,7 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026
 (PR #13), before this restyle.
 The site wore a Persona 5 inspired "riot" style from Oct 18 to Dec 16, 2026
-(PR #3 onward). Its keyline / halftone cutout bakes are still in
-`public/art/cutouts/` (`-colour`, `-halftone`) if a figure ever needs them; the
-full-screen menu that showed those figures was removed on Dec 25, 2026.
+(PR #3 onward). Its full-screen menu, with cutout figures, was removed on Dec 25, 2026.
 
 ---
 
