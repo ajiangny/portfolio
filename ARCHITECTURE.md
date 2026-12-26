@@ -5,8 +5,8 @@ Single-page portfolio: **React 19 + Vite**, **Tailwind v4** (CSS-first config in
 scroll, **Three.js** for the WebGL fluid background. No router — the whole site
 is five sections stacked in one scroll ([src/App.tsx](src/App.tsx)).
 
-For the visual style (frosted glass over the fluid background) and the
-motion language, see [README.md](README.md) and § "Glass style" below.
+For the visual style see [DESIGN.md](DESIGN.md), and for the motion system
+[README.md](README.md).
 
 ```
 Hero → About → Projects → Gallery → Contact
@@ -92,25 +92,16 @@ only as outlines.
 **Colours**: bone (`cream`, #EEECE7) and ink (#0E0E10). Sections are mostly
 transparent — the gradient IS the background colour system.
 
-**The glass material** — the one surface recipe the whole UI shares (bento
-tiles `.ab-tile`, nav panel, Settings, Spotify
-prompt; `.glass` / `.glass-strong` / `.glass-pill` in index.css):
-
-```css
-border: 1px solid rgba(255,255,255,0.18);
-background: rgba(18,22,46,0.40);
-border-radius: 22px;
-backdrop-filter: blur(16px);
-box-shadow: 0 8px 30px rgba(8,12,40,0.18);
-```
-
-Hover (pointer devices): corners sharpen to 0, background darkens
-(`.ab-tile-hover`). If you add a new card anywhere, reuse these values.
+**Panels** — the one surface recipe for About's tiles (`.ab-tile`), the nav
+panel, Settings and the Spotify prompt (`.glass` / `.glass-strong` /
+`.glass-pill` in index.css, named after an older look): near-opaque ink, a bone
+hairline and 2px corners, from the `--panel-*` tokens. No blur and no shadow.
+On hover the ink gets denser and the hairline brighter (`.ab-tile-hover`).
 
 **Component CSS sections** in index.css, in order: font + tokens → Lenis →
 body/selection/cursor → About bento grid (`.about-bento`, `.ab-*`) → icon
 buttons (`.icon-btn`) → Spotify equalizer → focus-visible + reduced-motion →
-Gallery wall/slider/viewer (`.gallery-*`, `.wall`, `.slider`, `.viewer-*`) → glass kit (`.glass*`,
+Gallery wall/slider/viewer (`.gallery-*`, `.wall`, `.slider`, `.viewer-*`) → panel kit (`.glass*`,
 tech flip cards, stack badges, wall-label nav, Settings sliders).
 
 **Accessibility baseline** (keep when editing): `:focus-visible` outlines
@@ -164,7 +155,7 @@ tiles' outlines and the `data-warp` elements and hides the page's own for that
 moment. The tree (`dots`) and the record (`bend`) bend. The large lettering
 (`data-glow`: tagline, count, clock, status, song title) stays put and glows round the
 cursor instead (`ProximityGlow.tsx`). Small text and icons are left alone. The canvas only redraws when something changes. Reduced motion or no
-WebGL2: `GridMontage`, the same layout as plain images that fade.
+WebGL2: `GridMontage`, the same layout as images that fade, printed in the same dots.
 
 Bento tiles: **BonsaiTile** (GitHub contributions as a dithered tree: six
 levels in `public/animation/bonsai`, read as light and shade and printed live
@@ -248,6 +239,8 @@ Visitors see it as "Work"; the id and file names stay `projects`.
   the rest as thumbnails. Goes through them by itself (a clip to its end, a screenshot for
   `SHOW_S`), waits while hovered, focused or off screen, and stays once one is picked.
   Only the current and the next are fetched; one clip plays at a time.
+- **The end of the list:** folding makes the page shorter, which would pull the Gallery up and set
+  off its glide. `roomLeft` in `Projects.tsx` keeps the end where it was.
 - **Background of an open row:** `Projects.tsx` writes the project's `art` to
   `gradient/workSignal.ts`, and `updateArt` in `FluidGradient.tsx` shows it in place of the
   section's piece. Files are `public/art/work-*.webp`: grey line drawings on white, 16:10,
@@ -264,6 +257,8 @@ Visitors see it as "Work"; the id and file names stay `projects`.
   lie over it. Dragged or left alone, the whole wall lies round a ball (`ORB`, `orb()` in
   `wallScene.ts`; `flatAt` keeps the print under the hand, `boxOn` the buttons on the prints), which turns
   slowly by itself. It waits while the mouse moves on a print, and lies flat for the keys.
+  Towards the rim the prints break into the art wall's 1-bit dots (`FAR`; `uFar` in the shader)
+  and clear under the mouse. The nav's label asks the wall how light it is behind it (`toneSignal.wall`).
   The print under the mouse comes nearer (`NEAR`) and the others dim (`DIM`), in the drawing.
   The wheel scrolls the page; a sideways swipe moves the wall.
 - **Slider** (`gallery/Slider.tsx`, phones): native scroll-snap, plain images.
@@ -343,9 +338,10 @@ degrade gracefully (card falls back to static `SPOTIFY` data).
 | Surfaces | `--panel-*` tokens in `:root`: near-opaque ink, hairline bone keyline, 2px corners, no blur. `.ab-tile`, `.glass` / `.glass-strong` / `.glass-pill` (names kept), `SiteHeader` bar |
 | Chrome + split | `--chrome` flat silver fill (menu selection bar, solid buttons, slider thumbs, cursor label); `--ca-warm-rgb` / `--ca-cool-rgb` for the orange/blue split where the shader doesn't draw it |
 | Type in the shader | Any `g[data-gl-text]` (the wordmark) is traced every frame into a canvas at its live screen position (`FluidGradient.drawText`) and composited in `COMPOSITE` after the dither: crisp at rest, rippled by the flow's velocity and parted into a spectrum along it where the cursor stirs (`TEXT_WARP`, `TEXT_SPLIT`, `MOBILE_TEXT_FLOW`). The DOM letters turn transparent (`html[data-gl-text="on"]`) but stay for screen readers. Reduced motion keeps the DOM letters with a static orange/blue `<use>` split. The Hero name steps across the full width (`STAGGERED`; `STACKED` on phones and portrait screens) and holds still (`elastic={false}`) |
-| Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. The art wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
+| Hero → About | Ink flood: `COMPOSITE` `uFlood` / `uFloodOrigin` (set each frame by `FluidGradient` `updateFlood()` from the Hero's scroll and About progress 0.27→0.39); the name melts in the same pass. Once full, `uWet` turns the ink into About's own liquid behind the art wall, with no artwork until its pictures come apart. The wall's pictures gather out of that ink as grains (`about/ArtWall.tsx`). Reduced motion: a flat ink panel in `About.tsx` |
 | About → Projects | Over the last screen of About, which stays put (its sticky wrapper is a screen longer than the section). `projects/arrival.ts` has every timing, 0..1. Tiles dissolve (`Assemble`, `ditherTo`), `Handoff.tsx` (`DotFlight.tsx`) + `frameDots.ts` fly one GL point per dot from `[data-frame]` and the photo's dither to `[data-rule]`, `COMPOSITE` `uRise` brings the light ground up, and `Projects.tsx` forms the lines and type. Reduced motion: fades, no dots. |
 | Work → Gallery | About → Projects told backwards, over one screen in which the end of Work holds still (sticky by its lower edge, `.projects-hold`). `gallery/departure.ts` has every timing. Type and lines go (`Projects.tsx`), `uRise` runs back so the light ground drains from the top, the lines' dots fly to the prints (`projects/DotFlight.tsx`, clock reversed), and the prints gather and fill (`PrintWall.tsx`). The way out to Contact is `contact/arrival.ts`. |
+| First visit | The loading screen asks about sound, then Spotify if it's on (`EntryPrompt.tsx`), and keeps the answers where Settings and the player keep theirs (`riot-sound`, `spotify-choice`). To see it again, delete both from the browser's local storage |
 | Ornament | AJ monogram (`/favicon/logo.svg`, pen-drawn; header and loading screen) |
 
 The site wore the July glassmorphism look again from Dec 16 to Dec 24, 2026
@@ -467,4 +463,4 @@ playlist harvest reads an undocumented embed payload and degrades gracefully.
 
 - **Colour split:** type and the background are sampled several times along the split and weighted by `spectrum()` (`gradient/three/shaders.ts`), so an edge runs orange, amber, ice, blue. Small canvases and CSS use two or four steps of it: `SPECTRUM` in `style/bend.ts`, `--ca-warm-rgb` / `--ca-cool-rgb`.
 - **Stars:** only in Contact's sky, where the brightest have arms (`GLINT` in `contact/stars.ts`).
-- **The art wall at rest:** `floatOf` in `about/wallLayout.ts` floats the pictures, leans them with the cursor and brings the one under it forward. `restless()` fades that out before they form or come apart. It draws every frame only while the wall is up.
+- **The art wall at rest:** `floatOf` in `about/wallLayout.ts` floats the pictures, leans them with the cursor and brings the one under it forward. `restless()` fades that out before they form or come apart. It draws every frame only while the wall is up. The pictures are printed in 1-bit dots (`print` in `wallScene.ts`, each one's tones from `wallTone.ts`); the real one opens round the cursor, or a tap, and the dots come back at `BACK_S` (`bare` in `wallLayout.ts`).

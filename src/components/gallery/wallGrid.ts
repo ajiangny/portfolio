@@ -103,6 +103,8 @@ export function openedAt(ratio: number, natural: number, view: { w: number; h: n
 // Dragged or left alone, the wall lies round a ball the size of the screen (orb() in
 // about/wallScene.ts): `r` 0 at the middle .. 1 in the corners, `amount` 0 flat .. 1.
 export const ORB = 0.85 // radians from its middle to a corner
+/** Towards its rim the prints break into black and white dots: none at the first of these, all at the second, as `r`. */
+export const FAR = [0.42, 0.74]
 const orbed = (r: number, amount: number) => r + (Math.sin(Math.min(r * ORB, Math.PI / 2)) / Math.sin(ORB) - r) * amount
 
 /** The point of the flat wall that is seen at `p`: so that a print stays under the hand. */

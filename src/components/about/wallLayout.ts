@@ -88,6 +88,17 @@ export function floatOf(c: WallCell, t: number, lean: { x: number; y: number }, 
   }
 }
 
+// At rest the pictures are printed in dots, and the real one opens under the cursor.
+export const BARE_S = 0.6  // for it to open all the way
+export const BACK_S = 0.45 // for the dots to be back
+/** How much of a picture is bare: `open`, how far from the cursor, and `kept`, the share of that not yet dots again. */
+export interface Bare { open: number; kept: number }
+export function bare({ open, kept }: Bare, over: boolean, dt: number): Bare {
+  if (over) return { open: Math.min(1, open + dt / BARE_S), kept: open ? Math.min(1, kept + dt / 0.12) : 1 }
+  const left = Math.max(0, kept - dt / BACK_S)
+  return { open: left ? open : 0, kept: left }
+}
+
 export interface WallCell {
   src: string
   isProfile: boolean

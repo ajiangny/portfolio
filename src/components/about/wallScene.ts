@@ -4,10 +4,13 @@
 // lit where the picture's 1-bit dither is lit, flying home out of the ink (and
 // on to the outlines of the About tiles when it leaves). Then as the picture itself, which fills
 // in cell by cell over the landed grains. Both bend with the cursor's trail,
-// and the picture splits into a spectrum along it. The outlines of the About
+// and the picture splits into a spectrum along it. At rest the wall's pictures are
+// printed in 1-bit dots, and the real one opens round the cursor (`print`); the
+// Gallery's break into them towards the rim of its ball (`far`). The outlines of the About
 // tiles bend the same way.
 import { GRADIENT } from '../gradient/gradientConfig'
-import { ORB } from '../gallery/wallGrid'
+import { FAR, ORB } from '../gallery/wallGrid'
+import { PLAIN, type Tone } from './wallTone'
 
 export const TRAIL_MAX = 16
 
@@ -31,6 +34,7 @@ uniform sampler2D uPic;
 uniform float uCell;          // css px per dither cell
 uniform vec4 uTrail[${TRAIL_MAX}]; // cursor path: x, y, pull x, pull y
 uniform int uTrailN;
+uniform vec3 uTone;           // black point, white point, gamma, for its 1-bit dots
 uniform float uOrb;           // 0 flat .. 1 the whole canvas lies round a ball
 
 const float ORB = ${ORB.toFixed(3)};
@@ -38,6 +42,8 @@ const float ORB = ${ORB.toFixed(3)};
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer8(vec2 a) { a = mod(floor(a), 8.0); return bayer2(a * 0.25) * 0.0625 + bayer2(a * 0.5) * 0.25 + bayer2(a); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+float toned(vec3 rgb) { return pow(clamp((dot(rgb, vec3(0.299, 0.587, 0.114)) - uTone.x) / (uTone.y - uTone.x), 0.0, 1.0), uTone.z); }
 
 // How far the cursor's trail has pulled the point at p.
 vec2 pull(vec2 p) {
@@ -105,7 +111,7 @@ void main() {
   vec2 g = vec2(gl_VertexID % uGrid.x, gl_VertexID / uGrid.x);
   vec2 home = (g + 0.5) * uCell - uSize * 0.5;
   vec3 rgb = textureLod(uPic, toUv(home), 1.0).rgb;
-  float lum = pow(dot(rgb, vec3(0.299, 0.587, 0.114)), 0.8);
+  float lum = toned(rgb);
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
   gl_PointSize = 0.0;
   vAlpha = 0.0;
@@ -182,6 +188,13 @@ uniform float uDots;    // 1: the picture is dither dots itself, and they stay o
 uniform float uCoarse;  // 1: breaks into dither where it bends hardest
 uniform float uEdge;    // how dark the hairline round the print is
 uniform float uDim;     // 0 as it is .. 1 black
+uniform float uPrint;   // 1: printed in 1-bit dots, but for where it is bare
+uniform float uFar;     // how far it breaks into them away from the middle of the canvas, 0..1
+uniform vec2 uFarFrom;  // from here to here, of the way to a corner
+uniform vec4 uBare;     // the middle of the bare part (local px), its radius, and the share of it still bare
+const float RAGGED = 90.0; // px, how deep the edge of the bare part breaks up
+const vec3 INK = vec3(0.055, 0.055, 0.063);
+const vec3 BONE = vec3(0.933, 0.925, 0.906);
 in vec2 vLocal;
 out vec4 o;
 
@@ -196,8 +209,9 @@ vec2 perX, perY;
 vec4 pic(vec2 l) { return textureGrad(uPic, toUv(l), perX, perY) * inside(l); }
 
 void main() {
-  perX = dFdx(vLocal) / uSize * uCrop.zw * 0.707;
-  perY = dFdy(vLocal) / uSize * uCrop.zw * 0.707;
+  vec2 alongX = dFdx(vLocal), alongY = dFdy(vLocal);
+  perX = alongX / uSize * uCrop.zw * 0.707;
+  perY = alongY / uSize * uCrop.zw * 0.707;
   vec2 at = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
   vec2 cell = floor(at / uCell);
   float t = bayer8(cell) + 1.0 / 128.0;
@@ -243,18 +257,49 @@ void main() {
 
   // Round the ball, it darkens towards the rim.
   float rim = length(at - uRes * 0.5) / (length(uRes) * 0.5);
-  col *= 1.0 - uOrb * 0.28 * smoothstep(0.35, 1.05, rim);
-  col *= 1.0 - uDim;
+  float dark = (1.0 - uOrb * 0.28 * smoothstep(0.35, 1.05, rim)) * (1.0 - uDim);
+  col *= dark;
 
   // The picture fills in cell by cell, in its own grid.
   vec2 own = floor((l + uSize * 0.5) / uCell);
   float on = step(mix(bayer8(own), hash(own), 0.6) + 0.001, uFill);
+
+  float strength = uAlpha, lift = 1.0;
+  if (uPrint > 0.5 || uFar > 0.0) {
+    vec2 pin = floor(orb(uCentre) * uDpr + 0.5) / uDpr; // the dots go where the picture goes
+    vec2 c = floor((at - pin) / uCell);
+    vec2 toMid = (c + 0.5) * uCell + pin - at;
+    vec2 m = vLocal + (alongX * toMid.x - alongY * toMid.y) * uDpr; // the dot's middle, on the picture
+    bool open;
+    if (uPrint > 0.5) {
+      open = length(m - uBare.xy) + (hash(c) - 0.5) * RAGGED < uBare.z && hash(c.yx + 17.3) < uBare.w;
+      lift = uBare.w * smoothstep(0.0, 1.0, uBare.z / length(uSize));
+    } else {
+      float out_ = length(at + toMid - uRes * 0.5) / (length(uRes) * 0.5);
+      open = hash(c) >= uFar * smoothstep(uFarFrom.x, uFarFrom.y, out_);
+    }
+    if (!open) {
+      on = step(hash(c) + 0.001, uFill);
+      vec2 b = m - d;
+      float th = bayer8(c) + 0.02;
+      // Where it bends, its dots part into the pair of colours.
+      vec2 dx = perX * uCell * uDpr, dy = perY * uCell * uDpr;
+      bool one = toned(textureGrad(uPic, toUv(b - s), dx, dy).rgb) > th;
+      bool two = toned(textureGrad(uPic, toUv(b + s), dx, dy).rgb) > th;
+      vec2 e2 = uSize * 0.5 - abs(b);
+      float in_ = step(uCell, min(e2.x, e2.y)); // a line of ink round it, one dot wide
+      col = mix(INK, one && two ? BONE : one ? vec3(1.0, 0.36, 0.15) : two ? vec3(0.19, 0.455, 1.0) : INK, in_ * uAlpha);
+      a = inside(b);
+      col *= a * dark;
+      strength = 1.0; // fainter dots, but nothing shows through them
+    }
+  }
   col *= on; a *= on;
 
   vec2 q = abs(vLocal - vec2(0.0, uShadow.x)) - uSize * 0.5;
   float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-  float shade = uShadow.z * uFill * (1.0 - smoothstep(-0.5 * uShadow.y, 0.6 * uShadow.y, sd));
-  o = vec4(col, a + shade * (1.0 - a)) * uAlpha;
+  float shade = uShadow.z * lift * uFill * (1.0 - smoothstep(-0.5 * uShadow.y, 0.6 * uShadow.y, sd));
+  o = vec4(col, a + shade * (1.0 - a)) * strength;
 }
 `
 
@@ -318,6 +363,12 @@ export interface Picture {
   onPage?: 'whole' | 'dots'
   /** On a light page: its grains are ink, and so is the line round it. */
   ink?: boolean
+  /** For its 1-bit dots (wallTone.ts). */
+  tone?: Tone
+  /** Printed in those dots, but for a bare part: its middle (px from the picture's), its radius, and the share of it not yet dots again. */
+  print?: { x: number; y: number; r: number; kept: number }
+  /** The same dots, but only away from the middle of the canvas (FAR in gallery/wallGrid.ts): how much of that, 0..1. */
+  far?: number
   /** How much darker it is, 0..1. It stays solid. */
   dim?: number
 }
@@ -436,6 +487,7 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
         gl.uniform1f(at('uCell'), cell)
         gl.uniform1f(at('uDpr'), D)
         gl.uniform1f(at('uAlpha'), p.opacity)
+        gl.uniform3fv(at('uTone'), p.tone ?? PLAIN)
         gl.uniform1i(at('uTrailN'), trail.count)
         gl.uniform1f(at('uOrb'), trail.orb ?? 0)
         if (trail.count) gl.uniform4fv(at('uTrail'), trail.data, 0, trail.count * 4)
@@ -473,6 +525,10 @@ export function createWallScene(canvas: HTMLCanvasElement): WallScene | null {
           gl.uniform1f(pics.at('uCoarse'), p.onPage ? 0 : 1)
           gl.uniform1f(pics.at('uEdge'), p.onPage ? 0 : p.ink ? 0.92 : 0.25)
           gl.uniform1f(pics.at('uDim'), p.dim ?? 0)
+          gl.uniform1f(pics.at('uPrint'), p.print ? 1 : 0)
+          gl.uniform1f(pics.at('uFar'), p.far ?? 0)
+          gl.uniform2f(pics.at('uFarFrom'), FAR[0], FAR[1])
+          gl.uniform4f(pics.at('uBare'), p.print?.x ?? 0, p.print?.y ?? 0, p.print?.r ?? 0, p.print?.kept ?? 0)
           const mesh = trail.orb ? MESH : 1
           gl.uniform1i(pics.at('uMesh'), mesh)
           gl.drawArrays(gl.TRIANGLES, 0, mesh * mesh * 6)

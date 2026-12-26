@@ -98,6 +98,7 @@ export class FluidScene {
         uArtFromA: { value: new Vector3(0, 0, 0) },
         uArtFromB: { value: new Vector3(0, 0, 0) },
         uFlood: { value: 0 },
+        uWet: { value: 0 },
         uFloodOrigin: { value: new Vector2(0.3, 0.3) },
         uRise: { value: 0 },
         uRiseColor: { value: new Vector3() },
@@ -157,11 +158,12 @@ export class FluidScene {
   }
 
   // Hero → About ink flood: 0 = none, 1 = the screen is ink. (x, y) is
-  // where it starts, in uv (y up).
-  setFlood(k: number, x: number, y: number) {
+  // where it starts, in uv (y up). `wet`: how far the liquid shows through it.
+  setFlood(k: number, x: number, y: number, wet: number) {
     if (!this.supported) return
     const u = this.composite.uniforms
     u.uFlood.value = k
+    u.uWet.value = wet
     u.uFloodOrigin.value.set(x, y)
   }
 

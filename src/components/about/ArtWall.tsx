@@ -2,8 +2,9 @@
  * ArtWall.tsx — the About art wall, drawn on one canvas (wallScene.ts)
  *
  * As the Hero's ink floods the screen, bone grains fall out of it and gather
- * into the pictures: the profile first, then ring by ring, 1-bit at first and
- * then in full tone. Further on, the pictures come apart again and their grains
+ * into the pictures: the profile first, then ring by ring. They stay in 1-bit dots;
+ * the real picture opens round a mouse over it, or a finger, and the dots are quick
+ * to come back. Further on, the pictures come apart again and their grains
  * draw the outlines of the About tiles; each outline thins out as its real tile
  * arrives. The photo sets off early, crossing as grains to re-form in its own tile.
  * Scrubbed by scroll, so it runs both ways.
@@ -21,7 +22,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { frame, cancelFrame, type MotionValue } from 'framer-motion'
-import { floatOf, layoutWall, restless, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, WALL_FOOT_PX, WALL_NAV_PX, type WallCell } from './wallLayout'
+import { bare, floatOf, layoutWall, restless, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, WALL_FOOT_PX, WALL_NAV_PX, type Bare, type WallCell } from './wallLayout'
+import { readTone, type Tone } from './wallTone'
 import { createPageWarp } from './pageWarp'
 import { ditherTo } from '../style/ditherMask'
 import { BREAK_LEN, broken } from '../projects/arrival'
@@ -32,6 +34,9 @@ const FIT_W = 0.88
 const DRIFT_END = 0.15   // progress at which the pictures stop drifting apart
 const FIXED_UNTIL = 0.3  // anywhere while About is pinned; the swap is unseen
 const LOAD_S = 0.8       // a picture that arrives late still forms, over this
+
+const TOUCH_MS = 1400    // a picture stays bare after a finger has left it
+const RAGGED = 90        // px, as in wallScene.ts
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
@@ -88,7 +93,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     canvas.addEventListener('webglcontextlost', onLost)
 
     // ── Pictures ──
-    const loaded = new Map<string, { texture: WebGLTexture; ratio: number; at: number }>()
+    const loaded = new Map<string, { texture: WebGLTexture; ratio: number; at: number; tone: Tone }>()
     let gone = false
     images.forEach(async (src, i) => {
       const img = new Image()
@@ -98,8 +103,9 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
         const h = Math.min(img.naturalHeight, i === profileIndex ? 1100 : 720)
         const bitmap = await createImageBitmap(img, { resizeHeight: h, resizeWidth: Math.round(h * img.naturalWidth / img.naturalHeight), resizeQuality: 'high' })
         const texture = gone ? null : scene.upload(bitmap)
+        const tone = readTone(bitmap)
         bitmap.close()
-        if (texture) loaded.set(src, { texture, ratio: img.naturalWidth / img.naturalHeight, at: performance.now() })
+        if (texture) loaded.set(src, { tone, texture, ratio: img.naturalWidth / img.naturalHeight, at: performance.now() })
       } catch { /* a missing picture leaves its place empty */ }
     })
 
@@ -130,6 +136,31 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     const keyOf = (c: WallCell) => c.x * 10000 + c.y
     const onMouse = (e: PointerEvent) => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true } }
     const offMouse = () => { mouse.on = false }
+    // A finger has nothing to hover with: the picture it touches opens, and stays so a moment.
+    const touch = { x: 0, y: 0, until: 0 }
+    const onTouch = (e: PointerEvent) => { if (e.pointerType !== 'mouse') { touch.x = e.clientX; touch.y = e.clientY; touch.until = performance.now() + TOUCH_MS } }
+    window.addEventListener('pointerdown', onTouch, { passive: true })
+    const bared = new Map<number, Bare & { x: number; y: number }>() // and where it opened, px from the picture's middle
+    const uncover = (cells: WallCell[], rests: boolean, now: number, dt: number) => {
+      const p = mouse.on ? mouse : now < touch.until ? touch : null
+      const over = p && rests ? [...cells].reverse().find((c) => Math.abs(p.x - c.x) < c.w / 2 && Math.abs(p.y - canvasTop - c.y) < c.h / 2) : undefined
+      let any = false
+      for (const c of cells) {
+        const was = bared.get(keyOf(c)) ?? { open: 0, kept: 0, x: 0, y: 0 }
+        if (c !== over && !was.kept) continue
+        const from = c === over && !was.open && p ? { x: p.x - c.x, y: p.y - canvasTop - c.y } : was
+        bared.set(keyOf(c), { x: from.x, y: from.y, ...bare(was, c === over, dt) })
+        any = true
+      }
+      return any
+    }
+    /** What of it is dots: all, but for what the cursor has opened. */
+    const printOf = (c: WallCell) => {
+      const b = bared.get(keyOf(c))
+      if (!b?.kept) return { x: 0, y: 0, r: -RAGGED, kept: 0 }
+      const far = Math.hypot(c.w / 2 + Math.abs(b.x), c.h / 2 + Math.abs(b.y)) * 1.1 + RAGGED
+      return { x: b.x, y: b.y, r: (1 - (1 - b.open) ** 2) * far - RAGGED / 2, kept: b.kept }
+    }
     window.addEventListener('pointermove', onMouse, { passive: true })
     document.documentElement.addEventListener('pointerleave', offMouse)
     const follow = (cells: WallCell[], w: number, h: number, dt: number) => {
@@ -167,6 +198,8 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       const fill = clamp01((t - 0.62) / 0.38)
       const drift = clamp01(v / DRIFT_END)
       return {
+        tone: tex.tone,
+        print: printOf(c),
         x: c.x + c.driftX * drift,
         y: c.y + c.driftY * drift,
         w: c.w,
@@ -188,13 +221,13 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     const photosOf = (c: WallCell, v: number, now: number): Picture[] => {
       const tex = loaded.get(c.src)
       if (!tex) return []
-      const look = { texture: tex.texture, ratio: tex.ratio, focus: [0.5, live.current.photoFocus] as [number, number], tiltX: 0, tiltY: 0, opacity: 1 }
+      const look = { tone: tex.tone, texture: tex.texture, ratio: tex.ratio, focus: [0.5, live.current.photoFocus] as [number, number], tiltX: 0, tiltY: 0, opacity: 1 }
       const arrived = clamp01((now - tex.at) / (LOAD_S * 1000))
       const onWall = { x: c.x, y: c.y, w: c.w, h: c.h }
       const broken = through(v, PHOTO.BREAK)
       if (broken <= 0) {
         const t = Math.min(clamp01((v - c.formStart) / FORM_LEN), arrived)
-        return t <= 0 ? [] : [{ ...look, ...onWall, form: clamp01(t / 0.66), fill: clamp01((t - 0.62) / 0.38), route: { kind: 'ink' }, shadow: c.shadow }]
+        return t <= 0 ? [] : [{ ...look, ...onWall, print: printOf(c), form: clamp01(t / 0.66), fill: clamp01((t - 0.62) / 0.38), route: { kind: 'ink' }, shadow: c.shadow }]
       }
       const b = tileRef.current?.getBoundingClientRect()
       if (!b) return []
@@ -202,7 +235,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       const inTile = { x: b.left + b.width / 2, y: b.top - canvasTop + b.height / 2, w: b.width - 2, h: b.height - 2 }
       const across = through(v, PHOTO.CROSS)
       const out: Picture[] = []
-      if (across < 1) out.push({ ...look, ...onWall, form: 1 - across, fill: 1 - broken, route: { kind: 'place', ...inTile }, shadow: c.shadow })
+      if (across < 1) out.push({ ...look, ...onWall, print: printOf(c), form: 1 - across, fill: 1 - broken, route: { kind: 'place', ...inTile }, shadow: c.shadow })
       const fill = through(v, PHOTO.FILL)
       if (across > 0 && (live.current.keepPhoto || fill < 1)) {
         out.push({ ...look, ...inTile, form: Math.min(across, arrived), fill: Math.min(fill, arrived), route: { kind: 'place', ...onWall }, shadow: { y: 0, blur: 1, a: 0 } })
@@ -211,8 +244,8 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     }
 
     // The photo goes from under its dither just before that breaks up.
-    const bared = (k: number) => broken(k + BREAK_LEN * 0.4, -1)
-    const under = (k: number) => { ditherTo(canvas, 1 - bared(k)) }
+    const bareAt = (k: number) => broken(k + BREAK_LEN * 0.4, -1)
+    const under = (k: number) => { ditherTo(canvas, 1 - bareAt(k)) }
     const offLeave = leave.on('change', under)
     under(leave.get())
 
@@ -228,7 +261,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       const { wall: cells, size: s } = live.current
       const v = raw.get()
       const fixed = v < FIXED_UNTIL
-      const onScreen = v > -0.12 && bared(leave.get()) < 1 && canvas.parentElement!.getBoundingClientRect().bottom > 0
+      const onScreen = v > -0.12 && bareAt(leave.get()) < 1 && canvas.parentElement!.getBoundingClientRect().bottom > 0
       const position = fixed ? 'fixed' : 'absolute'
       if (canvas.style.position !== position) canvas.style.position = position
       const visibility = onScreen ? 'visible' : 'hidden'
@@ -240,9 +273,11 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       cursor.update(now)
       const b = build.get()
       const floats = restless(v) > 0
-      if (floats) follow(cells, s.w, s.h, Math.min(0.05, (now - lastAt) / 1000))
+      const dt = Math.min(0.05, (now - lastAt) / 1000)
+      if (floats) follow(cells, s.w, s.h, dt)
+      const changes = uncover(cells, floats, now, dt)
       lastAt = now
-      if (!floats && v === lastV && b === lastBuild && !live.current.dirty && !moving && !trail.count && !wasTrailing) return
+      if (!floats && v === lastV && b === lastBuild && !live.current.dirty && !moving && !changes && !trail.count && !wasTrailing) return
       lastV = v
       lastBuild = b
       live.current.dirty = false
@@ -265,6 +300,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
       cancelFrame(render)
       cursor.dispose()
       window.removeEventListener('pointermove', onMouse)
+      window.removeEventListener('pointerdown', onTouch)
       document.documentElement.removeEventListener('pointerleave', offMouse)
       canvas.removeEventListener('webglcontextlost', onLost)
       page.dispose()

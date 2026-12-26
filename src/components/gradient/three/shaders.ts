@@ -355,6 +355,7 @@ uniform vec2 uWordShift;    // how far each word has scrolled since it was drawn
 uniform vec4 uPulses[3];    // ripples: xy = origin in uv, z = progress 0..1, w = strength (0 = none)
 uniform vec3 uPulseLook;    // push, colour split (both in screen heights), ink
 uniform float uFlood;       // 0..1 Hero → About ink flood (scroll-driven)
+uniform float uWet;         // 0..1 the liquid showing through that ink, behind About's art wall
 uniform float uDrift;       // how far the grains of type stray as it dissolves (1 = the name's)
 uniform float uRise;        // 0..1 About → Projects: the light ground coming up (projects/arrival.ts)
 uniform float uRiseInk;     // 1: the type on it is ink, 0: bone
@@ -465,6 +466,7 @@ void main() {
   vec2 cell = (cellId + 0.5) * uDitherPx;
   vec2 uv0 = cell / uRes;
   vec3 color = texture2D(uCells, (cellId + 0.5) / uCellRes).rgb;
+  vec3 liquid = color;
 
   float ground = dot((uBase0 + uBase1) * 0.5, vec3(0.299, 0.587, 0.114));
   float risen = 0.0;
@@ -535,7 +537,9 @@ void main() {
     float f = uFlood * (maxd + 0.6) - dd - (nz - 0.5) * 0.6 + seed;
     float m = clamp(f / 0.16, 0.0, 1.0);
     float flooded = dithered(m, cellId);
-    color = mix(color, uTextColor, flooded);
+    // Once it is full the ink comes alive, patch by patch.
+    float wet = dithered(clamp(uWet * 1.7 - nz * 0.7, 0.0, 1.0), cellId);
+    color = mix(color, mix(uTextColor, liquid, wet), flooded);
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);

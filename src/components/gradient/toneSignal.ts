@@ -9,4 +9,9 @@ export interface ToneProbe {
   /** Average brightness at each point, 0..1. Returns true while undecided, to be asked again soon. */
   answer: (tones: number[]) => boolean
 }
-export const toneSignal: { probe: ToneProbe | null } = { probe: null }
+interface Box { left: number; top: number; width: number; height: number }
+export const toneSignal: {
+  probe: ToneProbe | null
+  /** While the Gallery's wall is up: how light it is behind a box on the screen, 0..1 (PrintWall.tsx). */
+  wall: ((box: Box) => number | null) | null
+} = { probe: null, wall: null }

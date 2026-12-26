@@ -460,9 +460,12 @@ export default function FluidGradient() {
       const id = hoverSignal.section > 0 ? ORDER[hoverSignal.section] : sectionInView()
       const k = arrival()
       const away = departure()
+      // None behind the art wall either: only the liquid, until its pictures have come apart.
+      const p = aboutAt()
+      const wallUp = p > -0.1 && p < 0.3
       // No picture while About turns into Projects, nor from there on: the Gallery is all pictures, and Contact is one.
       const between = hoverSignal.section <= 0 && ((k > 0.02 && k < 0.98) || away > 0.02)
-      const want = between ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : id === 'contact' && ON_DARK.includes(sectionInView() ?? '') ? CONTACT_ON_DARK : (id && SECTION_ART[id]) || null
+      const want = between || wallUp ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : id === 'contact' && ON_DARK.includes(sectionInView() ?? '') ? CONTACT_ON_DARK : (id && SECTION_ART[id]) || null
       if (loading) loading = document.querySelector('[data-loading]') !== null
       else if (!heroPiece) {
         heroNext ??= drawPiece()
@@ -524,17 +527,23 @@ export default function FluidGradient() {
 
     // Hero → About ink flood. In: the Hero scrolling away (full just before
     // About pins). Out: About progress 0.27→0.39, after the art wall has
-    // developed on the ink. Origin: the name's centre.
+    // developed on the ink. Origin: the name's centre. Once full, the ink turns to
+    // About's own liquid, white over dark, for the wall to hang on.
     const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
+    const WET = [-0.03, 0.04]
     let floodNow = 0
+    /** About progress, below 0 while the Hero is still leaving. */
+    function aboutAt() {
+      const about = document.getElementById('about')
+      return about ? -about.getBoundingClientRect().top / (h * 6) : -1
+    }
     function updateFlood() {
       const hero = document.getElementById('hero')
       if (!hero) return
       const r = hero.getBoundingClientRect()
       let k = Math.max(0, Math.min(1, (-r.top / r.height - 0.03) / 0.85))
-      const about = document.getElementById('about')
-      if (about && k > 0) {
-        const p = -about.getBoundingClientRect().top / (h * 6)
+      const p = aboutAt()
+      if (k > 0) {
         k *= 1 - smooth((p - 0.27) / 0.12)
       }
       let ox = 0.3
@@ -545,7 +554,7 @@ export default function FluidGradient() {
         if (b.width > 0) { ox = (b.left + b.width / 2) / w; oy = 1 - (b.top + b.height / 2) / h }
       }
       floodNow = k
-      scene.setFlood(k, ox, oy)
+      scene.setFlood(k, ox, oy, smooth((p - WET[0]) / (WET[1] - WET[0])))
     }
 
     const arrival = () => {

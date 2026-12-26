@@ -6,17 +6,20 @@
  * along the cursor's path; buttons lie over them for the mouse, keys and screen
  * readers. The page's wheel still scrolls the page; a sideways swipe moves the wall.
  * Left alone, the wall lies round a ball that keeps turning, very slowly, the way it
- * was last thrown. The print under the mouse comes a little nearer, bent as the wall
+ * was last thrown. Its middle is in full colour, and towards the rim the prints break
+ * into black and white dots. The print under the mouse clears and comes a little nearer, bent as the wall
  * is, and the others step back into the dark. Without WebGL2 the buttons hold plain images instead.
  */
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import { frame, cancelFrame, useReducedMotion } from 'framer-motion'
 import { createWallScene, type Outline, type Picture, type Trail } from '../about/wallScene'
+import { readLights, toned, type Tone } from '../about/wallTone'
+import { toneSignal } from '../gradient/toneSignal'
 import { createCursorTrail } from '../style/cursorTrail'
 import { artworks } from '../../data/galleryData'
 import { departureOf, exitOf, fillAt, formAt, outlineAt } from './departure'
 import { printLeft } from '../contact/arrival'
-import { boxOn, capped, farOf, flatAt, glide, makeWall, openedAt, placesOf, startOf, towards, type Place, type Vec } from './wallGrid'
+import { FAR, boxOn, capped, farOf, flatAt, glide, makeWall, openedAt, placesOf, startOf, towards, type Place, type Vec } from './wallGrid'
 
 const DRIFT = 16         // px/s, as the ball turns by itself
 const DRIFT_S = 1        // it gets going, and stops, over this
@@ -28,6 +31,7 @@ const ORB_HELD_S = 0.16  // the same, once it is dragged
 const ORB_OUT_S = 0.3
 const NEAR = { BY: 9, IN_S: 0.09, OUT_S: 0.18, PRESSED: 0.35 } // the print pointed at: px it grows to each side (gaps are 20)
 const DIM = { BY: 0.25, S: 0.22 } // the others, while the mouse is looking
+const DOTS_S = 0.25      // for the far prints to break into dots, or clear
 const OPEN_S = 0.55
 const LOAD_S = 0.6       // a picture that arrives late still forms, over this
 const LINE = 0.3         // round the one that is up
@@ -92,6 +96,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     let over = false // the mouse is on the wall
     const near = new Map<string, number>() // prints on their way to the mouse or back, 0..1
     let dim = 0
+    let dots = 1 // of the far prints; none while the keys are on the wall or one is up
     let keyed = false // the keys are on a print: it stays put, and flat, until the mouse moves
     let drift = 0 // px/s
     let way = Math.PI // of the drift, radians
@@ -101,7 +106,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     // ── Pictures ──
     const scene = still || plain ? null : createWallScene(canvas!)
     if (!scene && !still && !plain) { const id = setTimeout(() => setPlain(true)); return () => clearTimeout(id) }
-    const loaded = new Map<number, { texture: WebGLTexture; at: number }>()
+    const loaded = new Map<number, { texture: WebGLTexture; at: number; tone: Tone; light: (u: number, v: number) => number }>()
     let gone = false
     const load = async () => {
       // One after another: together they would hold the page up.
@@ -115,8 +120,9 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
           const h = Math.min(img.naturalHeight, 760)
           const bitmap = await createImageBitmap(img, { resizeHeight: h, resizeWidth: Math.round(h * ratioOf(id)), resizeQuality: 'high' })
           const texture = gone ? null : scene!.upload(bitmap)
+          const { tone, at: light } = readLights(bitmap)
           bitmap.close()
-          if (texture) loaded.set(id, { texture, at: performance.now() })
+          if (texture) loaded.set(id, { texture, tone, light, at: performance.now() })
         } catch { /* a missing picture leaves its frame empty */ }
       }
     }
@@ -247,6 +253,25 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
     let lastOrb = 0
     let last = performance.now()
     let settled = false
+    // For the nav's type over it: the middle of a few points, so half on a print counts as half.
+    let shown = false
+    const behind = (box: { left: number; top: number; width: number; height: number }) => {
+      if (!shown || up) return null
+      const places = placesOf(wall, pos).filter((p) => p.seen)
+      let sum = 0
+      for (let i = 0; i < 15; i++) {
+        const at = { x: box.left + (box.width * ((i % 5) + 0.5)) / 5, y: box.top + (box.height * (0.25 + Math.floor(i / 5) * 0.25)) }
+        const q = flatAt(at, orb, wall.view)
+        const p = places.find((r) => q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h)
+        const tex = p && loaded.get(p.id)
+        if (!p || !tex) continue // the dark between them
+        const l = tex.light((q.x - p.x) / p.w, (q.y - p.y) / p.h)
+        const far = Math.hypot(at.x - wall.view.w / 2, at.y - wall.view.h / 2) / (Math.hypot(wall.view.w, wall.view.h) / 2)
+        sum += (dots * far > (FAR[0] + FAR[1]) / 2 ? toned(l, tex.tone) : l) * (1 - 0.2 * orb)
+      }
+      return sum / 15
+    }
+    if (scene) toneSignal.wall = behind
     const render = () => {
       const now = performance.now()
       const dt = Math.min(0.05, (now - last) / 1000)
@@ -257,8 +282,9 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
       const on = k > 0 && exit < 1
       const seen = on ? 'visible' : 'hidden'
       if (el.style.visibility !== seen) { el.style.visibility = seen; dirty = true }
-      if (!on) { v = { x: 0, y: 0 }; drift = orb = dim = 0; near.clear(); return }
+      if (!on) { v = { x: 0, y: 0 }; drift = orb = dim = 0; shown = false; near.clear(); return }
       const ready = k > 0.97 && exit < 0.3
+      shown = k > 0.9 && exit <= 0.1
       el.style.pointerEvents = ready ? 'auto' : 'none'
 
       // Where the wall is
@@ -315,6 +341,10 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
         if (dim !== to) easing = true
         dim += (to - dim) * (1 - Math.exp(-dt / DIM.S))
         if (Math.abs(to - dim) < 0.004) dim = to
+        const dotted = up || keyed || link.current.busy ? 0 : 1
+        if (dots !== dotted) easing = true
+        dots += (dotted - dots) * (1 - Math.exp(-dt / DOTS_S))
+        if (Math.abs(dotted - dots) < 0.004) dots = dotted
       }
       const moved = pos !== was
       was = pos
@@ -368,7 +398,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
         const form = Math.min(formAt(k, far), left.form, clamp01(late / 0.6), clamp01((1 - apart) / 0.6))
         const fill = Math.min(fillAt(k, far), left.fill, clamp01((late - 0.4) / 0.6), clamp01((1 - apart - 0.4) / 0.6))
         if (form <= 0) continue
-        const one: Picture = { ...look, ...at, w: p.w * grow, h: p.h * grow, dim: DIM.BY * dim * (1 - close), texture: tex.texture, ratio: ratioOf(p.id), form, fill, route: { kind: 'place', ...at, w: p.w * SMALL, h: p.h * SMALL } }
+        const one: Picture = { ...look, ...at, w: p.w * grow, h: p.h * grow, dim: DIM.BY * dim * (1 - close), far: dots * (1 - close), tone: tex.tone, texture: tex.texture, ratio: ratioOf(p.id), form, fill, route: { kind: 'place', ...at, w: p.w * SMALL, h: p.h * SMALL } }
         if (close) nearest.push(one)
         else pictures.push(one)
       }
@@ -392,6 +422,7 @@ export default function PrintWall({ ref, section, busy, onOpen, onMoved }: Props
 
     return () => {
       gone = true
+      if (toneSignal.wall === behind) toneSignal.wall = null
       cancelFrame(render)
       io.disconnect()
       ro.disconnect()

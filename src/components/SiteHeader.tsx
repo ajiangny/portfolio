@@ -13,8 +13,8 @@
  *     panel holding the sections and the settings.
  *
  * Colour: each entry is ink or bone depending on what is behind it: the canvas
- * brightness (gradient/toneSignal.ts) or a [data-nav-tone] element passing
- * under. So entries turn over one by one as the Hero's ink flood arrives.
+ * brightness (gradient/toneSignal.ts), the Gallery's wall, or a [data-nav-tone]
+ * element passing under. So entries turn over one by one as the Hero's ink flood arrives.
  * Hovering a link previews that section's palette in the fluid gradient (gated
  * to Hero inside FluidGradient). The monogram goes Home.
  */
@@ -91,12 +91,15 @@ export default function SiteHeader() {
     const paint = (canvas: number[] | null) => {
       const els = parts()
       const nexts: [HTMLElement, Tone, Tone][] = []
+      let onWall = false
       // 0 (dark) … 1 (light) behind each entry.
       const behind = els.map((el, i) => {
         const r = el.getBoundingClientRect()
+        const wall = toneSignal.wall?.(r) ?? null // moving pictures: all of what is behind it counts
         const over = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
           .map((e) => e.closest<HTMLElement>('[data-nav-tone]')).find(Boolean)
-        el.toggleAttribute('data-over', !!over)
+        el.toggleAttribute('data-over', !!over || wall !== null)
+        if (wall !== null) { onWall = true; return wall }
         const tone = over?.dataset.navTone ?? (canvas ? null : paletteTone(section.id))
         return tone ? Number(tone === 'light') : canvas![i]
       })
@@ -116,7 +119,7 @@ export default function SiteHeader() {
         const next = wait ? was : seen
         if (next !== el.dataset.tone) el.dataset.tone = next
       }
-      return doubts.size > 0
+      return doubts.size > 0 || onWall // it keeps turning: ask again soon
     }
     if (reduce) {
       const onScroll = () => paint(null)
