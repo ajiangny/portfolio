@@ -24,6 +24,7 @@
 
 import { clickOrigin } from '../components/rippleVeil'
 import { screenHeight } from '../style/screen'
+import { campNow } from '../components/contact/campNow'
 
 export interface Section {
   id: string
@@ -46,9 +47,11 @@ export const NAV_SECTIONS = SECTIONS.filter((s) => s.id !== 'hero')
 
 export const getSection = (id: string) => SECTIONS.find((s) => s.id === id)
 
-/** CSS color string for a section's theme, with an ink fallback. */
+/** CSS color string for a section's theme, with an ink fallback. Contact's by day is its sky's paper. */
 export function getSectionColor(id: string): string {
   const s = getSection(id)
+  const { light, paper } = campNow().look
+  if (id === 'contact' && light) return `rgb(${paper.map((v) => Math.round(v * 255)).join(', ')})`
   return s ? `rgb(${s.themeRgb.join(', ')})` : 'var(--color-ink)'
 }
 

@@ -33,6 +33,13 @@ export const SECTION_PALETTES: Record<string, SectionPalette> = {
   contact: { base: [rgb(12, 12, 14), rgb(4, 4, 5)], ink: rgb(110, 112, 120), energy: 0.3, dye: 0.25 },
 }
 
+// What the nav previews over the hero: dark and light by turns. Contact's is light, whatever
+// the hour; the page itself goes by New York's sky (contact/campSky.ts).
+export const PREVIEW_PALETTES: Record<string, SectionPalette> = {
+  ...SECTION_PALETTES,
+  contact: { base: SECTION_PALETTES.projects.base, ink: rgb(90, 90, 96), energy: 0.3 },
+}
+
 // Stable-fluids sim tuning.
 export const SIM = {
   // --- Resolution ---

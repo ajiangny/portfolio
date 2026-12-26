@@ -13,7 +13,7 @@ import { useEffect, useRef } from 'react'
 import useMediaQuery, { PHONE } from '../../hooks/useMediaQuery'
 import { SECTIONS } from '../../config/sections'
 import { FluidScene } from './three/FluidScene'
-import { SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
+import { PREVIEW_PALETTES, SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
 import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
 import { departureOf, light } from '../gallery/departure'
@@ -27,7 +27,7 @@ import { introOpened } from './introSignal'
 import { pulseSignal } from './pulseSignal'
 import { artCloseup } from './artCloseup'
 import { WORDS } from '../hero/wordmarkGlyphs'
-import { HERO_ART, SECTION_ART, type ArtFrame } from '../../data/sectionArt'
+import { CONTACT_ON_DARK, HERO_ART, SECTION_ART, type ArtFrame } from '../../data/sectionArt'
 import { DOT } from '../style/dither'
 import { ditherCell } from '../style/ditherMask'
 import { useLoadingContext } from '../../context/LoadingContext'
@@ -261,7 +261,7 @@ export default function FluidGradient() {
       hoverStrength += ((hovId ? 1 : 0) - hoverStrength) * ease
       if (!hoverDestId || hoverStrength < 0.002) { hoverPal = null; return pal }
 
-      const dest = SECTION_PALETTES[hoverDestId]
+      const dest = PREVIEW_PALETTES[hoverDestId]
       const from = hoverPal ?? { base0: dest.base[0], base1: dest.base[1], ink: dest.ink }
       hoverPal = {
         base0: lerp3(from.base0, dest.base[0], ease),
@@ -400,6 +400,7 @@ export default function FluidGradient() {
     let heroHeld = 0 // seconds the hero has been clean, or its piece fully formed
     let loading = true
     let artFrom: { x: number; y: number } | null = null
+    const ON_DARK = ['about', 'gallery', 'contact']
     const ART_DWELL = 120 // ms before a piece starts, so sweeping the nav or scrolling past stays calm
 
     function prepareArt(frame: ArtFrame) {
@@ -434,7 +435,7 @@ export default function FluidGradient() {
       const away = departure()
       // No picture while About turns into Projects, nor from there on: the Gallery is all pictures, and Contact is one.
       const between = hoverSignal.section <= 0 && ((k > 0.02 && k < 0.98) || away > 0.02)
-      const want = between ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : (id && SECTION_ART[id]) || null
+      const want = between ? null : id === 'hero' ? heroPiece : id === 'projects' && workSignal.art && hoverSignal.section <= 0 ? workSignal.art : id === 'contact' && ON_DARK.includes(sectionInView() ?? '') ? CONTACT_ON_DARK : (id && SECTION_ART[id]) || null
       if (loading) loading = document.querySelector('[data-loading]') !== null
       else if (!heroPiece) {
         heroNext ??= drawPiece()

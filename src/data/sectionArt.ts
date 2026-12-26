@@ -42,14 +42,18 @@ export const HERO_ART: ArtFrame[] = [
 
 // One piece each, in the section itself and when the nav previews it.
 export const SECTION_ART: Record<string, ArtFrame> = {
-  // Chanel and Coco on a drive. White on black (art15 turned over): this ground
-  // prints highlights, and paper would come out as a grey sheet.
-  about: { src: '/art/art15-night.webp', focus: [0.5, 0.52], at: [0.5, 0.5], zoom: 1, strength: 0.7 },
-  // A rabbit pushing a loaded cart, hard at work. art17 set in a wide sheet, so that all
-  // of it shows in the space between the names and the years.
-  projects: { src: '/art/art17-wide.webp', focus: [0.61, 0.5], at: [0.61, 0.5], zoom: 1, tall: { at: [0.5, 0.5], zoom: 1 }, strength: 0.6 },
+  // A small dog behind a ramen counter, by candlelight. art6 with its dark parts let go to
+  // black, or this ground would print the whole room as grey. In the open above the word when
+  // the nav previews it; on the page the room shows between the tiles.
+  about: { src: '/art/art6-night.webp', focus: [0.42, 0.57], at: [0.68, 0.25], zoom: 0.5, tall: { at: [0.5, 0.3], zoom: 0.8 }, strength: 1.5 },
+  // The shrine in the woods, from close by. art5 in grey with its light evened out, or this
+  // ground would print the shade under the trees as one flat tone.
+  projects: { src: '/art/art5-day.webp', focus: [0.52, 0.45], at: [0.6, 0.42], zoom: 0.7, tall: { at: [0.5, 0.42], zoom: 1 }, strength: 0.9 },
   // A white bust on black, like a piece in a dark room.
   gallery: { src: '/art/art7.webp', focus: [0.6, 0.42], at: [0.84, 0.32], zoom: 0.72 },
-  // Company round a campfire, turned over like About's. For the nav alone: the page has a camp of its own.
-  contact: { src: '/art/art16-night.webp', focus: [0.5, 0.45], at: [0.5, 0.45], zoom: 1, strength: 0.6 },
+  // Company round a campfire, in ink on paper. For the nav alone: the page has a camp of its own.
+  contact: { src: '/art/art16.webp', focus: [0.5, 0.45], at: [0.5, 0.45], zoom: 1, strength: 1 },
 }
+// The same turned over, for when the nav previews it from a dark section: that prints
+// highlights, and paper would come out as a grey sheet.
+export const CONTACT_ON_DARK: ArtFrame = { ...SECTION_ART.contact, src: '/art/art16-night.webp', strength: 0.6 }
