@@ -12,7 +12,7 @@
  * the other sections stay calm so their content reads cleanly. It crossfades
  * across seams just like the colours.
  */
-import { rgb, type Vec3 } from './colors'
+import { rgb, type Vec3 } from './colors.ts'
 
 export interface SectionPalette {
   base: [Vec3, Vec3]
@@ -83,7 +83,7 @@ export const GRADIENT = {
   // --- Dithered chrome look (composite) ---
   DITHER_CSS_PX: 2,      // ordered-dither cell in CSS px (0 = smooth, no dither)
   DITHER_LEVELS: 4,      // tones per colour channel after dithering (2 = pure 1-bit)
-  ABERRATION: 0.009,     // resting red/cyan split, in uv (always on, centre-out)
+  ABERRATION: 0.009,     // resting split into a spectrum, in uv (always on, centre-out)
   ABERRATION_HOT: 0.03,  // extra split around the moving cursor and in fast flow
   ART_STRENGTH: 0.3,     // how dark the artwork close-ups print (0 = off, 1 = full ink)
   ART_FORM_S: 2.4,       // seconds for the dither to gather into it
@@ -95,12 +95,12 @@ export const GRADIENT = {
   ART_FADE_S: 0.6,       // seconds for it to scatter again
   PULSE_S: 3.6,          // seconds a pulse takes to cross the screen
   PULSE_PUSH: 0.12,      // how far its front pushes the type and the picture, in screen heights
-  PULSE_SPLIT: 0.04,    // red/cyan fringe on the front, likewise
+  PULSE_SPLIT: 0.04,    // colour fringe on the front, likewise
   PULSE_INK: 0.5,        // how dark the front prints
   PULSE_SOFT: 0.15,      // strength when the artwork changes without a click (a click = 1)
   MORPH_S: 1.1,          // seconds for the name to re-form as the hovered section's (and back)
   TEXT_WARP: 0.28,       // how hard the flow bends [data-gl-text] type (velocity in grid heights × this)
-  TEXT_SPLIT: 0.034,     // red/cyan fringe of that type along the flow
+  TEXT_SPLIT: 0.034,     // colour fringe of that type along the flow
   TEXT_SCALE: 0.75,      // text canvas resolution vs the framebuffer
   MOBILE_TEXT_FLOW: 0.3, // phones: TEXT_WARP / TEXT_SPLIT × this
 }

@@ -6,7 +6,7 @@
  *   • The blackletter (Gutenberg Textura) name in ink, spanning the width
  *     (HeroWordmark): "Jiang" steps right under "Andrew"; on phones the two
  *     stack left. It holds still; the background shader traces it
- *     and the cursor's flow ripples and red/cyan-fringes the letterforms
+ *     and the cursor's flow ripples and parts the letterforms into a spectrum
  *     (FluidGradient, [data-gl-text]).
  *   • As the Hero exits, the About section's white entry panel peeks into the
  *     bottom of the viewport from below — no animated panel in Hero.

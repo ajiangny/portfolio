@@ -42,7 +42,7 @@ import { BIO_PARAGRAPHS } from '../../data/aboutData'
 
 // ── Staggered assembly wrapper — transparent grid child, driven by `build` ───
 // Each tile soaks in as ink: drops spread through it in dither dots (inkMask.ts)
-// with a few loose red and cyan ones running ahead. No mask is left at rest,
+// with a few loose orange and blue ones running ahead. No mask is left at rest,
 // which gives the tiles their glass back.
 
 interface AssembleProps {

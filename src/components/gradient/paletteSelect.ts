@@ -1,8 +1,8 @@
 // src/components/gradient/paletteSelect.ts
 // Pure: choose the active section palette by viewport centre and crossfade
 // toward the next once the section's progress passes seamFade.
-import { lerp3, type Vec3 } from './colors'
-import type { SectionPalette } from './gradientConfig'
+import { lerp3, type Vec3 } from './colors.ts'
+import type { SectionPalette } from './gradientConfig.ts'
 
 export interface SectionRect {
   top: number

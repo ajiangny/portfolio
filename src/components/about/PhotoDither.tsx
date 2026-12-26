@@ -7,6 +7,7 @@
  */
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from 'react'
 import { motion, useReducedMotion, useTransform, type MotionValue } from 'framer-motion'
+import { inSight } from './inSight'
 import { BALL_BRUSH, createPhotoDither } from './photoDots'
 import { DOT } from '../style/dither'
 import { PHOTO, through } from './wallLayout'
@@ -76,9 +77,18 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, foc
     let at: { x: number; y: number } | null = null // where it is pushing
     let raf = 0
     let last = 0
+    let unseen = 0
+    let waits = false
     const draw = (now: number) => {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000))
       last = now
+      if (!inSight(tile)) { // nothing to draw: it goes on at the first scroll that brings it back
+        at = null
+        waits = ++unseen > 10 // frames, as it shows a little after the scroll
+        raf = waits ? 0 : requestAnimationFrame(draw)
+        return
+      }
+      unseen = 0
       if (at) dither.push(at.x, at.y, at.x, at.y) // what is under a resting cursor stays clear
       raf = dither.step(dt) ? requestAnimationFrame(draw) : 0
     }
@@ -99,12 +109,12 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, foc
 
     const off = new AbortController()
     const on = { signal: off.signal, passive: true }
-    const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(draw) } }
+    const wake = () => { if (!raf) { unseen = 0; waits = false; last = performance.now(); raf = requestAnimationFrame(draw) } }
     const rub = (e: PointerEvent) => {
       const r = tile.getBoundingClientRect()
       const to = { x: e.clientX - r.left - 1, y: e.clientY - r.top - 1 }
       const over = to.x > 0 && to.y > 0 && to.x < r.width && to.y < r.height
-      if (!over || progress.get() < PHOTO.FILL[1] || document.documentElement.classList.contains('holding-dog')) { at = null; return }
+      if (!over || !inSight(tile) || progress.get() < PHOTO.FILL[1] || document.documentElement.classList.contains('holding-dog')) { at = null; return }
       const from = at ?? to
       dither.push(from.x, from.y, to.x, to.y)
       at = to
@@ -122,7 +132,7 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, foc
     window.addEventListener('pointermove', rub, on)
     window.addEventListener('pointerdown', rub, on)
     for (const kind of ['pointerup', 'pointercancel'] as const) window.addEventListener(kind, (e) => { if (e.pointerType !== 'mouse') lift() }, on)
-    window.addEventListener('scroll', lift, on)
+    window.addEventListener('scroll', () => { lift(); if (waits) wake() }, on)
     document.documentElement.addEventListener('pointerleave', lift, on)
     return () => { cancelAnimationFrame(raf); ro.disconnect(); off.abort(); byBall.current = () => {} }
   }, [src, progress, tileRef, focus, still])

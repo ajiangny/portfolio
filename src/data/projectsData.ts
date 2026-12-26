@@ -93,7 +93,7 @@ export const works: Work[] = [
     tech: ['Python', 'Photoshop'],
     art: art('pear', 0.75),
     pictures: ['pear.webp'],
-    motion: 'pear.gif',
+    motion: 'pear.mp4',
     live: { href: 'https://www.pear.garden/', label: 'Visit site' },
   },
   {

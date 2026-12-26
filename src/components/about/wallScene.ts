@@ -4,7 +4,7 @@
 // lit where the picture's 1-bit dither is lit, flying home out of the ink (and
 // on to the outlines of the About tiles when it leaves). Then as the picture itself, which fills
 // in cell by cell over the landed grains. Both bend with the cursor's trail,
-// and the picture splits into red and cyan along it. The outlines of the About
+// and the picture splits into a spectrum along it. The outlines of the About
 // tiles bend the same way.
 import { GRADIENT } from '../gradient/gradientConfig'
 import { ORB } from '../gallery/wallGrid'
@@ -14,7 +14,7 @@ export const TRAIL_MAX = 16
 const WARP = {
   RADIUS: 95,     // px around the cursor's path that bends
   LIMIT: 46,      // px the picture can be pulled at most
-  SPLIT: 0.5,     // red/cyan split, as a share of the pull
+  SPLIT: 0.5,     // colour split, as a share of the pull
   DITHER: 0.9,    // how readily the bent part breaks into dither cells
   LINE: 0.6,      // how far the tiles' outlines follow, as a share of the pull
 }
@@ -189,10 +189,15 @@ float inside(vec2 l) {
   vec2 d = uSize * 0.5 - abs(l);
   return clamp(min(d.x, d.y) * uDpr + 0.5, 0.0, 1.0);
 }
-// Premultiplied sample, empty beyond the picture's edge.
-vec4 pic(vec2 l) { return texture(uPic, toUv(l), -0.5) * inside(l); }
+// Premultiplied sample, empty beyond the picture's edge. How finely it reads is worked out
+// once, for the picture lying flat: left to the card, that goes wrong wherever neighbouring
+// px take different paths below, and draws a thin line round what the cursor bends.
+vec2 perX, perY;
+vec4 pic(vec2 l) { return textureGrad(uPic, toUv(l), perX, perY) * inside(l); }
 
 void main() {
+  perX = dFdx(vLocal) / uSize * uCrop.zw * 0.707;
+  perY = dFdy(vLocal) / uSize * uCrop.zw * 0.707;
   vec2 at = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
   vec2 cell = floor(at / uCell);
   float t = bayer8(cell) + 1.0 / 128.0;
@@ -210,14 +215,28 @@ void main() {
   }
 
   vec2 s = d * ${WARP.SPLIT.toFixed(2)};
-  vec4 r = pic(l - s), g = pic(l), b = pic(l + s);
-  if (uCoarse < 0.5) g = b; // red against cyan, as the dots themselves split
-  vec3 col = vec3(r.r, g.g, b.b);
-  float a = max(g.a, max(r.a, b.a));
+  // Along the pull it parts into a spectrum, as the page's type does (SPECTRUM in gradient/three/shaders.ts).
+  vec4 g = pic(l);
+  vec3 col = g.rgb;
+  float a = g.a;
+  if (dot(s, s) > 0.01) {
+    vec3 sum = vec3(0.0), through = vec3(0.0);
+    float grain = uCoarse > 0.5 && uDots < 0.5 ? hash(floor(gl_FragCoord.xy)) - 0.5 : 0.0;
+    for (int i = 0; i < 7; i++) {
+      float at_ = (float(i) + grain) / 3.0 - 1.0;
+      vec3 q_ = (vec3(at_) - vec3(-0.62, 0.0, 0.62)) / 0.45;
+      vec3 w = exp(-q_ * q_);
+      vec4 v = pic(l + s * at_ * 1.3);
+      sum += v.rgb * w;
+      through += w;
+      a = max(a, v.a);
+    }
+    col = sum / through;
+  }
   float n = 4.0;
   col = mix(col, clamp(floor(col * n + t) / n, 0.0, 1.0), coarse);
   // Past the picture's edge only the fringes' light shows, never black.
-  a = max(g.a, min(a, max(col.r, col.b)));
+  a = max(g.a, min(a, max(col.r, max(col.g, col.b))));
 
   vec2 e = uSize * 0.5 - abs(l);
   col *= 1.0 - (1.0 - step(1.0, min(e.x, e.y))) * g.a * uEdge;
@@ -268,9 +287,9 @@ void main() {
   vec2 d = pull(uCentre + vLocal) * ${WARP.LINE.toFixed(2)};
   vec2 l = vLocal - d;
   vec2 s = d * ${WARP.SPLIT.toFixed(2)};
-  float red = line(l - s), cyan = line(l + s);
+  float red = line(l - s), mid = line(l), blue = line(l + s);
   float k = mix(uAlpha, 1.0, smoothstep(0.0, 9.0, length(d))); // brighter where it moves
-  o = vec4(vec3(0.933, 0.925, 0.906) * vec3(red, cyan, cyan), max(red, cyan)) * k;
+  o = vec4(vec3(0.933, 0.925, 0.906) * vec3(red, mid, blue), max(mid, max(red, blue))) * k;
 }
 `
 

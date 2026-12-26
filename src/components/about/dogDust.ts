@@ -1,7 +1,7 @@
 // dogDust.ts — a dog as loose dots, on a small canvas round it
 //
 // Every pixel of the sprite is a dot of its own. As the dog forms they drift in
-// from around it, some of them red or cyan until they settle, from the feet up;
+// from around it, some of them orange or blue until they settle, from the feet up;
 // coming apart is the same thing backwards.
 
 import { bayer } from '../style/dither'
@@ -9,7 +9,7 @@ import { bayer } from '../style/dither'
 const FRAMES = 8
 const ROOM = 26      // art pixels round the sprite for the dots to drift in
 const SPREAD = 0.55  // of the whole, between the first dot settling and the last
-const INKS = ['rgb(238 14 16)', 'rgb(14 236 231)']
+const INKS = ['rgb(255 112 48)', 'rgb(92 146 255)']
 
 interface Sprite { id: string; w: number; h: number; mid: number; trickW: number; body: { w: number; h: number } }
 interface Dot { x: number; y: number; ink: string; tint: string; from: number; dx: number; dy: number }

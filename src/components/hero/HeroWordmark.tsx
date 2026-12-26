@@ -3,9 +3,8 @@
  * chromatically split letters.
  *
  * Outlined blackletter glyphs (wordmarkGlyphs.ts, generated from Gutenberg Textura
- * by scripts/build-wordmark.mjs, so no font dependency at runtime). Each letter is its own <path> that springs away from the
- * cursor — the same mouse-repulsion feel the old text ElasticHeading had, but
- * computed in the SVG's user-space (viewBox 0 0 VB_W VB_H) so the push scales
+ * by scripts/build-wordmark.mjs, so no font dependency at runtime). Each letter is its
+ * own <path> that springs away from the cursor, computed in the SVG's user-space (viewBox 0 0 VB_W VB_H) so the push scales
  * proportionally with the wordmark at any width.
  *
  * Once scrolled into view the glyphs fill in through the site's dots, whether
@@ -31,7 +30,7 @@ const RADIUS = 190      // user-space units of influence around each letter
 const STRENGTH = 78     // max push, in user-space units
 const SPRING = { stiffness: 120, damping: 10, mass: 0.08 }
 
-// Chromatic aberration on the name itself: a red and a cyan copy of the
+// Chromatic aberration on the name itself: a warm and a cool copy of the
 // letters slide apart from the ink, always a little (REST), much more as the
 // cursor comes near (HOT, falling off over FALL × the wordmark width), and
 // vertically with scroll speed. Units are user space (viewBox width 1440).
@@ -202,13 +201,13 @@ export default function HeroWordmark({ className, style, title = 'Andrew Jiang',
           box (not only over the painted glyphs). */}
       <rect x="0" y="0" width={VB_W} height={VB_H} fill="transparent" />
       {/* Fallback split (reduced motion / no WebGL): the ink letters are
-          drawn once and two live <use> copies sit under them in red and
-          cyan, pushed apart and multiplied. When the shader draws the type
+          drawn once and two live <use> copies sit under them in orange
+          and blue, pushed apart and multiplied. When the shader draws the type
           (html[data-gl-text="on"]) these hide and the DOM letters go
           transparent; the springs still move them and the shader follows. */}
       <g>
-        <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: nsx, y: nsy, color: 'var(--color-ca-red)', mixBlendMode: 'multiply' }} />
-        <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: sx, y: sy, color: 'var(--color-ca-cyan)', mixBlendMode: 'multiply' }} />
+        <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: nsx, y: nsy, color: 'var(--color-ca-warm)', mixBlendMode: 'multiply' }} />
+        <motion.use className="wm-split" href={`#${lettersId}`} style={{ x: sx, y: sy, color: 'var(--color-ca-cool)', mixBlendMode: 'multiply' }} />
         {/* data-gl-text: the background shader traces these paths and draws
             them itself, warped and split by the flow (FluidGradient).
             data-em: type size, so the words it morphs into can match. */}

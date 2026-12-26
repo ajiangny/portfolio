@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMotionValueEvent, useReducedMotion, type MotionValue } from 'framer-motion'
 import { createBonsaiTree, DOT, FOOTROOM, HEADROOM, TREE_PX } from './bonsaiTree'
+import { inSight } from './inSight'
 import { TAGLINE } from '../../data/aboutData'
 import {
   LEVEL_FROM, SNAPSHOT, levelOf, openingYear, runningTotals, type ContributionYear,
@@ -81,6 +82,7 @@ export default function BonsaiTile({ build, greets }: { build: MotionValue<numbe
     let reached = -1
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop)
+      if (!inSight(canvas)) return
       const { totals, last, month, still, size } = live.current
       const g = grow.current
       let sum = 0

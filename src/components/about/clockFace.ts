@@ -2,13 +2,13 @@
 //
 // Laid out like a wall clock: hours and minutes, then AM/PM over the seconds.
 // Behind it, faintly, every segment unlit, as on a digital clock. Crisp at rest; what changes goes over in the site's dither: the background's
-// 8×8 Bayer matrix on its 2px grid, red and cyan parting half-way.
+// 8×8 Bayer matrix on its 2px grid, orange and blue parting half-way.
 
 import { bayer, BONE, DOT } from '../style/dither'
 import { CLOCK_GLYPHS } from './clockGlyphs'
 
 const CHANGE_MS = 480
-const SPLIT = 1        // dots red and cyan part by, half-way: a fringe, as it ticks every second
+const SPLIT = 1        // dots orange and blue part by, half-way: a fringe, as it ticks every second
 
 export interface Face {
   hour: string; minute: string; second: string; half: string
@@ -142,7 +142,7 @@ export function createClockFace(canvas: HTMLCanvasElement): ClockFace {
         const red = on(x + split, y, th)
         const cyan = on(x - split, y, th)
         if (!red && !cyan) continue
-        ctx.fillStyle = red && cyan ? BONE : red ? 'rgb(238 14 16)' : 'rgb(14 236 231)'
+        ctx.fillStyle = red && cyan ? BONE : red ? 'rgb(255 112 48)' : 'rgb(92 146 255)'
         ctx.fillRect((x + x0) * dot, (y + y0) * dot, dot, dot)
       }
     }

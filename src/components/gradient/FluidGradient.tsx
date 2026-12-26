@@ -101,7 +101,7 @@ export default function FluidGradient() {
     const textCanvas = reduceMotion ? null : document.createElement('canvas')
     const tctx = textCanvas?.getContext('2d') ?? null
     const pathCache = new WeakMap<SVGPathElement, { d: string; p: Path2D }>()
-    let textWasDrawn = false
+    let textDrawn = '' // what the canvas holds: it is drawn, and sent to the graphics card, only when that changes
     // Headings set in a font ([data-gl-type]): with a mouse only, as their CSS in
     // index.css. On phones the field is too coarse for them and trails the scroll.
     const mouse = window.matchMedia('(hover: hover) and (min-width: 768px)')
@@ -134,13 +134,24 @@ export default function FluidGradient() {
       document.documentElement.dataset.glText = 'on'
     }
 
+    // Where there is type, in css px: the shader leaves the rest of the screen alone.
+    let typeBox: [number, number, number, number] | null = null
+    function boxType() {
+      const whole = nameForm < 1 || headForm < 1 || floodNow > 0 // it strays, or runs down the screen
+      scene.setTypeBox(!typeBox ? null : whole ? [-9, -9, 9, 9] : [typeBox[0] / w, 1 - typeBox[3] / h, typeBox[2] / w, 1 - typeBox[1] / h])
+    }
+
     function drawText() {
       if (!textCanvas || !tctx) return
       const k = textCanvas.width / (w || 1)
-      tctx.setTransform(1, 0, 0, 1, 0, 0)
-      tctx.clearRect(0, 0, textCanvas.width, textCanvas.height)
-      let drew = false
       headForm = 1
+      typeBox = null
+      const around = (r: DOMRect, by: number) => {
+        const [a, b, c, d] = typeBox ?? [Infinity, Infinity, -Infinity, -Infinity]
+        typeBox = [Math.min(a, r.left - by), Math.min(b, r.top - by), Math.max(c, r.right + by), Math.max(d, r.bottom + by)]
+      }
+      const draws: (() => void)[] = []
+      const now: unknown[] = [w, h, k]
       for (const g of document.querySelectorAll<SVGGElement>('g[data-gl-text]')) {
         const r = g.getBoundingClientRect()
         if (r.bottom < 0 || r.top > h || r.width === 0) continue
@@ -150,20 +161,28 @@ export default function FluidGradient() {
           if (alpha <= 0.001) break
         }
         if (alpha <= 0.001) continue
-        tctx.globalAlpha = alpha
-        tctx.fillStyle = '#000'
+        around(r, 4)
+        const paths: { m: DOMMatrix; p: Path2D }[] = []
         for (const path of g.querySelectorAll('path')) {
           const m = path.getScreenCTM()
           if (!m) continue
           const d = path.getAttribute('d') ?? ''
           let c = pathCache.get(path)
           if (!c || c.d !== d) { c = { d, p: new Path2D(d) }; pathCache.set(path, c) }
-          tctx.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k)
-          tctx.fill(c.p)
+          paths.push({ m, p: c.p })
+          now.push(m.a, m.b, m.c, m.d, m.e, m.f, d)
         }
         // Coming in (HeroWordmark.tsx): only the dots lit so far.
         const form = Number(g.dataset.form ?? 1)
-        if (form < 1) {
+        now.push(alpha, form)
+        draws.push(() => {
+          tctx.globalAlpha = alpha
+          tctx.fillStyle = '#000'
+          for (const { m, p } of paths) {
+            tctx.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k)
+            tctx.fill(p)
+          }
+          if (form >= 1) return
           const dots = tctx.createPattern(ditherCell(form), 'repeat')
           if (dots) {
             tctx.setTransform(k * DOT, 0, 0, k * DOT, 0, 0)
@@ -174,29 +193,36 @@ export default function FluidGradient() {
             tctx.fillRect(0, 0, w, h)
             tctx.globalCompositeOperation = 'source-over'
           }
-        }
-        drew = true
+        })
       }
       if (mouse.matches) for (const el of document.querySelectorAll<HTMLElement>('[data-gl-type]')) {
         const box = el.getBoundingClientRect()
         const form = Number(el.dataset.form ?? 1) // on its way in, and under the nav (Projects.tsx)
         if (box.bottom < -PAST || box.top > h + PAST || !box.width || !form) continue
-        const { font, ascent, letters } = setType(el, box)
-        tctx.save()
-        tctx.setTransform(k, 0, 0, k, 0, 0)
-        tctx.beginPath()
-        tctx.rect(box.left - PAST, box.top - PAST, box.width + 2 * PAST, box.height + 2 * PAST)
-        tctx.clip()
-        tctx.globalAlpha = 1
-        tctx.fillStyle = '#000'
-        tctx.font = font
-        for (const { c, x, y } of letters) tctx.fillText(c, box.left + x, box.top + y + ascent)
-        tctx.restore()
+        const { key, font, ascent, letters } = setType(el, box)
+        around(box, PAST)
+        now.push(key, box.left, box.top)
+        draws.push(() => {
+          tctx.save()
+          tctx.setTransform(k, 0, 0, k, 0, 0)
+          tctx.beginPath()
+          tctx.rect(box.left - PAST, box.top - PAST, box.width + 2 * PAST, box.height + 2 * PAST)
+          tctx.clip()
+          tctx.globalAlpha = 1
+          tctx.fillStyle = '#000'
+          tctx.font = font
+          for (const { c, x, y } of letters) tctx.fillText(c, box.left + x, box.top + y + ascent)
+          tctx.restore()
+        })
         headForm = form
-        drew = true
       }
-      if (drew || textWasDrawn) scene.markTextDirty()
-      textWasDrawn = drew
+      const next = now.join()
+      if (next === textDrawn) return
+      textDrawn = next
+      tctx.setTransform(1, 0, 0, 1, 0, 0)
+      tctx.clearRect(0, 0, textCanvas.width, textCanvas.height)
+      for (const draw of draws) draw()
+      scene.markTextDirty()
     }
 
     let resetWords = () => {}
@@ -220,6 +246,7 @@ export default function FluidGradient() {
         const ts = Math.max(1, base * GRADIENT.TEXT_SCALE)
         textCanvas.width = Math.max(2, Math.round(w * ts))
         textCanvas.height = Math.max(2, Math.round(h * ts))
+        textDrawn = ''
         resetWords()
       }
     }
@@ -449,6 +476,8 @@ export default function FluidGradient() {
         artWanted = want
         artSince = now
       }
+      // Wanted again while it was on its way out for one that never came: it starts over.
+      if (want && want === artShown && !slots.some((s) => s.on)) artShown = null
       if (want !== artShown) {
         for (const s of slots) s.on = false
         if (want) prepareArt(want)
@@ -468,7 +497,7 @@ export default function FluidGradient() {
           artFrom = null
           if (id === 'hero') heroHeld = 0
         } else if (!want) artShown = null
-      } else if (id === 'hero' && heroPiece && heroNext && slots.some((s) => s.form === 1)) {
+      } else if (id === 'hero' && heroPiece && heroNext && !rippling && slots.some((s) => s.form === 1)) {
         prepareArt(heroNext)
         heroHeld += dt
         if (heroHeld > GRADIENT.ART_HOLD_S) stepHero()
@@ -497,6 +526,7 @@ export default function FluidGradient() {
     // About pins). Out: About progress 0.27→0.39, after the art wall has
     // developed on the ink. Origin: the name's centre.
     const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x) }
+    let floodNow = 0
     function updateFlood() {
       const hero = document.getElementById('hero')
       if (!hero) return
@@ -514,6 +544,7 @@ export default function FluidGradient() {
         const b = name.getBoundingClientRect()
         if (b.width > 0) { ox = (b.left + b.width / 2) / w; oy = 1 - (b.top + b.height / 2) / h }
       }
+      floodNow = k
       scene.setFlood(k, ox, oy)
     }
 
@@ -550,6 +581,7 @@ export default function FluidGradient() {
       // Never on screen with the name, which has the same dissolve to itself.
       if (headForm < 1 || headWas < 1) scene.setMorph(headForm, 0, 0, 0, 0, headForm < 1 ? HEAD_DRIFT : 1)
       headWas = headForm
+      boxType()
       scene.update({
         pointer,
         ambient: true,
@@ -568,10 +600,12 @@ export default function FluidGradient() {
     function answerProbe(now: number) {
       const { probe } = toneSignal
       const busy = undecided || window.scrollY !== probeScroll || hoverStrength > 0.01 || now - pointer.lastMove < 600
+      const tones = scene.readTones()
+      if (tones && probe?.points().length === tones.length) undecided = probe.answer(tones)
       if (!probe || now - lastProbe < (busy ? 90 : 900)) return
+      if (!scene.askTones(probe.points())) return
       lastProbe = now
       probeScroll = window.scrollY
-      undecided = probe.answer(probe.points().map((p) => scene.sampleTone(p.x, p.y)))
     }
 
     resize()

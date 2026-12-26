@@ -9,6 +9,7 @@ import { useReducedMotion } from 'framer-motion'
 import WorkRow from './projects/WorkRow'
 import ProximityGlow from './about/ProximityGlow'
 import WorkPreview from './projects/WorkPreview'
+import { rippleWork } from './projects/rippleWork'
 import { arrivalOf, lineSolid, linesFor, typeFormed } from './projects/arrival'
 import { departureOf, lineLeft, typeLeft } from './gallery/departure'
 import { workSignal } from './gradient/workSignal'
@@ -158,6 +159,10 @@ export default function Projects() {
     return () => ro.disconnect()
   }, [])
 
+  // The page's ripple runs through the type and the lines too.
+  const bent = useRef<HTMLCanvasElement | null>(null)
+  useEffect(() => rippleWork(section.current!, bent.current!), [])
+
   useEffect(() => { sift.current(group) }, [group, still, phone])
 
   // The background follows the open project.
@@ -270,6 +275,7 @@ export default function Projects() {
       <p className="work-links work-end">
         <a href={MORE_WORK} target="_blank" rel="noopener noreferrer" data-cursor-pill="fill">More on GitHub</a>
       </p>
+      <canvas ref={bent} className="work-bent" aria-hidden="true" />
       <ProximityGlow within={section} ready={formed} ink />
       <WorkPreview pictures={PREVIEWS} clips={CLIPS} over={over === open ? null : over} names={names} />
     </section>

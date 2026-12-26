@@ -3,7 +3,7 @@
 // Drops land in a few places and bleed outwards until they meet, their edge
 // broken up by the site's Bayer matrix. The pattern repeats seamlessly, so the
 // same small set of images masks a tile of any size. For each step there is the
-// ink itself (the mask) and the dots just ahead of it, some red or cyan.
+// ink itself (the mask) and the dots just ahead of it, some orange or blue.
 
 import { bayer, DOT } from '../style/dither'
 
@@ -13,7 +13,7 @@ export const INK_TILE = SIDE * DOT // css px
 const DROPS = 28
 const GRAIN = 0.3    // how much of the edge is dither
 const AHEAD = 0.07   // how far ahead the loose dots are
-const INKS = [[238, 14, 16], [14, 236, 231], [238, 236, 231]]
+const INKS = [[14, 14, 16], [255, 112, 48], [92, 146, 255]] // ink, and the two ends of the colour split
 
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s) }
 

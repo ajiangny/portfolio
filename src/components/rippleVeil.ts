@@ -2,7 +2,7 @@
 //
 // A ring of the next section's colour spreads from the click. Its edge is a
 // train of waves dithered on the background's grid (one canvas pixel per
-// dither cell, scaled up unsmoothed), with a red/cyan fringe. Covering fills
+// dither cell, scaled up unsmoothed), with a fringe of colour. Covering fills
 // inward of the ring; revealing opens the page the same way.
 import { GRADIENT } from './gradient/gradientConfig'
 
@@ -64,11 +64,12 @@ void main() {
   vec3 color = mix(uColor, tone, echo > 0.0 ? step(t, echo) : 0.0);
 
   float edge = 1.0 - smoothstep(0.0, BAND, x);
-  float red = (1.0 - on) * ahead * edge;
-  float cyan = on * (1.0 - behind) * edge;
-  color = mix(color, vec3(0.92, 0.12, 0.2), red);
-  color = mix(color, vec3(0.1, 0.8, 0.9), cyan);
-  float alpha = max(body, max(red, cyan));
+  float warm = (1.0 - on) * ahead * edge;
+  float cool = on * (1.0 - behind) * edge;
+  // Orange then amber ahead of the edge, blue then lilac behind it.
+  color = mix(color, mix(vec3(1.0, 0.7, 0.29), vec3(1.0, 0.36, 0.15), filled(x + FRINGE * 0.5, t)), warm);
+  color = mix(color, mix(vec3(0.73, 0.59, 1.0), vec3(0.19, 0.45, 1.0), 1.0 - filled(x - FRINGE * 0.5, t)), cool);
+  float alpha = max(body, max(warm, cool));
   gl_FragColor = vec4(color * alpha, alpha);
 }
 `

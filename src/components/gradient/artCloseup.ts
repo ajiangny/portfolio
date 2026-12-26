@@ -8,6 +8,9 @@ import { TALL, type ArtFrame } from '../../data/sectionArt'
 
 const WIDTH = 960 // px; the dither hides anything finer
 
+/** Lets a frame through: all of it at once would hold up the page. */
+const breath = () => new Promise<void>((go) => { setTimeout(go) })
+
 function toGrey(data: Uint8ClampedArray) {
   const grey = new Float32Array(data.length / 4)
   for (let i = 0; i < grey.length; i++) {
@@ -37,6 +40,7 @@ export async function artCloseup(frame: ArtFrame, aspect: number): Promise<HTMLC
   const y = Math.max(0, Math.min(H - ch, frame.focus[1] * H - at[1] * ch))
   ctx.drawImage(img, x, y, cw, ch, 0, 0, canvas.width, canvas.height)
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  await breath()
   const grey = toGrey(image.data)
   const counts = new Uint32Array(256)
   for (const v of grey) counts[Math.min(255, Math.round(v))]++
@@ -47,6 +51,7 @@ export async function artCloseup(frame: ArtFrame, aspect: number): Promise<HTMLC
   }
   const lo = level(0.03)
   const span = Math.max(level(0.97) - lo, 24)
+  await breath()
   // Bring the average to mid-grey, so a night scene does not flood a light
   // section with ink (nor a white sketch a dark one).
   let sum = 0
@@ -56,8 +61,9 @@ export async function artCloseup(frame: ArtFrame, aspect: number): Promise<HTMLC
   }
   const mean = Math.max(0.05, Math.min(0.95, sum / grey.length))
   const gamma = Math.max(0.45, Math.min(2, Math.log(0.55) / Math.log(mean)))
+  const curve = Float32Array.from({ length: 1025 }, (_, i) => (i / 1024) ** gamma * 255)
   for (let i = 0; i < grey.length; i++) {
-    const v = grey[i] ** gamma * 255
+    const v = curve[Math.round(grey[i] * 1024)]
     image.data[i * 4] = v
     image.data[i * 4 + 1] = v
     image.data[i * 4 + 2] = v

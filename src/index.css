@@ -19,20 +19,14 @@
   /* ── Type scale — single source of truth ──────────
      Tailwind v4 turns each --text-* key into a `text-*` utility AND
      exposes it as a CSS var for the inline style objects this codebase
-     uses for motion-/isMobile-driven sizing (e.g. fontSize: 'var(--text-hero)').
+     uses for motion-/isMobile-driven sizing (e.g. fontSize: 'var(--text-section)').
      Display tier is fluid (clamp); UI tiers are fixed.
-       hero    → Hero wordmark only
        section → Projects display heading
-       title   → card / modal titles
        body    → paragraphs (14px)
        label   → 12px nav / field / section labels
        meta    → 11px counters, footer, scroll hint */
-  --text-hero: clamp(3rem, 13vw, 13rem);
-  --text-hero--line-height: 0.9;
   --text-section: clamp(2.75rem, 9vw, 8rem);
   --text-section--line-height: 0.9;
-  --text-title: clamp(1.5rem, 2.6vw, 2.25rem);
-  --text-title--line-height: 1.05;
   /* Fluid body: ~12px on phones → 14px on tablet+ (keeps the dense mobile
      About panel from overflowing while unifying the paragraph size). */
   --text-body: clamp(0.875rem, 2.6vw, 0.9375rem);
@@ -46,41 +40,25 @@
      Bone + ink + silver. "cream" keeps its old name (it is the light text /
      light ground everywhere) but is now a warm bone, never pure white. */
   --color-cream: #EEECE7;
-  --color-cream-dark: #DCD9D2;
   --color-cream-light: #F6F5F1;
   --color-ink: #0E0E10;
-  --color-ink-soft: #1C1C1F;
   --color-text: #2A2A2D;
-  --color-text-light: #6E6E73;
-  --color-border: #0E0E10;
-  --color-silver: #B9BBC1;
   --color-silver-light: #E4E5E9;
-  --color-silver-dark: #7C7F86;
-  /* Old blue names now point at ink/silver so legacy call sites stay mono. */
-  --color-cobalt: #0E0E10;
-  --color-cobalt-rgb: 14, 14, 16;
-  --color-cobalt-dark: #0E0E10;
-  --color-cobalt-light: #3A3A3F;
-  --color-cobalt-pale: #DCD9D2;
 
-  /* The panel ink. */
-  --color-slab: #0E0E10;
-
-  /* Chromatic-aberration pair (background shader fringes, hover splits). */
-  --color-ca-red: #FF2A3D;
-  --color-ca-cyan: #00E1FF;
+  /* Chromatic-aberration pair (background shader fringes, the name's split). */
+  --color-ca-warm: #FF5C26;
+  --color-ca-cool: #3074FF;
 }
 
 :root {
-  /* rgb triplets for alpha use: rgb(var(--ca-red-rgb) / 0.6) */
-  --ca-red-rgb: 255 42 61;
-  --ca-cyan-rgb: 0 225 255;
+  /* rgb triplets for alpha use: rgb(var(--ca-warm-rgb) / 0.6) */
+  --ca-warm-rgb: 255 92 38;
+  --ca-cool-rgb: 48 116 255;
   --bone-rgb: 238 236 231;
   --ink-rgb: 14 14 16;
 
   /* Chrome: a polished-metal ramp for fills, rules and the selection bar. */
   --chrome: var(--color-silver-light); /* flat — Andrew dropped the shiny gradient */
-  --chrome-edge: linear-gradient(90deg, rgb(var(--bone-rgb) / 0) 0%, rgb(var(--bone-rgb) / 0.55) 50%, rgb(var(--bone-rgb) / 0) 100%);
 
   /* Panels (bento tiles, menu cards, prompts): near-opaque ink
      with a hairline silver keyline and sharp corners. */
@@ -99,14 +77,6 @@
 html.lenis,
 html.lenis body {
   height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto;
-}
-
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
 }
 
 /* Grenze is a blackletter/roman hybrid; its light cut carries the headings. */
@@ -137,7 +107,7 @@ html::-webkit-scrollbar {
 }
 
 ::selection {
-  background: var(--color-ca-red);
+  background: var(--color-ca-warm);
   color: var(--color-cream-light);
 }
 
@@ -456,7 +426,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .weather-icon [data-move] { transform-box: fill-box; transform-origin: center; }
 .weather-icon [data-move='spin'] { transition: transform 0.9s cubic-bezier(0.34, 1.5, 0.5, 1); }
 @media (hover: hover) {
-  .clock-weather:is(:hover, [data-day]) .weather-icon { filter: drop-shadow(-1px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cyan-rgb) / 0.85)); }
+  .clock-weather:is(:hover, [data-day]) .weather-icon { filter: drop-shadow(-1px 0 0 rgb(var(--ca-warm-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cool-rgb) / 0.85)); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .clock-weather:is(:hover, [data-day]) [data-move='spin'] { transform: rotate(90deg); } /* cranks like the gear */
@@ -494,15 +464,15 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   height: 3px;
   margin-left: -1.5px;
   background: currentColor;
-  box-shadow: -2px 0 rgb(238 14 16 / 0.9), 2px 0 rgb(14 236 231 / 0.9);
+  box-shadow: -2px 0 rgb(255 112 48 / 0.9), 2px 0 rgb(92 146 255 / 0.9);
   transition: transform 0.25s;
 }
 .clock-month [data-holiday]:hover::after { transform: scale(1.5); }
 .clock-month [data-wave='0'] i { animation: clock-wave-a 0.5s var(--wave) ease-out; }
 .clock-month [data-wave='1'] i { animation: clock-wave-b 0.5s var(--wave) ease-out; }
 /* The same twice, so that another click starts it over. */
-@keyframes clock-wave-a { 35% { transform: translateY(-3px); text-shadow: -1px 0 rgb(238 14 16), 1px 0 rgb(14 236 231); } }
-@keyframes clock-wave-b { 35% { transform: translateY(-3px); text-shadow: -1px 0 rgb(238 14 16), 1px 0 rgb(14 236 231); } }
+@keyframes clock-wave-a { 35% { transform: translateY(-3px); text-shadow: -1px 0 rgb(255 112 48), 1px 0 rgb(92 146 255); } }
+@keyframes clock-wave-b { 35% { transform: translateY(-3px); text-shadow: -1px 0 rgb(255 112 48), 1px 0 rgb(92 146 255); } }
 .clock-month [data-when='past'] { color: rgb(var(--bone-rgb) / calc(0.42 + 0.58 * var(--near))); }
 .clock-month [data-when='ahead'] { color: rgb(var(--bone-rgb) / calc(0.8 + 0.2 * var(--near))); }
 .clock-month [data-when='today'] { background: var(--color-cream); color: var(--color-ink); font-weight: 600; }
@@ -966,29 +936,12 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 @media (hover: hover) {
   .glass-pill:hover {
     border-color: rgb(var(--bone-rgb) / 0.8);
-    box-shadow: -2px 0 0 rgb(var(--ca-red-rgb) / 0.8), 2px 0 0 rgb(var(--ca-cyan-rgb) / 0.8);
+    box-shadow: -2px 0 0 rgb(var(--ca-warm-rgb) / 0.8), 2px 0 0 rgb(var(--ca-cool-rgb) / 0.8);
   }
 }
 .glass-pill:active { transform: scale(0.97); }
 .glass-pill:disabled { opacity: 0.6; cursor: default; }
 .glass-pill:focus-visible { outline: 2px solid var(--color-cream); outline-offset: 3px; }
-
-/* Light-ground variant (loader on bone, Contact). */
-.on-bone .glass-pill { border-color: rgb(var(--ink-rgb) / 0.4); background: rgb(var(--bone-rgb) / 0.7); color: var(--color-ink); }
-.on-bone .glass-pill--solid,
-.on-bone .glass-pill[aria-pressed='true'] { background: var(--color-ink); color: var(--color-cream); border-color: var(--color-ink); }
-.on-bone .glass-pill:focus-visible { outline-color: var(--color-ink); }
-
-/* Chromatic split on hover for display type: red and cyan ghosts slip out
-   either side. Use on links/headings: <span class="ca-hover">. */
-.ca-hover { transition: text-shadow 0.25s ease; }
-@media (hover: hover) {
-  .ca-hover:hover,
-  .ca-hover:focus-visible {
-    text-shadow: -0.04em 0 0 rgb(var(--ca-red-rgb) / 0.85), 0.04em 0 0 rgb(var(--ca-cyan-rgb) / 0.85);
-  }
-}
-.ca-on { text-shadow: -0.035em 0 0 rgb(var(--ca-red-rgb) / 0.8), 0.035em 0 0 rgb(var(--ca-cyan-rgb) / 0.8); }
 
 
 /* ── Projects ──────────────────────────────────────────
@@ -1000,6 +953,16 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .projects { position: sticky; min-height: calc(100svh + 22rem); padding: clamp(6rem, 13vh, 9rem) clamp(1.25rem, 2.8vw, 2.5rem) clamp(7rem, 16vh, 11rem); max-width: 2200px; margin-inline: auto; color: var(--color-ink); }
 .projects header p { margin-top: 1.1rem; max-width: 40rem; font-size: 1.0625rem; line-height: 1.5; text-wrap: balance; color: rgb(var(--ink-rgb) / 0.68); }
 .projects > .proximity-glow { position: fixed; z-index: 1; }
+.work-bent { position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+/* In a ripple (projects/rippleWork.ts): copies of the letters bend, in the place of the type itself. */
+.projects [data-bent] { -webkit-text-fill-color: transparent; }
+.projects ripple-copy { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; user-select: none; -webkit-text-fill-color: currentColor; }
+.projects ripple-letter { position: absolute; white-space: pre; }
+.work-filter button[aria-pressed='true'] ripple-letter { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1.5px no-repeat; padding-bottom: 3px; }
+.work-filter button span[data-bent] { background-size: 0 1.5px !important; transition: none; }
+.work-filter button sup ripple-letter { background: none !important; }
+.work-rule[data-bent]::before, .work-rule[data-bent]::after, .work-name[data-bent] canvas { visibility: hidden; }
+.work-links a[data-bent] { border-color: transparent; }
 .work-filter { display: flex; flex-wrap: wrap; gap: 0 0.25rem; margin: clamp(1.25rem, 3.5vh, 2.25rem) 0 0 -14px; }
 .work-filter button { min-height: 44px; padding: 0 14px; font-size: 1.0625rem; line-height: 1.3; color: rgb(var(--ink-rgb) / 0.68); cursor: pointer; transition: color 0.25s; }
 .work-filter span { padding-bottom: 3px; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
@@ -1212,13 +1175,13 @@ html[data-viewing] .wall-nav { opacity: 0; visibility: hidden; }
 @media (max-width: 767px) { .wall-nav-panel { left: 2vw; width: auto; } }
 @media (hover: hover) {
   .wall-nav-link[data-tone]:hover {
-    text-shadow: -0.05em 0 0 rgb(var(--ca-red-rgb) / 0.85), 0.05em 0 0 rgb(var(--ca-cyan-rgb) / 0.85);
+    text-shadow: -0.05em 0 0 rgb(var(--ca-warm-rgb) / 0.85), 0.05em 0 0 rgb(var(--ca-cool-rgb) / 0.85);
   }
   .wall-nav-list .wall-nav-settings:hover .gear-icon {
-    filter: drop-shadow(-1px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cyan-rgb) / 0.85));
+    filter: drop-shadow(-1px 0 0 rgb(var(--ca-warm-rgb) / 0.85)) drop-shadow(1px 0 0 rgb(var(--ca-cool-rgb) / 0.85));
   }
   .wall-nav-logo[data-tone]:hover img {
-    filter: var(--logo-flip, brightness(1)) drop-shadow(-1.5px 0 0 rgb(var(--ca-red-rgb) / 0.85)) drop-shadow(1.5px 0 0 rgb(var(--ca-cyan-rgb) / 0.85));
+    filter: var(--logo-flip, brightness(1)) drop-shadow(-1.5px 0 0 rgb(var(--ca-warm-rgb) / 0.85)) drop-shadow(1.5px 0 0 rgb(var(--ca-cool-rgb) / 0.85));
   }
 }
 

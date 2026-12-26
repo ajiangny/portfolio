@@ -2,10 +2,10 @@
 // Owns the THREE.WebGLRenderer, the Simulation, and the composite pass that
 // draws the final picture. `supported` is false when WebGL2 or float color
 // buffers are unavailable — the caller then leaves the CSS cream fallback.
-import { WebGLRenderer, LinearFilter, Vector2, Vector3, Vector4, CanvasTexture } from 'three'
+import { WebGLRenderer, WebGLRenderTarget, NearestFilter, LinearFilter, Vector2, Vector3, Vector4, CanvasTexture } from 'three'
 import { Simulation, type PointerState } from './Simulation'
 import { ShaderPass } from './ShaderPass'
-import { VERT, COMPOSITE } from './shaders'
+import { VERT, CELLS, COMPOSITE } from './shaders'
 import { SIM, GRADIENT } from '../gradientConfig'
 import type { SelectedPalette } from '../paletteSelect'
 
@@ -31,6 +31,9 @@ export class FluidScene {
   // method that touches them is gated on `supported`.
   sim!: Simulation
   composite!: ShaderPass
+  /** The ground, a px to a dither cell; `composite` scales it up. The two share their uniforms. */
+  private cells!: ShaderPass
+  private ground = new WebGLRenderTarget(1, 1, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
 
   constructor(canvas: HTMLCanvasElement) {
     this.supported = false
@@ -71,7 +74,10 @@ export class FluidScene {
         uDitherPx: { value: 0 },
         uLevels: { value: GRADIENT.DITHER_LEVELS },
         uText: { value: null },
-        uTextOn: { value: 0 },
+        uCells: { value: this.ground.texture },
+        uCellRes: { value: new Vector2(1, 1) },
+        uTypeBox: { value: new Vector4(1, 1, 0, 0) },
+        uTypeRoom: { value: new Vector2() },
         uDrift: { value: 1 },
         uTextColor: { value: new Vector3(14 / 255, 14 / 255, 16 / 255) },
         uTextLight: { value: new Vector3(238 / 255, 236 / 255, 231 / 255) },
@@ -100,7 +106,13 @@ export class FluidScene {
         uScreen: { value: new Vector2(1, 1) },
       },
     })
+    this.cells = new ShaderPass(renderer, { vertexShader: VERT, fragmentShader: CELLS, uniforms: this.composite.uniforms })
     this.supported = true
+  }
+
+  private draw() {
+    this.cells.render(this.ground)
+    this.composite.render(null)
   }
 
   setSimRes(res: number) { this.simRes = res }
@@ -115,14 +127,25 @@ export class FluidScene {
     this.textTexture?.dispose()
     this.textTexture = null
     const u = this.composite.uniforms
-    if (!canvas) { u.uText.value = null; u.uTextOn.value = 0; return }
+    if (!canvas) { u.uText.value = null; this.setTypeBox(null); return }
     const tex = new CanvasTexture(canvas)
     tex.minFilter = LinearFilter
     tex.magFilter = LinearFilter
     tex.generateMipmaps = false
     this.textTexture = tex
     u.uText.value = tex
-    u.uTextOn.value = 1
+  }
+
+  /** Where there is type, in uv, y up: left, bottom, right, top. Null: nowhere. */
+  setTypeBox(box: readonly [number, number, number, number] | null) {
+    if (!this.supported) return
+    const u = this.composite.uniforms
+    if (!box) { u.uTypeBox.value.set(9, 9, -9, -9); return }
+    u.uTypeBox.value.set(...box)
+    let amp = 0
+    for (const p of u.uPulses.value as Vector4[]) amp += p.w
+    const room = (GRADIENT.PULSE_PUSH + GRADIENT.PULSE_SPLIT * 1.7) * amp
+    u.uTypeRoom.value.set(room, room)
   }
 
   // Scale how hard the flow bends and fringes the type (phones: their
@@ -224,7 +247,10 @@ export class FluidScene {
     const u = this.composite.uniforms
     u.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr))
     // Dither cell: DITHER_CSS_PX css pixels, never below one framebuffer pixel.
-    u.uDitherPx.value = GRADIENT.DITHER_CSS_PX > 0 ? Math.max(1, Math.round(GRADIENT.DITHER_CSS_PX * dpr)) : 0
+    u.uDitherPx.value = GRADIENT.DITHER_CSS_PX > 0 ? Math.max(1, Math.round(GRADIENT.DITHER_CSS_PX * dpr)) : 1
+    const cell = u.uDitherPx.value
+    u.uCellRes.value.set(Math.ceil(u.uRes.value.x / cell), Math.ceil(u.uRes.value.y / cell))
+    this.ground.setSize(u.uCellRes.value.x, u.uCellRes.value.y)
     const aspect = w / h
     const sh = this.simRes
     const sw = Math.max(2, Math.round(this.simRes * aspect))
@@ -252,7 +278,7 @@ export class FluidScene {
     if (pointer && pointer.down && pointer.x >= 0) m.set(pointer.x, pointer.y)
     else m.set(-1, -1)
     this.composite.uniforms.uTime.value = time // re-seeds the grain each frame
-    this.composite.render(null)
+    this.draw()
   }
 
   // Run the sim forward (no compositing) so the first painted frame is already
@@ -292,7 +318,7 @@ export class FluidScene {
           // Final composite with full-quality Jacobi on the last step so the
           // revealed frame looks identical to a runtime frame.
           this._applyPalette(palette)
-          this.composite.render(null)
+          this.draw()
           resolve()
         }
       }
@@ -301,27 +327,56 @@ export class FluidScene {
     })
   }
 
-  // Reduced-motion: one static frame, no sim step (dye is empty → base only).
-  // uTime stays 0 → a single, non-shimmering grain pattern.
-  /** Average brightness (0..1) of a 24 × 12 CSS px patch round a screen point.
-   *  Only valid in the same task as a draw to the canvas. */
-  sampleTone(x: number, y: number): number {
-    if (!this.renderer) return 1
-    const gl = this.renderer.getContext()
+  // Asked for in one frame and read in a later one, once the graphics card has it ready:
+  // waiting for it on the spot holds up the page.
+  private tones: { buffer: WebGLBuffer; ready: WebGLSync; n: number; size: number } | null = null
+
+  /** Asks for the average brightness of a 24 × 12 CSS px patch round each screen point (readTones()).
+   *  Only valid in the same task as a draw to the canvas. False while the last are on their way. */
+  askTones(points: { x: number; y: number }[]): boolean {
+    if (!this.renderer || this.tones || !points.length) return false
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
     const k = this.renderer.getPixelRatio()
     const pw = Math.max(1, Math.round(24 * k))
     const ph = Math.max(1, Math.round(12 * k))
-    const px = new Uint8Array(pw * ph * 4)
-    gl.readPixels(Math.round(x * k - pw / 2), Math.round(gl.drawingBufferHeight - y * k - ph / 2), pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, px)
-    let sum = 0
-    for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]
-    return sum / (pw * ph * 255)
+    const size = pw * ph * 4
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, size * points.length, gl.STREAM_READ)
+    points.forEach(({ x, y }, i) => gl.readPixels(Math.round(x * k - pw / 2), Math.round(gl.drawingBufferHeight - y * k - ph / 2), pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, i * size))
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    const ready = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!ready) { gl.deleteBuffer(buffer); return false }
+    this.tones = { buffer, ready, n: points.length, size }
+    return true
   }
 
+  /** What askTones() asked for, 0..1, in its order, once; null until it is there. */
+  readTones(): number[] | null {
+    if (!this.renderer || !this.tones) return null
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    const { buffer, ready, n, size } = this.tones
+    if (gl.getSyncParameter(ready, gl.SYNC_STATUS) !== gl.SIGNALED) return null
+    const px = new Uint8Array(size * n)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    gl.deleteBuffer(buffer)
+    gl.deleteSync(ready)
+    this.tones = null
+    return Array.from({ length: n }, (_, p) => {
+      let sum = 0
+      for (let i = p * size; i < (p + 1) * size; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]
+      return sum / ((size / 4) * 255)
+    })
+  }
+
+  // Reduced-motion: one static frame, no sim step (dye is empty → base only).
+  // uTime stays 0 → a single, non-shimmering grain pattern.
   renderStatic(palette: SelectedPalette) {
     if (!this.supported) return
     this._applyPalette(palette)
-    this.composite.render(null)
+    this.draw()
   }
 
   dispose() {
@@ -330,6 +385,8 @@ export class FluidScene {
     this.textTexture?.dispose()
     for (const t of [...this.art, ...this.words]) t?.dispose()
     this.composite.dispose()
+    this.cells.dispose()
+    this.ground.dispose()
     this.renderer.dispose()
     this.renderer = null
     this.supported = false

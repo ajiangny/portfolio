@@ -4,12 +4,13 @@
  * Three large cells among twelve small ones. Every couple of seconds, unless the
  * pointer or focus is in the tile, a large one dissolves into a skill that was
  * out of sight, and its old logo takes a small cell. The line underneath names
- * the logo with the red and cyan edges: the one pointed at, or else the last
+ * the logo with the orange and blue edges: the one pointed at, or else the last
  * large one to change. Pressing a small cell moves its logo into a large one;
  * pressing a large one changes it.
  */
 import { useEffect, useReducer, useRef, useState } from 'react'
 import LogoIcon from './LogoIcon'
+import { inSight } from './inSight'
 import DitherName from './DitherName'
 import { TECH_STACK } from '../../data/aboutData'
 import { LOGOS, type LogoId } from '../../data/logos'
@@ -49,10 +50,11 @@ export default function TechTile({ shown }: { shown: boolean }) {
   })
   const [over, setOver] = useState<number | null>(null)
   const busy = useRef(false)
+  const tile = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (!shown) return
-    const id = setInterval(() => { if (!busy.current && !document.hidden) press(null) }, TURN_MS)
+    const id = setInterval(() => { if (!busy.current && !document.hidden && inSight(tile.current)) press(null) }, TURN_MS)
     return () => clearInterval(id)
   }, [shown])
 
@@ -61,7 +63,7 @@ export default function TechTile({ shown }: { shown: boolean }) {
   const named = over ?? last
 
   return (
-    <div className="ab-tile ab-tile-hover tech" data-now={shown ? LOGOS[cells[named]].label : ''}>
+    <div ref={tile} className="ab-tile ab-tile-hover tech" data-now={shown ? LOGOS[cells[named]].label : ''}>
       <div className="tech-grid" role="group" aria-label="Tech stack" onPointerLeave={leave}>
         {cells.map((id, i) => (
           <button

@@ -12,8 +12,8 @@ import { useReducedMotion } from 'framer-motion'
 const REACH = 170        // px from the cursor at which it has faded to nothing
 // px of blur, strength, colour, px to the side
 const HALOS = [[32, 0.95, '238 236 231', 0], [9, 0.8, '238 236 231', 0]] as const
-// A dark blur alone reads as a smudge on bone: the site's red and cyan carry the light, and ink fills the letters.
-const INK_HALOS = [[11, 0.6, '255 42 61', -8], [11, 0.75, '0 200 240', 8], [1, 0.8, '14 14 16', 0]] as const
+// A dark blur alone reads as a smudge on bone: the site's orange and blue carry the light, and ink fills the letters.
+const INK_HALOS = [[11, 0.6, '255 92 38', -8], [11, 0.75, '48 116 255', 8], [1, 0.8, '14 14 16', 0]] as const
 const LAG = 0.07         // s it trails the cursor by
 const FADE = 0.14        // s to come and go
 const PAD = 12           // px round an element's box, for letters that reach out of it

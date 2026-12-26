@@ -2,12 +2,15 @@
 //
 // The change runs along the line from the left. Each dot of the site's grid
 // turns from the old text to the new when it passes the dot's threshold, so
-// what is left of the letters stays sharp; red and cyan part where it is turning.
+// what is left of the letters stays sharp; red and blue part where it is turning.
 
 import { bayer, BONE, DOT } from '../style/dither'
 
 const SWEEP = 0.55 // of the change, between the line's start and its end
-const SPLIT = 0.5  // dots red and cyan part by, half-way; more would pull thin letters apart
+const SPLIT = 0.5  // dots red and blue part by, half-way; more would pull thin letters apart
+
+/** How often each line's canvas has been drawn, for those that keep copies of it (projects/rippleWork.ts). */
+export const drawings = new WeakMap<HTMLCanvasElement, number>()
 
 export interface DitherLine {
   show(text: string, still: boolean, italic?: boolean): void
@@ -79,6 +82,7 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
     const h = Math.round(canvas.clientHeight * dpr)
     if (!w || !h) return
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+    drawings.set(canvas, (drawings.get(canvas) ?? 0) + 1)
     const p = changing ? Math.min(1, Math.max(0, now - start) / ms) : 1
     if (p === 1) {
       changing = false
@@ -108,14 +112,15 @@ export function createDitherLine(canvas: HTMLCanvasElement, { align = 'left', ms
         const src = bayer(cx & 7, Math.floor(y / dot) & 7) < k ? b : a
         for (let x = Math.round(cx * dot); x < x1; x++) {
           const red = x + part < w ? src[y * w + x + part] : 0
-          const cyan = x >= part ? src[y * w + x - part] : 0
-          const alpha = Math.max(red, cyan)
+          const blue = x >= part ? src[y * w + x - part] : 0
+          const mid = src[y * w + x]
+          const alpha = Math.max(red, mid, blue)
           if (!alpha) continue
           const o = (y * w + x) * 4
           // Bone keeps each channel where its own copy is; ink takes it away there.
-          data[o] = light ? (R * red) / alpha : 255 - ((255 - R) * cyan) / alpha
-          data[o + 1] = light ? (G * cyan) / alpha : 255 - ((255 - G) * red) / alpha
-          data[o + 2] = light ? (B * cyan) / alpha : 255 - ((255 - B) * red) / alpha
+          data[o] = light ? (R * red) / alpha : 255 - ((255 - R) * blue) / alpha
+          data[o + 1] = light ? (G * mid) / alpha : 255 - ((255 - G) * mid) / alpha
+          data[o + 2] = light ? (B * blue) / alpha : 255 - ((255 - B) * red) / alpha
           data[o + 3] = alpha
         }
       }

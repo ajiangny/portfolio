@@ -3,7 +3,7 @@
 // The artwork (six levels in /public/animation/bonsai, 8 swaying frames of
 // 128×128 each) is never shown as it is: it is read as light and shade, scaled
 // smoothly to the size asked for, and printed as bone dots through the 8×8 Bayer
-// matrix on the background's 2px grid, red pushed one way and cyan the other.
+// matrix on the background's 2px grid, orange pushed one way and blue the other.
 // A change of level fades the light underneath, so the dots themselves regroup.
 // The pot sits on the same pixels in every level, so it never moves.
 
@@ -18,7 +18,7 @@ const RIM = 105            // the pot's top row; level 0 is the pot alone
 const FRAME_MS = 190
 const CHANGE_MS = 650
 const SHADE = 0.2          // light on the darkest parts: enough dots to hold a thin branch together
-const SPLIT = 0.3          // red/cyan offset in dots, at rest and mid-change
+const SPLIT = 0.3          // orange/blue offset in dots, at rest and mid-change
 const SPLIT_CHANGE = 2.2
 
 const BAYER = (() => {
@@ -162,9 +162,10 @@ export function createBonsaiTree(canvas: HTMLCanvasElement): BonsaiTree {
         const red = at(whole) * (1 - part) + at(whole + 1) * part > th
         const cyan = at(-whole) * (1 - part) + at(-whole - 1) * part > th
         const o = i * 4
-        data[o] = red ? 238 : 14
-        data[o + 1] = cyan ? 236 : 14
-        data[o + 2] = cyan ? 231 : 16
+        const both = red && cyan
+        data[o] = both ? 238 : red ? 255 : 92
+        data[o + 1] = both ? 236 : red ? 112 : 146
+        data[o + 2] = both ? 231 : red ? 48 : 255
         data[o + 3] = red || cyan ? 255 : 0
       }
       ctx.putImageData(image!, 0, 0)

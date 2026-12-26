@@ -4,7 +4,7 @@
  * The whole text stands there faintly from the start, so nothing reflows. A
  * writing edge runs along each line in turn: ahead of it the faint text, behind
  * it the finished text, and at it the letters form out of the site's dots with
- * red and cyan parting. Only that line is on a canvas; the rest is real text.
+ * its colours parting. Only that line is on a canvas; the rest is real text.
  * Once a line is written, its marked words (bioMarks.ts) light up.
  *
  * As the edge nears the bottom the text glides up under it, and once all is
@@ -21,7 +21,7 @@ import { piecesOf, readMarks } from './bioMarks'
 
 const SPEED = { BOX: 460, OPEN: 1000 } // px of line a second
 const EDGE = 90          // px over which letters form
-const SPLIT = 3          // px red and cyan part by, at the start of the edge
+const SPLIT = 3          // px red and blue part by, at the start of the edge
 const FULL = 0.72        // opacity of written text
 const GHOST = 0.15       // …and of the text still to come
 const REST_MS = 1500     // at the end, before gliding back
@@ -179,13 +179,14 @@ export default function BioTile({ paragraphs: source, active, open }: { paragrap
           const s = part && on ? part : 0
           for (let x = Math.round(cx * dot); x < x1; x++) {
             const red = x + s < w ? alpha[y * w + x + s] : 0
-            const cyan = x >= s ? alpha[y * w + x - s] : 0
-            const a = Math.max(red, cyan)
+            const blue = x >= s ? alpha[y * w + x - s] : 0
+            const mid = alpha[y * w + x]
+            const a = Math.max(red, mid, blue)
             if (!a) continue
             const o = (y * w + x) * 4
             data[o] = (R * red) / a
-            data[o + 1] = (G * cyan) / a
-            data[o + 2] = (B * cyan) / a
+            data[o + 1] = (G * mid) / a
+            data[o + 2] = (B * blue) / a
             data[o + 3] = a * (on ? FULL : GHOST)
           }
         }
