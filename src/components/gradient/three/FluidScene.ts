@@ -306,6 +306,8 @@ export class FluidScene {
 
     return new Promise((resolve) => {
       const tick = () => {
+        // The next scene has this canvas by now: a frame of this one's would leave its own going nowhere.
+        if (this.disposed) { resolve(); return }
         const now = performance.now()
         if (done) batch = now - last > 22 ? Math.max(1, batch - 1) : Math.min(5, batch + 1)
         last = now
@@ -381,7 +383,9 @@ export class FluidScene {
     this.draw()
   }
 
+  private disposed = false
   dispose() {
+    this.disposed = true
     if (!this.renderer) return
     this.sim.dispose()
     this.textTexture?.dispose()
