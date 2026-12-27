@@ -21,7 +21,7 @@ import { newYorkAt } from './about/newYork'
 import RippleText from './style/RippleText'
 import { DOT } from './style/dither'
 import { ditherTo } from './style/ditherMask'
-import useMediaQuery, { PHONE } from '../hooks/useMediaQuery'
+import useMediaQuery, { DRAWN_TYPE, PHONE } from '../hooks/useMediaQuery'
 import { useTransitionContext } from '../context/TransitionContext'
 import { RESUME_URL, SOCIALS } from '../data/aboutData'
 
@@ -61,6 +61,7 @@ export default function Contact() {
   const fire = useRef<HTMLButtonElement | null>(null)
   const camp = useRef<CampHandle | null>(null)
   const phone = useMediaQuery(PHONE)
+  const drawn = useMediaQuery(DRAWN_TYPE) // the heading, by the background: elsewhere its own letters bend
   const still = !!useReducedMotion()
   const { phase } = useTransitionContext()
   const ground = useRef<HTMLDivElement | null>(null)
@@ -115,7 +116,7 @@ export default function Contact() {
           {still && look.day > 0 && <div ref={ground} aria-hidden="true" className="contact-ground" style={{ background: `rgb(${look.paper.map((v) => Math.round(v * 255)).join(' ')})` }} />}
           <CampCanvas ref={camp} section={section} words={words} />
           <div ref={words} className="contact-words">
-            <h2 id="contact-title" data-gl-type className="font-display">Contact</h2>
+            <h2 id="contact-title" data-gl-type className="font-display">{drawn ? 'Contact' : <RippleText key="own">Contact</RippleText>}</h2>
             <p className="contact-mail">
               <a href={`mailto:${CONTACT_EMAIL}`} data-sfx data-cursor-pill="word"><RippleText glow>{CONTACT_EMAIL}</RippleText></a>
               <Copy />

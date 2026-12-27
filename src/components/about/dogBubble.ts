@@ -8,9 +8,9 @@
 import { slotsOf } from './dogBabble'
 import { gooPath, type Pill } from '../style/goo'
 
-const HALF_H = 15
+const HALF_H = typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches ? 22 : 15 // room for a finger
 const GAP = 7
-const UP = 36            // the middle of the small ones, over the head
+const UP = 21 + HALF_H   // the middle of the small ones, over the head
 const ARCH = 7           // the one in the middle sits higher
 const EDGE = 8           // px kept to the screen's sides
 const HOLD_S = 2.6       // words stay this long once they are all there
@@ -111,7 +111,7 @@ export function createBubble(el: HTMLElement, still: boolean) {
 
       el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`
       const pills: Pill[] = blobs.filter((b) => b.hw.v > 1 && b.hh.v > 1)
-        .map((b) => ({ x: b.x.v, y: b.y.v, hw: b.hw.v, hh: b.hh.v, r: 15 }))
+        .map((b) => ({ x: b.x.v, y: b.y.v, hw: b.hw.v, hh: b.hh.v, r: HALF_H }))
       const now = pills.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.hw.toFixed(1)} ${p.hh.toFixed(1)}`).join() + grown.toFixed(2)
       if (now !== drawn) {
         drawn = now

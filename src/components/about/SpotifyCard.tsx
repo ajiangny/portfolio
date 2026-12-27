@@ -111,7 +111,8 @@ function fmt(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-export default function SpotifyCard() {
+/** `volumeBar`: not on phones, whose own buttons do that. `small` (upright phones): the bar only shows how far the song is. */
+export default function SpotifyCard({ volumeBar, small }: { volumeBar: boolean; small: boolean }) {
   const hiddenRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<Player | null>(null)
   const [ready, setReady] = useState(false)
@@ -465,7 +466,7 @@ export default function SpotifyCard() {
           </div>
 
           <div className="player-seek">
-            <PlayerSlider
+            {small ? <div className="player-line-only"><span style={{ width: `${shown * 100}%` }} /></div> : <PlayerSlider
               label="Playback position"
               text={`${fmt(shown * duration)} of ${fmt(duration)}`}
               value={shown}
@@ -473,7 +474,8 @@ export default function SpotifyCard() {
               disabled={!canSeek}
               onInput={setScrub}
               onCommit={seekTo}
-            />
+              onCancel={() => setScrub(null)}
+            />}
             <p><span>{fmt(shown * duration)}</span><span>{duration > 0 ? fmt(duration) : '–:––'}</span></p>
           </div>
 
@@ -489,7 +491,7 @@ export default function SpotifyCard() {
             </button>
           </div>
 
-          {hasVolume && (
+          {hasVolume && volumeBar && (
             <div className="player-volume">
               <button type="button" className="player-btn" data-cursor-pill="disc" onClick={toggleMute} aria-label="Mute" aria-pressed={volume === 0}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">

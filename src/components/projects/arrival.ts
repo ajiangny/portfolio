@@ -5,19 +5,51 @@
 // dark ground turns to bone from the bottom up (shaders.ts), the dots settle
 // along the list's lines (Handoff.tsx), and the type forms on them (Projects).
 
+import { screenHeight } from '../../style/screen.ts'
+
 const through = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)))
 
 /** Screens of scroll per unit of About's progress. */
 export const UNIT = 6
-/** The progress at which About starts to turn into Projects. The page rests at
- *  0.45: a short scroll later on desktop; phones first pan through all the tiles. */
-export const ABOUT_END = { DESKTOP: 0.52, PHONE: 0.76 }
-export const aboutEnd = (phone: boolean) => (phone ? ABOUT_END.PHONE : ABOUT_END.DESKTOP)
-/** How many screens tall About is. The last one is the one Projects comes up over. */
-export const aboutScreens = (phone: boolean) => 1 + aboutEnd(phone) * UNIT
+/** The progress at which About starts to turn into Projects on desktop, a short scroll after
+ *  the page has come to rest at 0.45. On phones it is wherever the page ends (`phoneEnd`). */
+export const ABOUT_END = 0.52
+/** How many screens tall About is on desktop. The last one is the one Projects comes up over. */
+export const ABOUT_SCREENS = 1 + ABOUT_END * UNIT
+
+// Phones: from the art wall to the finished page in fewer screens, and then the page scrolls like any other.
+const QUICK = { FROM: 0.115, TO: 0.39, SCREENS: 0.8 }
+const LANDED = QUICK.FROM * UNIT + QUICK.SCREENS
+/** Phones: how many screens the tiles hold still for, while the photo comes to its place. */
+export const HOLD = LANDED + 0.06
+/** About's progress, so many screens past its top. Below 0 the Hero is still leaving. */
+export const progressAt = (screens: number, phone: boolean) => {
+  if (!phone || screens <= QUICK.FROM * UNIT) return screens / UNIT
+  if (screens < LANDED) return QUICK.FROM + (QUICK.TO - QUICK.FROM) * (screens - QUICK.FROM * UNIT) / QUICK.SCREENS
+  return QUICK.TO + (screens - LANDED) / UNIT
+}
+/** The other way round. */
+export const screensAt = (p: number, phone: boolean) => {
+  if (!phone || p <= QUICK.FROM) return p * UNIT
+  if (p < QUICK.TO) return QUICK.FROM * UNIT + QUICK.SCREENS * (p - QUICK.FROM) / (QUICK.TO - QUICK.FROM)
+  return LANDED + (p - QUICK.TO) * UNIT
+}
+/** Phones: how many screens the last tile stays put before the page turns into Projects, so that a flick doesn't run past it. */
+export const DWELL = 0.35
+/** Phones: how tall About is, in px, with a column of tiles this tall. */
+export const phoneHeight = (column: number, screen: number) => (HOLD + DWELL) * screen + column
+/** Phones: ABOUT_END, there. The last tile has been all on screen for DWELL. */
+export const phoneEnd = (column: number, screen: number) => progressAt(phoneHeight(column, screen) / screen - 1, true)
+
+/** Upright phones: where each of its two screens of tiles stands still, from and to, in progress. `second`:
+ *  px from the column's top to the second one's, more than a screen if the first doesn't fit. */
+export const phoneStops = (column: number, second: number, screen: number) => ({
+  one: [progressAt(HOLD, true), progressAt(HOLD + Math.max(0, second / screen - 1), true)],
+  two: [Math.min(progressAt(HOLD + second / screen, true), phoneEnd(column, screen)), phoneEnd(column, screen)],
+})
 
 /** k, from where About's box is on screen. Below 0 and above 1 outside the transition. */
-export const arrivalOf = (about: { bottom: number; height: number }, phone: boolean) => 1 - about.bottom / (about.height / aboutScreens(phone))
+export const arrivalOf = (about: { bottom: number; height: number }, phone: boolean, screen = phone ? screenHeight() : about.height / ABOUT_SCREENS) => 1 - about.bottom / screen
 
 /** One swipe that comes in this far stops at the section that is arriving, for this long at most
  *  (hooks/useCatch.ts): Projects here, and the Gallery after it. */

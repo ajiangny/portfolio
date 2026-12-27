@@ -22,7 +22,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { frame, cancelFrame, type MotionValue } from 'framer-motion'
-import { bare, floatOf, layoutWall, restless, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, WALL_FOOT_PX, WALL_NAV_PX, type Bare, type WallCell } from './wallLayout'
+import { bare, fitW, floatOf, layoutWall, restless, through, BUILD, FORM_LEN, LEAVE_LEN, PHOTO, WALL_FOOT_PX, WALL_NAV_PX, type Bare, type WallCell } from './wallLayout'
 import { readTone, type Tone } from './wallTone'
 import { createPageWarp } from './pageWarp'
 import { ditherTo } from '../style/ditherMask'
@@ -30,7 +30,6 @@ import { BREAK_LEN, broken } from '../projects/arrival'
 import { createCursorTrail } from '../style/cursorTrail'
 import { createWallScene, type Frame, type Picture, type Trail } from './wallScene'
 
-const FIT_W = 0.88
 const DRIFT_END = 0.15   // progress at which the pictures stop drifting apart
 const FIXED_UNTIL = 0.3  // anywhere while About is pinned; the swap is unseen
 const LOAD_S = 0.8       // a picture that arrives late still forms, over this
@@ -46,6 +45,8 @@ interface Props {
   images: string[]
   cols: number
   profileIndex: number
+  /** An upright phone's wall. */
+  tall: boolean
   /** About progress, below 0 while the Hero is still leaving. */
   raw: MotionValue<number>
   /** 0..1 as the tiles fill in. */
@@ -61,7 +62,7 @@ interface Props {
   onUnavailable: () => void
 }
 
-export default function ArtWall({ images, cols, profileIndex, raw, build, leave, tileRef, keepPhoto, photoFocus, onUnavailable }: Props) {
+export default function ArtWall({ images, cols, profileIndex, tall, raw, build, leave, tileRef, keepPhoto, photoFocus, onUnavailable }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
 
@@ -74,11 +75,11 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
   }, [])
 
   const wall = useMemo(() => {
-    const l = layoutWall(images, cols, profileIndex, size.w * FIT_W, size.h - WALL_NAV_PX - WALL_FOOT_PX)
+    const l = layoutWall(images, cols, profileIndex, size.w * fitW(tall), size.h - WALL_NAV_PX - WALL_FOOT_PX, tall)
     const left = (size.w - l.width) / 2
     const top = WALL_NAV_PX + (size.h - WALL_NAV_PX - WALL_FOOT_PX - l.height) / 2
     return l.cells.map((c) => ({ ...c, x: c.x + left, y: c.y + top })).sort((a, b) => a.z - b.z)
-  }, [images, cols, profileIndex, size])
+  }, [images, cols, profileIndex, tall, size])
 
   // The loop reads the latest layout without tearing the GL scene down.
   const live = useRef({ wall, keepPhoto, photoFocus, size, dirty: true })
@@ -113,10 +114,11 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     const trail = cursor.trail
 
     // ── Drawing ──
-    // The tiles, measured live: on phones the grid pans while they assemble.
+    // The tiles, measured live: on phones they scroll.
     let canvasTop = 0 // off the screen's top once About scrolls away
     const NOWHERE: Frame = { x: 0, y: 0, w: 0, h: 0, hold: 0 }
-    const tiles = [...canvas.parentElement!.querySelectorAll<HTMLElement>('[data-frame]')]
+    const root = canvas.closest<HTMLElement>('#about')!
+    const tiles = [...root.querySelectorAll<HTMLElement>('[data-frame]')]
     const framesNow = (): Frame[] => tiles.map((el) => {
       const r = el.getBoundingClientRect()
       const start = Number(el.dataset.frame)
@@ -249,7 +251,7 @@ export default function ArtWall({ images, cols, profileIndex, raw, build, leave,
     const offLeave = leave.on('change', under)
     under(leave.get())
 
-    const page = createPageWarp(canvas.parentElement!, scene)
+    const page = createPageWarp(root, scene)
 
     let lastV = NaN
     let lastBuild = NaN

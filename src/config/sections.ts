@@ -14,7 +14,8 @@
  *                    section top, so navigation lands on the section's
  *                    "settled" state:
  *                      about    +2.7vh → progress 0.45, where the
- *                                        tiles fill in
+ *                                        tiles fill in (phones: HOLD, where
+ *                                        they start to scroll)
  *                      projects +0     → normal-flow section; land on the
  *                                        heading with the first card below
  *                      contact  +0     → content fits one viewport exactly
@@ -24,6 +25,8 @@
 
 import { clickOrigin } from '../components/rippleVeil'
 import { screenHeight } from '../style/screen'
+import { HOLD } from '../components/projects/arrival'
+import { PHONE } from '../hooks/useMediaQuery'
 import { campNow } from '../components/contact/campNow'
 
 export interface Section {
@@ -70,8 +73,9 @@ export type NavigateFn = (
  */
 export function goToSection(navigate: NavigateFn, id: string, e: MouseEvent) {
   const s = getSection(id)
-  const options = s?.scrollOffsetVh
-    ? { offset: screenHeight() * s.scrollOffsetVh }
+  const offset = id === 'about' && window.matchMedia(PHONE).matches ? HOLD : s?.scrollOffsetVh
+  const options = offset
+    ? { offset: screenHeight() * offset }
     : {}
   navigate(`#${id}`, options, getSectionColor(id), clickOrigin(e))
 }

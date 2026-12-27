@@ -19,5 +19,5 @@ export default function LogoIcon({ id, lit }: { id: LogoId | null; lit: boolean 
   useEffect(() => { if (id) icon.current?.show(id, still) }, [id, still])
   useEffect(() => { icon.current?.light(lit, still) }, [lit, still])
 
-  return <canvas ref={ref} className="logo-icon" aria-hidden="true" />
+  return <canvas ref={ref} className="logo-icon" data-lit={(id && lit) || undefined} aria-hidden="true" />
 }

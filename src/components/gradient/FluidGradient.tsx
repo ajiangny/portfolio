@@ -10,14 +10,15 @@
  * body cream shows through.
  */
 import { useEffect, useRef } from 'react'
-import useMediaQuery, { PHONE } from '../../hooks/useMediaQuery'
+import useMediaQuery, { DRAWN_TYPE, PHONE } from '../../hooks/useMediaQuery'
 import { SECTIONS } from '../../config/sections'
 import { FluidScene } from './three/FluidScene'
 import { PREVIEW_PALETTES, SECTION_PALETTES, GRADIENT, SIM } from './gradientConfig'
 import { selectPalette } from './paletteSelect'
 import { lerp3, type Vec3 } from './colors'
 import { departureOf, light } from '../gallery/departure'
-import { arrivalOf, rise } from '../projects/arrival'
+import { screenHeight } from '../../style/screen'
+import { arrivalOf, progressAt, rise } from '../projects/arrival'
 import { contactAt, dayRise } from '../contact/arrival'
 import { campInk, campLook } from '../contact/campNow'
 import { toneSignal } from './toneSignal'
@@ -104,7 +105,7 @@ export default function FluidGradient() {
     let textDrawn = '' // what the canvas holds: it is drawn, and sent to the graphics card, only when that changes
     // Headings set in a font ([data-gl-type]): with a mouse only, as their CSS in
     // index.css. On phones the field is too coarse for them and trails the scroll.
-    const mouse = window.matchMedia('(hover: hover) and (min-width: 768px)')
+    const mouse = window.matchMedia(DRAWN_TYPE)
     const typeCache = new WeakMap<HTMLElement, { key: string; font: string; ascent: number; letters: { c: string; x: number; y: number }[] }>()
     let headForm = 1 // of the heading on screen: it dissolves as the name does (inkType in shaders.ts)
     let headWas = 1
@@ -535,7 +536,7 @@ export default function FluidGradient() {
     /** About progress, below 0 while the Hero is still leaving. */
     function aboutAt() {
       const about = document.getElementById('about')
-      return about ? -about.getBoundingClientRect().top / (h * 6) : -1
+      return about ? progressAt(-about.getBoundingClientRect().top / (isMobile ? screenHeight() : h), isMobile) : -1
     }
     function updateFlood() {
       const hero = document.getElementById('hero')

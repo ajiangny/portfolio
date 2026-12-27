@@ -177,7 +177,7 @@ One page in five sections, each about a screen or more, read in order. Sections 
 - **Gutters:** the header and wordmark keep a 2vw margin. Work uses clamp(1.25rem, 2.8vw, 2.5rem). Content stops growing at 2200px.
 - **Lists over cards:** Work is names on thin lines that open in place.
 - **Panels:** only About uses a grid of panels. It has four uneven columns, a 16px gap, and fills the screen under the header.
-- **Phones:** narrow (767px or less) or on their side (500px high or less). About becomes one column in reading order, Gallery becomes a slider to swipe, and Work shows a small picture beside each name.
+- **Phones:** narrow (767px or less) or on their side (500px high or less). About becomes two screens of uneven tiles, who Andrew is and then his things, with 16px reading text and 13px labels; a small tile that holds more opens over the page and moves nothing, Gallery becomes a slider to swipe, and Work shows a small picture beside each name.
 - **Screen height:** what has to be seen at once is sized to the visible screen, so a phone's browser bars never cover it.
 - **Touch:** controls are at least 44px tall. Nothing depends on hovering.
 
@@ -186,7 +186,7 @@ One page in five sections, each about a screen or more, read in order. Sections 
 The interface is flat. No drop shadows and no blur behind surfaces. Depth comes from what lies over what: near-opaque ink panels over a moving background, hairline borders, and pictures that hang, tilt and bend in their own space.
 
 ### Named Rules
-**The Flat Ink Rule.** A surface is separated by a hairline or a change of ground, never by a shadow. A soft glow is allowed only behind type, to keep it readable over pictures or to mark keywords in the bio. The one shadow is in About's art wall, under a picture while it is bare: at rest they are all flat dots.
+**The Flat Ink Rule.** A surface is separated by a hairline or a change of ground, never by a shadow. A soft glow is allowed only behind type, to keep it readable over pictures or to mark keywords in the bio and the logo being named in About. The one shadow is in About's art wall, under a picture while it is bare: at rest they are all flat dots.
 
 ## Shapes
 
@@ -223,7 +223,7 @@ Controls are words the cursor inks. At rest they are plain type; the shape arriv
 ### Navigation
 - Words set straight on the page with no bar. Each takes ink or bone from what is behind it. The current section stays full strength, and the others drop to 70% once one is lit.
 - Hovering previews that section's background behind the Hero. The gear turns a quarter.
-- On phones it folds into one word that opens an ink panel.
+- On phones it folds into one word that opens an ink panel. The word and the logo never get a box behind them: the page fades into its own ground as it passes under them.
 
 ### The Cursor
 A small round drop that inverts what is under it and leaves a short ink trail. It is the system's main hover state. It melts into a pill, a ring, a frame or a line, depending on the target. Only on devices with a precise pointer.
@@ -245,7 +245,7 @@ Things leave quickly and settle slowly, on curves that ease out. One transition 
 - **Do** set controls as plain words in Grenze, with room for the cursor's pill and at least 44px to touch.
 - **Do** keep orange and blue as a pair, on the edge of something that is moving.
 - **Do** let the artwork be the most colourful thing on screen.
-- **Do** give every effect a still version for reduced motion, and a phone version that runs smoothly.
+- **Do** give every effect a still version for reduced motion, and a phone version that runs smoothly. A hover effect plays by itself or at a tap there, or is left out.
 - **Do** tie every ornament to something: a light source, a season, a touch.
 
 ### Don't:

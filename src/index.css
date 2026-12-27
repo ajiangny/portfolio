@@ -182,6 +182,14 @@ html::-webkit-scrollbar {
 .grid-cell canvas { transition: opacity 0.25s; }
 .grid-cell:is(:hover, :active) canvas { opacity: 0; }
 
+/* Phones (About.tsx): layers that share one place. The tiles hold still at the top of the
+   screen, then scroll with the page to their end, and hold there while Projects comes up. */
+.about-layers { position: absolute; inset: 0 0 auto; display: grid; pointer-events: none; }
+.about-layers > * { grid-area: 1 / 1; min-width: 0; align-self: start; position: sticky; }
+.about-stage { top: 0; height: 100vh; overflow: hidden; }
+.about-run { top: calc(100vh - var(--run)); height: var(--run); }
+.about-column { position: sticky; top: 0; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 96px 0 calc(24px + env(safe-area-inset-bottom)); }
+
 /* ── Contribution bonsai ───────────────────────────────
    The tree in the middle, on a full-width ledge of months; tagline and count in
    one top corner, years in the other. BonsaiTile sizes the tree to whole dots. */
@@ -364,6 +372,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   -webkit-tap-highlight-color: transparent;
 }
 .dog-bubble button::before { content: ''; position: absolute; inset: -8px -3px; } /* room for a finger */
+@media (hover: none) { .dog-bubble button { height: 44px; padding: 0 17px; border-radius: 22px; font-size: 15px; } }
 .dog-bubble[data-mode='menu'] button:not([hidden]) { visibility: visible; pointer-events: auto; }
 .dog-bubble button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -5px; }
 @media (hover: hover) { html:not(.has-custom-cursor) .dog-bubble button:hover { background: var(--color-ink); color: var(--color-cream); } }
@@ -395,8 +404,6 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 @media (min-width: 768px) and (max-height: 820px) and (orientation: landscape) {
   .about-bento { grid-template-rows: 280fr 120fr 56fr 50fr 92fr; }
 }
-
-.clock-fold { display: contents; }
 
 /* ── New York clock ────────────────────────────────────
    The time is a canvas in the clock's own face (clockFace.ts); the date and the
@@ -459,19 +466,18 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 /* --near: 1 under the pointer, 0 a few cells off. The cursor melts round the <i>. */
 .clock-month [data-when] { position: relative; transition: color 0.25s; cursor: default; }
 .clock-month i { display: grid; place-items: center; width: 100%; height: 100%; font-style: normal; }
-.clock-month [data-holiday]::after {
-  content: '';
+/* A holiday's picture (holidaySigns.ts), beside the number, in its colour. Pointed at, it hops and its colours part. */
+.clock-month svg {
   position: absolute;
-  left: 50%;
-  bottom: 12%;
-  width: 3px;
-  height: 3px;
-  margin-left: -1.5px;
-  background: currentColor;
-  box-shadow: -2px 0 rgb(255 112 48 / 0.9), 2px 0 rgb(92 146 255 / 0.9);
-  transition: transform 0.25s;
+  left: calc(50% + 10px);
+  top: calc(50% - 7px);
+  overflow: visible;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+  pointer-events: none;
 }
-.clock-month [data-holiday]:hover::after { transform: scale(1.5); }
+@media (hover: hover) { .clock-month [data-holiday]:hover svg { filter: drop-shadow(-1px 0 0 rgb(var(--ca-warm-rgb))) drop-shadow(1px 0 0 rgb(var(--ca-cool-rgb))); animation: sign-hop 0.45s ease-out; } }
+@keyframes sign-hop { 30% { transform: translateY(-4px); } 60% { transform: none; } 78% { transform: translateY(-2px); } }
 .clock-month [data-wave='0'] i { animation: clock-wave-a 0.5s var(--wave) ease-out; }
 .clock-month [data-wave='1'] i { animation: clock-wave-b 0.5s var(--wave) ease-out; }
 /* The same twice, so that another click starts it over. */
@@ -514,6 +520,10 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .tech-grid [data-big='1'] { grid-area: 1 / 5 / span 2 / span 2; }
 .tech-grid [data-big='2'] { grid-area: 3 / 3 / span 2 / span 2; }
 .tech-grid [data-big] .logo-icon { max-width: clamp(84px, 6.6vw, 124px); max-height: clamp(84px, 6.6vw, 124px); }
+/* The one named underneath gives off light, as the bio's keywords do. */
+.tech-grid .logo-icon { --glow: 9px; filter: drop-shadow(0 0 var(--glow) rgb(var(--bone-rgb) / 0)) drop-shadow(0 0 3px rgb(var(--bone-rgb) / 0)); transition: filter 0.35s; }
+.tech-grid [data-big] .logo-icon { --glow: 16px; --light: 0.6; }
+.tech-grid .logo-icon[data-lit] { filter: drop-shadow(0 0 var(--glow) rgb(var(--bone-rgb) / var(--light, 0.75))) drop-shadow(0 0 3px rgb(var(--bone-rgb) / 0.4)); }
 .tech-grid button { min-width: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tech-cell { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .logo-icon { display: block; width: 100%; height: 100%; max-width: clamp(34px, 2.7vw, 50px); max-height: clamp(34px, 2.7vw, 50px); }
@@ -526,6 +536,8 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .tech-grid button:focus-visible, .social-row a:focus-visible { outline: 2px solid var(--color-cream); outline-offset: -2px; }
 @media (hover: none) {
   .social { justify-content: center; }
+  .bonsai-months, .player-seek .player-slider { touch-action: pan-y; } /* along them, but up and down is the page's */
+  .bonsai-months button:disabled { pointer-events: none; }
   .social .dither-name { display: none; }
   .social-name { display: block; text-align: center; font-size: 0.75rem; color: rgb(var(--bone-rgb) / 0.75); }
 }
@@ -561,7 +573,7 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   from { color: rgb(var(--bone-rgb) / 0.72); text-shadow: 0 0 12px transparent, 0 0 3px transparent; }
   35% { color: var(--color-cream); text-shadow: 0 0 16px rgb(var(--bone-rgb)), 0 0 5px rgb(var(--bone-rgb) / 0.7); }
 }
-.bio-text canvas { position: absolute; visibility: hidden; pointer-events: none; }
+.bio-text canvas { position: absolute; top: 0; visibility: hidden; pointer-events: none; }
 .bio:has(.bio-text:focus-visible) { border-color: rgb(var(--bone-rgb) / 0.7); }
 
 /* Portrait tablet (768–1099px): the 4-column desktop template gets too
@@ -621,56 +633,119 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .ab-tile { box-shadow: none; }
 }
 
-/* Upright: one column in the order one would introduce oneself (COLUMN in AboutBento.tsx). */
+/* Upright: two screens of uneven tiles (COLUMN in AboutBento.tsx), each inside what the browser's bars leave.
+   The photo and the tree take what the rest doesn't need; a screen too short for that is simply taller. */
 @media (max-width: 767px) and (min-height: 501px) {
-  .about-bento {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(270px, 46svh, 460px) auto auto 96px auto auto 128px auto;
-    grid-template-areas: "profile" "status" "about" "social" "bonsai" "tech" "spotify" "clock";
+  .about-column {
+    --head: 88px; /* clear of the logo and the menu */
+    --foot: calc(14px + env(safe-area-inset-bottom));
+    --bars: calc(100vh - 100svh);
+    --who: clamp(174px, 26svh, 226px);
+    --things: clamp(208px, 30svh, 264px);
+    padding: var(--head) 0 calc(var(--foot) + var(--bars));
   }
-  /* The photo's caption: one frame with it, and the ledge the dogs walk on. */
+  .about-over { height: var(--column); }
+  .about-bento {
+    width: calc(100% - 24px);
+    gap: 10px;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows:
+      max(190px, calc(100svh - var(--head) - var(--foot) - 84px - var(--who) - 76px - 30px))
+      84px var(--who) 76px
+      calc(var(--bars) + var(--head) + var(--foot) - 20px)
+      max(290px, calc(100svh - var(--head) - var(--foot) - var(--things) - 10px))
+      var(--things);
+    grid-template-areas:
+      "profile profile profile profile profile profile profile profile profile profile"
+      "status status status status status status status status status status"
+      "about about about about about about clock clock clock clock"
+      "social social social social social social social social social social"
+      ". . . . . . . . . ."
+      "bonsai bonsai bonsai bonsai bonsai bonsai bonsai bonsai bonsai bonsai"
+      "spotify spotify spotify spotify spotify tech tech tech tech tech";
+  }
+  /* The photo's caption: one frame with it. */
   .ab-status { margin-top: -11px; }
-  .status { flex-wrap: wrap; row-gap: 6px; padding: 16px 16px 12px; }
+  .status { flex-wrap: wrap; align-content: center; gap: 6px 8px; padding: 0 16px; }
+  .status-label { font-size: 0.8125rem; }
+  .status-line { font-size: 1rem; }
   .status-greeting { flex: 0 0 100%; font-family: var(--font-display); font-size: clamp(1.375rem, 6.6vw, 1.875rem); line-height: 1.1; color: var(--color-cream); }
-  .bio { padding: 18px 16px 20px; }
-  .bio-text { overflow: visible; mask-image: none; }
-  .bio-text p + p { margin-top: 14px; }
 
-  .bonsai { height: 424px; }
-  .bonsai-count { margin-top: 0; font-size: 2.75rem; }
-  .bonsai-caption { font-size: 0.8125rem; }
-  .bonsai-stage { margin-top: 8px; padding-right: 0; justify-content: center; }
-  .bonsai-months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .bonsai-months button { padding: 0 2px 4px; font-size: 0.8125rem; }
+  .bio { flex-direction: column; padding: 14px 14px 0 16px; }
+  .bio-text p { font-size: 1rem; line-height: 1.5; }
+  .bio > .bio-text { overflow: hidden; mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+
+  .social { padding: 6px 8px 8px; }
+  .social-row .tech-cell { height: 40px; }
+  .social-row .logo-icon { max-width: 34px; max-height: 34px; }
+  .social-name { margin-top: 2px; font-size: 0.8125rem; line-height: 1.3; }
+
+  .bonsai { padding: 16px 16px 6px; }
+  .bonsai-head { inset: 16px 16px auto; }
+  .bonsai-years { margin: -12px -14px 0 0; }
+  .bonsai-years button { min-height: 44px; padding: 0 14px; font-size: 1.125rem; }
+  .bonsai-years button[aria-pressed='false'] { color: rgb(var(--bone-rgb) / 0.62); }
+  .bonsai-count { margin-top: 0; font-size: 3rem; }
+  .bonsai-caption { font-size: 0.875rem; }
+  .bonsai-stage { position: relative; margin-top: 30px; padding-right: 0; justify-content: center; }
+  /* One strip, to slide a finger along: tall enough to hold on to. */
+  .bonsai-months button { padding: 0 0 4px; font-size: 0.8125rem; line-height: 1.6; }
+  .bonsai-months { gap: 2px; }
   .bonsai-ink { height: 24px; }
 
-  .tech-row { padding: 0; }
-  .tech-strip { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 14px 6px 12px; }
-  .tech-strip::-webkit-scrollbar { display: none; }
-  .tech-strip button { flex: 0 0 calc((100vw - 36px) / 4.45); /* the last one cut off, so it asks to be swiped */ -webkit-tap-highlight-color: transparent; }
-  .tech-strip .tech-cell { height: 56px; }
-  .tech-strip .logo-icon { max-width: 48px; max-height: 48px; }
-  .tech-name { display: block; margin-top: 4px; font-size: 0.75rem; line-height: 1.3; white-space: nowrap; color: rgb(var(--bone-rgb) / 0.75); }
-  .tech-strip button[aria-pressed='true'] .tech-name { color: var(--color-cream); }
-  .tech-strip button:focus-visible, .clock-open:focus-visible { outline: 2px solid var(--color-cream); outline-offset: -3px; }
+  /* Two large logos among eight small ones. */
+  .tech { padding: 6px 5px 10px; gap: 2px; }
+  .tech-grid { grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 0; }
+  .tech-grid [data-big='1'] { grid-area: 3 / 3 / span 2 / span 2; }
+  .tech-small .logo-icon { max-width: 30px; max-height: 30px; }
+  .tech-small [data-big] .logo-icon { --glow: 12px; max-width: 66px; max-height: 66px; }
 
-  .clock { display: grid; grid-template-columns: 104px minmax(0, 1fr) 16px; gap: 0 14px; align-items: center; padding: 0 16px; }
-  .clock-face { grid-area: 1 / 1; }
-  .clock-day { grid-area: 1 / 2; flex-direction: column; gap: 2px; padding: 13px 0; border: 0; }
-  .clock-day .dither-name { flex: none; width: 100%; }
-  .clock-open { position: absolute; inset: 0 0 auto; height: 64px; }
-  .clock-open svg { position: absolute; right: 16px; top: 26px; width: 12px; height: 12px; fill: none; stroke: var(--color-cream); stroke-width: 1.5; transition: transform 0.3s; }
-  .clock-open[aria-expanded='true'] svg { transform: rotate(180deg); }
-  .clock-fold { grid-area: 2 / 1 / 3 / -1; display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.35s ease-out, visibility 0.35s; }
-  .clock[data-unfolded] .clock-fold { grid-template-rows: 1fr; visibility: visible; }
-  .clock-month { overflow: hidden; grid-auto-rows: 36px; }
-  .clock[data-unfolded] .clock-month { margin-bottom: 10px; }
+  /* The time as large as the tile is wide, over the date and the weather. */
+  .clock { justify-content: space-between; gap: 8px; padding: 13px 12px 10px; container-type: inline-size; }
+  .clock-day { flex-direction: column; gap: 2px; padding: 0; border: 0; font-size: 0.8125rem; line-height: 1.35; }
+  .clock-day .clock-date { font-size: 0.9375rem; line-height: 1.25; white-space: normal; text-wrap: balance; color: var(--color-cream); }
+  .clock-weather { justify-content: space-between; }
+  .clock-weather b { font-weight: inherit; }
+  .clock-weather .weather-icon { width: 20px; height: 20px; margin: -2px 0; }
+  .clock-weather span:not(.sr-only) { min-width: 0; margin: 0; }
+  @container (max-width: 111px) { .clock-weather .weather-icon { display: none; } }
+  @container (max-width: 94px) { .clock-weather .weather-icon { display: block; } .clock-weather b { display: none; } }
+
+  /* What opens over the page (useOpenOver.ts), and the button that covers its tile. */
+  .over-open { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 14px 0 16px; font-size: 0.875rem; font-weight: 500; line-height: 40px; color: var(--color-cream); -webkit-tap-highlight-color: transparent; }
+  :is(.over-open, .over-close) svg { width: 12px; height: 12px; margin: 0 0 14px auto; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .over-open:active { background: rgb(var(--bone-rgb) / 0.08); }
+  .over-open:focus-visible, .over-close:focus-visible, .sit-dogs button:focus-visible { outline: 2px solid var(--color-cream); outline-offset: -3px; }
+  .bio > .bio-text { margin-bottom: 40px; }
+  .over:popover-open {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--panel-line-hover);
+    background: var(--color-ink);
+    color: var(--color-cream);
+    outline: none;
+  }
+  /* Its text begins where the tile's does. */
+  .over-in { padding: 14px 16px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .over .bio-text { overflow: visible; mask-image: none; }
+  .over .bio-text p + p { margin-top: 14px; }
+  .over-close { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; height: 44px; padding: 0 14px 0 16px; font-size: 0.875rem; font-weight: 500; line-height: 40px; background: var(--color-ink); }
+
+  /* Chanel and Coco, either side of the pot (SittingDogs.tsx). */
+  .sit-dogs button { position: absolute; bottom: 0; min-width: 44px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .sit-dogs [data-dog='chanel'] { left: 0; }
+  .sit-dogs [data-dog='coco'] { right: 0; transform: scaleX(-1); } /* to the tree */
+  .sit-dogs span { position: absolute; bottom: 0; left: calc(50% - var(--mid) * var(--px)); width: calc(var(--w) * var(--px)); height: calc(var(--h) * var(--px)); overflow: hidden; pointer-events: none; }
+  .sit-dogs span[hidden] { display: none; }
+  .sit-dogs i { display: block; width: 800%; height: 100%; background-size: 100% 100%; image-rendering: pixelated; animation: dog-sheet 1.6s steps(8) infinite; }
+  .sit-dogs i[data-sheet='bark'] { animation: dog-sheet 0.8s steps(8); }
 }
-@media (max-width: 370px) and (min-height: 501px) {
-  .tech-strip button { flex-basis: calc((100vw - 36px) / 3.45); }
-  .clock { grid-template-columns: 84px minmax(0, 1fr) 14px; column-gap: 10px; }
-  .player-controls { gap: 6px; }
-  .player-volume .player-slider { display: none; } /* the phone's own buttons do that */
+@media (max-width: 350px) and (min-height: 501px) {
+  .bonsai-count { font-size: 2.5rem; }
+  .bonsai-stage { margin-top: 48px; }
 }
 
 /* A phone on its side: the same page to swipe through, in three columns. */
@@ -746,7 +821,8 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .player-volume { grid-area: volume; min-width: 0; padding-left: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .player-volume .player-slider { flex: 0 1 72px; min-width: 24px; }
 
-.player-slider { position: relative; height: 18px; cursor: pointer; touch-action: none; user-select: none; }
+.player-slider { position: relative; height: 18px; cursor: pointer; user-select: none; }
+.player-slider:not(.player-seek *) { touch-action: none; }
 .player-slider[aria-disabled] { cursor: default; }
 .player-track { position: absolute; inset: 8px 0 auto; height: 2px; background: rgb(var(--bone-rgb) / 0.24); }
 .player-track span { display: block; height: 100%; background: var(--color-cream); }
@@ -777,6 +853,27 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
   .player-artist { font-size: 0.8125rem; }
   .player-seek p { display: none; }
   .player-play { width: 38px; height: 38px; }
+}
+
+/* Upright: half as wide. The record, its song, how far it is, then the buttons, each a finger wide. */
+@media (max-width: 767px) and (min-height: 501px) {
+  .player { container-type: normal; flex-direction: column; align-items: stretch; gap: 0; padding: 14px 14px 4px; }
+  .player-disc { flex: 1; align-self: flex-start; width: auto; min-height: 0; aspect-ratio: 1; }
+  .player-side { display: block; flex: none; width: 100%; }
+  .player-head { margin-top: 12px; padding-right: 0; }
+  .player-title { font-size: 1.125rem; }
+  .player-artist { font-size: 0.8125rem; }
+  .player-seek { margin-top: 8px; }
+  .player-line-only { height: 2px; background: rgb(var(--bone-rgb) / 0.24); }
+  .player-line-only span { display: block; height: 100%; background: var(--color-cream); }
+  .player-controls { justify-content: space-between; gap: 0; margin: 2px -10px 0; }
+  .player-btn, .player-play { width: 44px; height: 44px; margin: 0; }
+  .player-btn::before { content: none; }
+  .player-btn svg { width: 22px; height: 22px; }
+  .player-play { background: none; color: inherit; }
+  .player-play .player-glyph { width: 24px; height: 24px; }
+  .player-link { top: 4px; right: 4px; }
+  .player-link img { width: 20px; height: 20px; }
 }
 
 /* ── Keyboard focus ──────────────────────────────── */
@@ -897,7 +994,8 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .viewer-strip button { flex: none; height: 44px; cursor: pointer; }
 .viewer-strip span { display: block; height: 100%; }
 .viewer-strip img { width: 100%; height: 100%; display: block; opacity: 0.45; transition: opacity 0.3s; }
-.viewer-strip button:is([aria-current], :hover) img { opacity: 1; }
+.viewer-strip button[aria-current] img { opacity: 1; }
+@media (hover: hover) { .viewer-strip button:hover img { opacity: 1; } }
 @media (max-width: 767px) {
   .viewer-step { display: none; }
   .viewer-close { right: 8px; top: 8px; }
@@ -1039,7 +1137,8 @@ html:not(.has-custom-cursor) .bonsai-months button[data-on] .bonsai-ink { border
 .stage-strip button { position: relative; padding: 0 0 7px; cursor: pointer; }
 .stage-strip span { display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--color-ink); background: rgb(var(--ink-rgb) / 0.08); }
 .stage-strip img { opacity: 0.45; transition: opacity 0.3s; }
-.stage-strip button:is([aria-current], :hover) img { opacity: 1; }
+.stage-strip button[aria-current] img { opacity: 1; }
+@media (hover: hover) { .stage-strip button:hover img { opacity: 1; } }
 /* How far the current one has got; whole once it has been picked. */
 .stage-strip button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--color-ink); transform: scaleX(0); transform-origin: 0 50%; }
 .stage-strip button[aria-current]::after { transform: scaleX(var(--part, 1)); }
@@ -1129,9 +1228,21 @@ html[data-viewing] .wall-nav { opacity: 0; visibility: hidden; }
 .wall-nav-settings[data-tone='dark'] { --ground: var(--color-ink); }
 .wall-nav-list .gear-icon { filter: drop-shadow(0 0 1px var(--ground)) drop-shadow(0 0 3px var(--ground)); }
 /* Phones, past the Hero: content passes close underneath, so small solid plates. */
-.wall-nav[data-plates] [data-tone] { background: rgb(var(--bone-rgb) / 0.95); }
-.wall-nav[data-plates] [data-tone='dark'] { background: rgb(var(--ink-rgb) / 0.95); }
-.wall-nav[data-plates] .wall-nav-link { padding: 11px 12px; }
+/* Phones: nothing behind the two. What scrolls under them fades into the page's own ground instead. */
+.wall-nav[data-lone]::before, .wall-nav[data-lone]::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 104px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: linear-gradient(rgb(var(--fade) / 0.96) 42%, rgb(var(--fade) / 0.82) 56%, rgb(var(--fade) / 0.4) 76%, rgb(var(--fade) / 0.12) 90%, transparent);
+}
+.wall-nav[data-lone]::before { --fade: var(--bone-rgb); }
+.wall-nav[data-lone]::after { --fade: var(--ink-rgb); }
+.wall-nav[data-fades]:has(> .wall-nav-link[data-tone='light'])::before,
+.wall-nav[data-fades]:has(> .wall-nav-link[data-tone='dark'])::after { opacity: 1; }
 .wall-nav-settings { align-items: center; }
 @media (min-width: 768px) { .wall-nav { padding-right: calc(2vw - 14px); } }
 /* Hover cranks the gear a quarter turn, a little past and back like a cog

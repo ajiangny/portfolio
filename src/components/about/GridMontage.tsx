@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useTransform, type MotionValue } from 'framer-motion'
-import { layoutWall, PHOTO, type WallCell } from './wallLayout'
+import { fitW, layoutWall, PHOTO, type WallCell } from './wallLayout'
 import { light, readTone, toned } from './wallTone'
 import { bayer, BONE, DOT, INK } from '../style/dither'
 
@@ -72,10 +72,11 @@ function Cell({ cell, progress }: {
   )
 }
 
-export default function GridMontage({ images, cols, profileIndex, progress }: {
+export default function GridMontage({ images, cols, profileIndex, tall, progress }: {
   images: string[]
   cols: number
   profileIndex: number
+  tall: boolean
   progress: MotionValue<number>
 }) {
   const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
@@ -86,8 +87,8 @@ export default function GridMontage({ images, cols, profileIndex, progress }: {
   }, [])
   // 96 = the wrapper's padding in About.tsx.
   const { width, height, cells } = useMemo(
-    () => layoutWall(images, cols, profileIndex, vp.w * 0.88, vp.h - 96),
-    [images, cols, profileIndex, vp],
+    () => layoutWall(images, cols, profileIndex, vp.w * fitW(tall), vp.h - 96, tall),
+    [images, cols, profileIndex, tall, vp],
   )
   return (
     <div className="relative" style={{ width, height }}>

@@ -16,6 +16,10 @@ const STEP_X_MID = 1.16              // × cellW, the middle row gets a wider ga
 const STEP_Y = 0.64                  // × picture height
 const COL_HEIGHT = 0.88              // columns beside the centre are shorter
 const MID_ROW_SCALE = 1.1
+// An upright phone: the rows further apart and the sides a little past the screen's, to fill it.
+const TALL = { X_MID: 1, Y: 0.9 }
+/** How much of the screen's width the wall may take. */
+export const fitW = (tall: boolean) => (tall ? 1.15 : 0.88)
 
 // Concave wall: pictures tilt toward the centre and drift apart on scroll.
 // The profile (dx = dy = 0) does neither.
@@ -44,7 +48,7 @@ export const PHOTO = {
   TILE: [0.26, 0.32], // the tile's ink ground, for the grains to land on
 } as const
 /** How far down the photo its tile looks, 0..1: a wide tile would show mostly sky. */
-export const PHOTO_FOCUS = { GRID: 0, COLUMN: 0.72 }
+export const PHOTO_FOCUS = { GRID: 0, COLUMN: 0.48 }
 // Then the other tiles fill in by themselves, on a clock instead of the scroll:
 // the moment that says you have arrived.
 export const BUILD = {
@@ -56,11 +60,10 @@ export const BUILD = {
   SPAN: 0.5,       // of the whole, for one tile
 }
 
-// The dogs come apart a little before the page starts to turn into Projects (ABOUT_END,
-// projects/arrival.ts); on phones only once the tiles have finished panning.
-export const DOGS_OUT = { DESKTOP: 0.5, MOBILE: 0.735 }
-/** Phones: the tiles are taller than the screen and go up over this stretch, near the speed of the finger. */
-export const PAN = [0.47, 0.73] as const
+/** Phones: all of them sooner and faster, before a flick can get to the last. */
+export const BUILD_PHONE = { AT: 0.33, UNDO: 0.3, S: 0.5 }
+/** The dogs come apart this long before the page starts to turn into Projects (projects/arrival.ts). */
+export const DOGS_OUT = 0.02
 
 /** 0..1 through one of the steps above. */
 export const through = (v: number, [from, to]: readonly [number, number]) => Math.max(0, Math.min(1, (v - from) / (to - from)))
@@ -117,7 +120,7 @@ export interface WallCell {
 const pick = (arr: number[], r: number) => arr[Math.min(r, arr.length - 1)]
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v))
 
-export function layoutWall(images: string[], cols: number, profileIndex: number, availW: number, availH: number) {
+export function layoutWall(images: string[], cols: number, profileIndex: number, availW: number, availH: number, tall = false) {
   const rows = Math.ceil(images.length / cols)
   const midCol = profileIndex % cols
   const midRow = Math.floor(profileIndex / cols)
@@ -131,8 +134,8 @@ export function layoutWall(images: string[], cols: number, profileIndex: number,
     return {
       src, i, dx, dy, ring, w,
       h: w * ASPECT * (dx === 0 ? 1 : COL_HEIGHT),
-      x: dx * (dy === 0 ? STEP_X_MID : STEP_X),
-      y: dy * STEP_Y * ASPECT,
+      x: dx * (dy ? STEP_X : tall ? TALL.X_MID : STEP_X_MID),
+      y: dy * (tall ? TALL.Y : STEP_Y) * ASPECT,
     }
   })
   const halfW = Math.max(...units.map((u) => Math.abs(u.x) + u.w / 2))

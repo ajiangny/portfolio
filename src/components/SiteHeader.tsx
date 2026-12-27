@@ -199,7 +199,7 @@ export default function SiteHeader() {
   return (
     // Full-width, pointer-events-none strip so the fixed header never blocks
     // clicks across the top of the page; only the entries are interactive.
-    <header ref={headerRef} className="wall-nav" data-sky={section.id === 'contact' && daylight ? '' : undefined} data-plates={index > 0 && isMobile ? '' : undefined}>
+    <header ref={headerRef} className="wall-nav" data-sky={section.id === 'contact' && daylight ? '' : undefined} data-lone={isMobile ? '' : undefined} data-fades={isMobile && (section.id === 'about' || section.id === 'projects') ? '' : undefined}>
       <button
         type="button"
         className="wall-nav-logo"

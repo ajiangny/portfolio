@@ -42,8 +42,8 @@ export default function StatusTicker({ greets }: { greets: boolean }) {
   return (
     <div
       className="ab-tile ab-tile-hover status font-sans"
-      onMouseEnter={() => { pausedRef.current = true }}
-      onMouseLeave={() => { pausedRef.current = false }}
+      onPointerEnter={(e) => { pausedRef.current = e.pointerType === 'mouse' }} // a tap would never let go
+      onPointerLeave={() => { pausedRef.current = false }}
     >
       {greets && <p className="ab-tagline-text status-greeting" data-glow>{TAGLINE}</p>}
       <p className="status-label">

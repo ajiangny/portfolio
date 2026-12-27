@@ -88,6 +88,8 @@ export function createGrains(w: number, h: number) {
         if (long) byHand[i] = 1 // a resting cursor only keeps its own spot clear
       }
     },
+    /** All of it goes, from this dot outwards. */
+    burst(px: number, py: number) { if (front < 0) { at = [px, py]; front = 0 } },
     /** Moves on by `dt`. True while anything is out of place. */
     step(dt: number) {
       let busy = false
@@ -190,6 +192,8 @@ export function createPhotoDither(canvas: HTMLCanvasElement, still: boolean, lig
     shine,
     /** In css px, but `wide` in dots. */
     push: (x0: number, y0: number, x1: number, y1: number, wide?: number) => grains.push(x0 / DOT, y0 / DOT, x1 / DOT, y1 / DOT, wide),
+    /** In css px. */
+    burst: (px: number, py: number) => grains.burst(px / DOT, py / DOT),
     /** Moves on by `dt`. True while there is more to do. */
     step(dt: number) {
       time += dt

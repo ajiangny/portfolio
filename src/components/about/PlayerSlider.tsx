@@ -18,11 +18,13 @@ interface Props {
   onInput: (v: number) => void
   /** Let go. */
   onCommit?: (v: number) => void
+  /** The finger was scrolling the page after all. */
+  onCancel?: () => void
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
-export default function PlayerSlider({ label, text, value, step, disabled, className = '', onInput, onCommit }: Props) {
+export default function PlayerSlider({ label, text, value, step, disabled, className = '', onInput, onCommit, onCancel }: Props) {
   const held = useRef(false)
   const at = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -62,7 +64,7 @@ export default function PlayerSlider({ label, text, value, step, disabled, class
       onPointerDown={down}
       onPointerMove={(e) => { if (held.current) onInput(at(e)) }}
       onPointerUp={end}
-      onPointerCancel={end}
+      onPointerCancel={(e) => { if (!onCancel) end(e); else if (held.current) { held.current = false; onCancel() } }}
       onKeyDown={onKeyDown}
     >
       <span className="player-track"><span style={{ width: pct }} /></span>

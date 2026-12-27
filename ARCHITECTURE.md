@@ -27,7 +27,7 @@ Everything global is mounted once in `App.tsx`:
 | Title morph | `WORDS` in `hero/wordmarkGlyphs.ts`, `updateWords()` in `FluidGradient.tsx`, `inkType` in `three/shaders.ts` | Over the hero, hovering a nav entry thins the name into ink and dither cells that gather into that section's name; leaving brings the name back. The DOM title stays "Andrew Jiang". `MORPH_S` in `gradientConfig.ts`. |
 | Pulse | `pulseAt` in `three/shaders.ts`, `pulse()` in `FluidGradient.tsx` | A ripple that bends and fringes the wordmark, liquid and artwork: in full from a click on empty ground, faintly from the centre when the artwork changes over the hero by itself. `PULSE_*` in `gradientConfig.ts`. |
 | Artwork in the background | `data/sectionArt.ts`, `gradient/artCloseup.ts`, `artTone` in `three/shaders.ts` | The dither gathers into a close-up chosen per section, or for the nav entry under the pointer. Those previews go dark, light, dark, light (`PREVIEW_PALETTES`), Contact's whatever the hour. The hero opens clean for `ART_FIRST_S` (or until a click), then draws from `HERO_ART` at random every `ART_HOLD_S` or on a click, spreading from it. Off with reduced motion; strength and timing are `ART_*` in `gradientConfig.ts`. |
-| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (project pictures). Nothing sits behind the type on desktop (a halo of the ground's tone, stronger over `data-nav-tone` content); phone entries get small solid plates past Hero. The entry the cursor's pill is under carries `data-inked` (`Cursor.tsx`), which turns its type over. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
+| Global nav | `components/SiteHeader.tsx`, `gradient/toneSignal.ts` | Set like a museum wall label, no bar: AJ monogram top-left (goes Home), section list + Settings top-right. Past Hero the list folds to the current entry and unfolds on hover, focus or click; phones show monogram + current entry, which opens a panel with the sections and settings. Settings (gothic gear, `style/GearIcon.tsx`; rows in `style/SettingsPanel.tsx`: sound, music, effects, Spotify) is an ink panel under the list; Esc or a click outside closes it. Each entry is ink or bone by what is behind it: FluidGradient samples the canvas after a draw and answers `toneSignal.probe`; DOM that passes under it can set `data-nav-tone` (project pictures). Nothing sits behind the type on desktop (a halo of the ground's tone, stronger over `data-nav-tone` content); nor on phones, where in About and Work what scrolls under it fades into the ground's tone (`data-fades`). The entry the cursor's pill is under carries `data-inked` (`Cursor.tsx`), which turns its type over. Hovering a link previews that section's palette in the background (via `gradient/hoverSignal.ts`, only while Hero is centred). |
 | Sound effects | `style/sfx.ts`, `components/style/SettingsPanel.tsx` | Synthesized Web Audio UI sounds (no files): `tick(step)` for selection moves (pitched on a pentatonic scale), `confirm()` for clicks/Enter, `open()`/`close()`/`wipe()` noise swooshes for the nav panel and page transition. OFF until the visitor turns them on in Settings in the nav; choice persists in localStorage. Hooked in SiteHeader, PageTransition. |
 | Music + volume | `style/music.ts`, `components/style/SettingsPanel.tsx`, `public/audio/bgm.mp3` | One switch, Sound, covers everything: the site's track, the Spotify player and the effects. Under it are two remembered volumes: Music (`musicVolume`, 25% until the visitor changes it: the site's track and the Spotify player alike, and the same value as the slider on the player; `LEVEL` / `CLIP_LEVEL` keep the two equally loud) and Effects (`sfx.setVolume`). The site track (128 kbps, looped with a faded seam) fades with Web Audio gain; it steps aside while the player plays (`duck`) and while the tab is hidden. Sound off pauses the player, sound on resumes it. Pressing play with the sound off turns it on for this visit, for the player only (`soundForPlayer`): the site track stays out until the visitor flips the switch. |
 | Spotify playback | `components/about/previewPlayer.ts`, `spotifySdk.ts`, `spotifyAuth.ts`, `SpotifyPrompt.tsx`, `public/spotify-callback.html`, `api/spotify-client.ts` | Three players behind one interface. Usual: the 30-second clips from `/api/playlist`, played on the page (volume, fades). "Log in with Premium" (the first play asks; also Full songs in Settings, shown when a Client ID is set) runs OAuth PKCE in a popup (no secret; tokens in localStorage `spotify-token`, auto-refreshed) and switches to the Web Playback SDK; not Premium / not allowlisted / revoked goes back to the clips with a notice. Spotify's hidden embed is left for a login on spotify.com when there is no Client ID, and for when a clip is missing or refused; it has no volume, so the slider hides. `onLinkChange` keeps Settings and the card in step. |
@@ -122,7 +122,7 @@ user space and an dither entrance. To change the wordmark you must re-export the
 `LETTERS` (viewBox 1440×151).
 
 ### About (`About.tsx` + `about/*`) — the big one
-A **412vh** container (580vh on phones, `ABOUT_END`); `progress` rises by 1 per 600vh of scroll (0→0.52, phones 0.8, while
+A **412vh** container (`ABOUT_END`; on phones as tall as its tiles, see Phones); `progress` rises by 1 per 600vh of scroll (0→0.52, while
 pinned) via a Lenis listener; a sticky 100vh child renders everything. Phases:
 
 1. **-0.105→0.08** Pictures form (`ArtWall`; below 0 the Hero is still
@@ -133,7 +133,7 @@ pinned) via a Lenis listener; a sticky 100vh child renders everything. Phases:
 3. **0.16→0.39** The photo breaks into grains right after the outermost ring, crosses over and re-forms
    in its bento tile (`PHOTO` in `wallLayout.ts`).
 4. **Past 0.39** The other tiles fill in by themselves in 1.3 s, staggered
-   (`BUILD` in `wallLayout.ts`), instead of following the scroll.
+   (`BUILD` in `wallLayout.ts`), instead of following the scroll. On phones they are all there before the photo lands (`BUILD_PHONE`).
 
 A scroll that stops between resting places (Hero, wall, finished page: `RESTS`
 in `About.tsx`) glides on to the next, or back if it had barely set off
@@ -149,7 +149,7 @@ wet ink, its colours parting: strength is `PULL*` / `TRAIL_*` in `ArtWall.tsx`
 and `WARP` in `wallScene.ts`. On desktop the canvas keeps drawing the photo in
 its tile; phones hand over to the tile's `<img>`. There the photo is hidden in
 its own 1-bit dots, which the cursor pushes aside (all of them right out of it,
-once `ENOUGH` are); they hover there a moment and drift home (`PhotoDither.tsx`, `photoDots.ts`: a 2D canvas over this one). The rest of the finished page
+once `ENOUGH` are); they hover there a moment and drift home (`PhotoDither.tsx`, `photoDots.ts`: a 2D canvas over this one). On upright phones its dots clear once by themselves, or at a tap, and don't come back (`onCleared`); sideways it is always clear. The rest of the finished page
 bends too (`pageWarp.ts`): while the cursor's trail is near, the canvas draws the
 tiles' outlines and the `data-warp` elements and hides the page's own for that
 moment. The tree (`dots`) and the record (`bend`) bend. The large lettering
@@ -163,25 +163,24 @@ in the background's 2px Bayer dither by `bonsaiTree.ts`; grows month by month wh
 picked; numbers from `/api/contributions`) with the tagline · **ClockTile** (New York time and month, `newYork.ts`;
 `clockFace.ts` draws the time and dithers what changes, in Square Sans Serif 7 by Style-7,
 outlined to `clockGlyphs.ts` by `node scripts/build-clock-glyphs.mjs <font.ttf>`; the font file
-stays out of the repo; `/api/weather` for the weather, its icons in `weatherGlyphs.ts`) · profile photo ·
+stays out of the repo; holidays have a pixel picture each, `holidaySigns.ts`; `/api/weather` for the weather, its icons in `weatherGlyphs.ts`) · profile photo ·
 **TechTile** (three large cells that change among twelve small ones; logos from
-`data/logos.ts` drawn and dissolved by `ditherIcon.ts`; `data-pulse` lets a click on one ripple the background, which other controls don't) ·
+`data/logos.ts` drawn and dissolved by `ditherIcon.ts`, the one named underneath glowing; `data-pulse` lets a click on one ripple the background, which other controls don't) ·
 **BioTile** (writes itself in dither, glides up as it goes and back to the top; stops for good once scrolled;
 `*marked*` words in `aboutData.ts` glow, `bioMarks.ts`, and the cursor melts into a pill round them) · **StatusTicker** (rotating status, one line dissolving into the next, `ditherLine.ts`) · **SpotifyCard**
 (real queue player: tracklist from `/api/playlist`, per-song covers from
 `/api/track`; `vinyl.ts` draws the record, a picture disc of the cover that glows while playing or hovered (the cursor's ring round it stays while playing, and `Cursor.tsx` takes it over when near: `data-ringed`, `data-held`), turns while playing and can be
 dragged round to seek; `PlayerSlider.tsx` is its bars) ·
 **SocialTile** (resume and socials, four alike). Layout is pure CSS grid (`.about-bento` in index.css) with
-desktop / portrait-tablet / mobile template variants; on mobile the
-taller-than-viewport grid pans vertically with leftover scroll.
+desktop / portrait-tablet / mobile template variants.
 
 **Chanel and Coco** (`Dogs.tsx` draws, `dogBrain.ts` decides; tests in
 `test/dogBrain.test.mjs`): one layer over the whole grid. They gather out of
 dots (`dogDust.ts`) when the last tile is filled and come apart at `DOGS_OUT`
 before the page lets go, or with the tiles on the way back up; behind a page
 transition they just wait. They leap between frames by themselves, but only to
-where they block no link; one put somewhere by hand stays a while. On phones they
-turn up again in a frame that is on screen. Frames too short to hold
+where they block no link; one put somewhere by hand stays a while. Sideways phones have
+none here; upright ones have `SittingDogs.tsx`, who stay by the tree and bark when tapped. Frames too short to hold
 one are stood on. A `data-floor` element in a frame (the
 bonsai's months) is ground instead of its lower edge. Frames, and the links they
 shouldn't stop in front of, are measured from the page. Sheets: `public/animation/<dog>/`, eight frames facing
@@ -296,6 +295,7 @@ from one screen before its own box, over the Gallery's wall, which holds still.
 - **Ripple**: a click's, from `FluidGradient.tsx`, is read from `pulseSignal.now` and bends the sky too (`ripple`
   in `campScene.ts`). Small type moves letter by letter
   in the DOM (`style/RippleText.tsx`, `gradient/ripple.ts`), so the cursor's flow never bends it.
+  The heading is too, wherever the background doesn't draw it (`DRAWN_TYPE` in `hooks/useMediaQuery.ts`).
 - **Sun and moon** are one disc (`disc` in `campScene.ts`): a white sun that sinks behind the mountain's
   shoulder and warms (`sunk`), then takes on the moon's face and tonight's phase (`moon`) and comes up again.
   Under the cursor it glows.
@@ -451,10 +451,25 @@ playlist harvest reads an undocumented embed payload and degrades gracefully.
 - Sections are built on `100vh`, the screen without the browser's bars. Work out distances from an element's own height
   or `screenHeight()` (`style/screen.ts`), never `innerHeight`, which changes as the bars come and go. What has to be
   seen at once stands in `100svh` (the Hero's name) or `100dvh` (the Gallery's and Contact's stages).
-- About's tiles go up over `PAN` (`about/wallLayout.ts`), near the speed of the finger.
-- Upright (`UPRIGHT`), About is one column in reading order: photo with greeting and status, bio, links, bonsai, tech,
-  music, clock. The bio has no scroll of its own, the logos are a row to swipe, and the clock's calendar folds away. The
-  tiles are put in that order in the page too, so focus and screen readers follow it.
+- About's tiles scroll with the page, with no code moving them: `.about-run` is sticky at its lower end and
+  `.about-column` inside it at its top, so they hold still for `HOLD` screens (`projects/arrival.ts`) while the photo
+  lands, scroll to their end, and hold there for `DWELL` and then while Work comes up. The section's height is measured from
+  the column.
+- Nothing in About waits for the scroll on phones, or covers a tile's text: the tree is there at once, and the bio writes
+  itself over its own faint text once it is on the screen. A flick must never pass an empty tile.
+- `progressAt` / `screensAt` (`projects/arrival.ts`) turn screens of scroll into About's `progress` and back. Phones go
+  faster from the wall to the tiles. The background uses the same function.
+- The bonsai's months are a strip to slide a finger along. That and the player's bar are `touch-action: pan-y`, so an
+  up-and-down swipe that starts on them still scrolls.
+- Upright (`UPRIGHT`), About is two screens in one grid (`COLUMN` in `AboutBento.tsx`): photo with greeting and status,
+  bio, clock, links; then tree, record, logos. Each stands inside `100svh` and starts a whole `100vh` after the last; the
+  photo and the tree take the spare height, and a screen too short for its tiles is simply taller. A scroll that stops
+  between them glides to one (`phoneStops`). The tiles are in that order in the page too, so focus and screen readers follow it.
+- The clock has no calendar there: the time is stacked and as wide as its tile (`stacked` in `ClockTile.tsx`, `clockFace.ts`).
+- The bio is a small tile that opens over the page (`useOpenOver.ts`, `OpenButton.tsx`): a popover
+  that grows out of the tile and back into it, so nothing else moves, and the writing (`bioWriter.ts`) goes on in it. A scroll, a tap outside, Escape or turning the phone closes it.
+- A finger can't hover, so an effect that needs pointing at plays by itself or at a tap (the logos cycle as on desktop, `small` in
+  `TechTile.tsx`; the links light up when tapped), and nothing may stick after one: check `pointerType` or use `@media (hover: hover)`.
 - `html[data-dark]` (SiteHeader) gives the page the section's ground, which Safari's bars take their colour from. It also
   takes it from sticky boxes at the lower edge, so a stage that is waiting has to be `visibility: hidden`.
 - `useKeepPlace` keeps the section when the phone is turned.

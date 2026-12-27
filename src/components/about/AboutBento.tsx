@@ -19,18 +19,18 @@ import {
   type ReactNode, type RefObject,
 } from 'react'
 import {
-  motion, useMotionValue, useTransform, useMotionValueEvent, useReducedMotion,
+  motion, useTransform, useMotionValueEvent, useReducedMotion,
   type MotionValue,
 } from 'framer-motion'
 import useMediaQuery, { UPRIGHT } from '../../hooks/useMediaQuery'
 import { INK_STEPS, INK_TILE, inkStep, warmInk } from './inkMask'
-import { BUILD, DOGS_OUT, PAN, PHOTO, PHOTO_FOCUS, through } from './wallLayout'
+import { BUILD, DOGS_OUT, PHOTO, PHOTO_FOCUS, through } from './wallLayout'
 import SpotifyCard from './SpotifyCard'
 import StatusTicker from './StatusTicker'
 import BonsaiTile from './BonsaiTile'
 import ClockTile from './ClockTile'
 import BioTile from './BioTile'
-import TechTile, { TechRow } from './TechTile'
+import TechTile from './TechTile'
 import SocialTile from './SocialTile'
 import PhotoDither, { type Wiper } from './PhotoDither'
 import ProximityGlow from './ProximityGlow'
@@ -103,8 +103,8 @@ function Assemble({ build, leave, turn, area, children }: AssembleProps) {
 
 type TileId = 'bonsai' | 'profile' | 'clock' | 'tech' | 'about' | 'status' | 'spotify' | 'social'
 const GRID: TileId[] = ['bonsai', 'profile', 'clock', 'tech', 'about', 'status', 'spotify', 'social']
-/** Upright phones: who, what, the links, then the rest. */
-const COLUMN: TileId[] = ['profile', 'status', 'about', 'social', 'bonsai', 'tech', 'spotify', 'clock']
+/** Upright phones: two screens, who I am and then what I'm about. */
+const COLUMN: TileId[] = ['profile', 'status', 'about', 'clock', 'social', 'bonsai', 'spotify', 'tech']
 
 export interface AboutBentoProps {
   progress: MotionValue<number>
@@ -112,13 +112,18 @@ export interface AboutBentoProps {
   build: MotionValue<number>
   /** 0..1 as the page turns into Projects (projects/arrival.ts). */
   leave: MotionValue<number>
+  /** The progress at which that starts. */
+  end: number
   isMobile: boolean
   profileTileRef: RefObject<HTMLDivElement | null>
+  /** Phones: the tiles and the room round them, for About.tsx to measure. */
+  columnRef: RefObject<HTMLDivElement | null>
+  visibility: MotionValue<'visible' | 'hidden'>
   /** ArtWall is drawing the pictures. */
   wallDrawn: boolean
 }
 
-export default function AboutBento({ progress, build, leave, isMobile, profileTileRef, wallDrawn }: AboutBentoProps) {
+export default function AboutBento({ progress, build, leave, end, isMobile, profileTileRef, columnRef, visibility, wallDrawn }: AboutBentoProps) {
   // The photo's tile: its ink ground arrives first, then the photo forms on it.
   // ArtWall draws that; the <img> takes over on phones, stays clear on desktop
   // (where ArtWall keeps drawing, so the cursor can bend it), and simply fades
@@ -158,23 +163,11 @@ export default function AboutBento({ progress, build, leave, isMobile, profileTi
     return leave.on('change', go)
   }, [leave, profileTileRef, still])
 
-  // ── Mobile vertical pan ─────────────────────────────────────────────────────
-  // The mobile bento is taller than the viewport; the leftover section scroll
-  // pans it up so every tile is reachable. Overflow is measured (recomputed on
-  // resize); pan holds at 0 while the tiles fill in, then runs 0 → −overflow.
+  // Upright phones: the photo's dots clear once, for good.
+  const [cleared, setCleared] = useState(false)
+  const onCleared = useCallback(() => setCleared(true), [])
+
   const gridRef = useRef<HTMLDivElement | null>(null)
-  const overflow = useMotionValue(0)
-  useEffect(() => {
-    const grid = gridRef.current
-    if (!isMobile || !grid) { overflow.set(0); return }
-    // Header and clearance above and below. Again as the calendar unfolds or the bio gets its font.
-    const compute = () => overflow.set(Math.max(0, grid.offsetHeight - (window.innerHeight - 112)))
-    const ro = new ResizeObserver(compute)
-    ro.observe(grid)
-    window.addEventListener('resize', compute)
-    return () => { ro.disconnect(); window.removeEventListener('resize', compute) }
-  }, [isMobile, overflow])
-  const panY = useTransform([progress, overflow], ([p, over]: number[]) => -over * through(p, PAN))
 
   // ── The dogs ────────────────────────────────────────────────────────────────
   // Out of dots once the last tile has filled in, and back to dots before the
@@ -184,27 +177,27 @@ export default function AboutBento({ progress, build, leave, isMobile, profileTi
   const snug = useMediaQuery('(max-width: 1100px), (max-height: 780px)')
   const wiperRef = useRef<Wiper | null>(null)
   const onBall = useCallback<Wiper['wipe']>((...way) => wiperRef.current?.wipe(...way), [])
-  // Upright, the greeting and the bio are there to be read: they keep off those.
   const dogFrames = useCallback(() => [
-    ...(gridRef.current?.querySelectorAll<HTMLElement>(upright ? '[data-frame]:not(.ab-about, .ab-status), .ab-profile' : '[data-frame], .ab-profile') ?? []),
-  ], [upright])
+    ...(gridRef.current?.querySelectorAll<HTMLElement>('[data-frame], .ab-profile') ?? []),
+  ], [])
   const glowReady = useCallback(() => build.get() === 1 && leave.get() <= 0, [build, leave])
   const dogCue = useCallback((): Cue => {
     const p = progress.get()
     const b = build.get()
-    const past = p > (isMobile ? DOGS_OUT.MOBILE : DOGS_OUT.DESKTOP)
-    if (phase !== 'idle') return p >= 1 || b === 0 ? 'hide' : 'wait'
-    if (past) return p >= 1 ? 'hide' : 'out'
+    const past = p > end - DOGS_OUT
+    const gone = p >= 1
+    if (phase !== 'idle') return gone || b === 0 ? 'hide' : 'wait'
+    if (past) return gone ? 'hide' : 'out'
     if (p < BUILD.AT && b < 1) return b > 0 ? 'out' : 'hide'
     return b === 1 ? 'in' : 'wait'
-  }, [progress, build, isMobile, phase])
+  }, [progress, build, end, phase])
 
   // Keyed, so that turning the phone moves the tiles rather than making them anew.
   const tile = (area: TileId, turn: number, inside: ReactNode) => (
     <Assemble key={area} build={build} leave={leave} turn={turn} area={`ab-${area}`}>{inside}</Assemble>
   )
   const tiles: Record<TileId, ReactNode> = {
-    bonsai: tile('bonsai', 0, <BonsaiTile build={build} greets={!upright} />),
+    bonsai: tile('bonsai', 0, <BonsaiTile build={build} greets={!upright} grows={!isMobile} dogs={upright} />),
     profile: (
       <motion.div key="profile" className="ab-profile" ref={profileTileRef} style={{ opacity: photoTileOpacity }}>
         <div className="ab-tile ab-tile-hover relative h-full w-full">
@@ -217,40 +210,48 @@ export default function AboutBento({ progress, build, leave, isMobile, profileTi
         </div>
       </motion.div>
     ),
-    clock: tile('clock', 1, <ClockTile folds={upright} />),
-    tech: tile('tech', 2, upright ? <TechRow shown={iconsShown} /> : <TechTile shown={iconsShown} />),
-    about: tile('about', 3, <BioTile key={String(upright)} paragraphs={BIO_PARAGRAPHS} active={bioActive} open={upright} />),
+    clock: tile('clock', 1, <ClockTile key={String(upright)} stacked={upright} />),
+    tech: tile('tech', 2, <TechTile key={String(upright)} shown={upright || iconsShown} small={upright} />),
+    about: tile('about', 3, <BioTile key={String(upright)} paragraphs={BIO_PARAGRAPHS} active={bioActive} brief={upright} waits={isMobile} />),
     status: tile('status', 4, <StatusTicker greets={upright} />),
-    spotify: tile('spotify', 5, <SpotifyCard />),
-    social: tile('social', 6, <SocialTile shown={iconsShown} />),
+    spotify: tile('spotify', 5, <SpotifyCard volumeBar={!isMobile} small={upright} />),
+    social: tile('social', 6, <SocialTile shown={isMobile || iconsShown} />),
   }
 
+  const grid = (
+    <motion.div ref={gridRef} className="about-bento pointer-events-auto" inert={interactive ? undefined : true}>
+      {(upright ? COLUMN : GRID).map((id) => tiles[id])}
+    </motion.div>
+  )
+  if (isMobile) return (
+    <>
+      <motion.div className="about-run" style={{ visibility, zIndex: 2 }}>
+        <div ref={columnRef} className="about-column">{grid}</div>
+      </motion.div>
+      {/* Over ArtWall, which draws the photo until it has landed, and scrolling with the tiles */}
+      {upright && wallDrawn && !cleared && (
+        <motion.div className="about-run" style={{ visibility, zIndex: 4 }}>
+          <div ref={dogLayerRef} className="about-column about-over">
+            <PhotoDither src="/art/profile.webp" progress={progress} tileRef={profileTileRef} focus={focus} onCleared={onCleared} />
+          </div>
+        </motion.div>
+      )}
+    </>
+  )
   return (
     <>
-    <div
-      className={`pointer-events-none absolute inset-0 flex justify-center ${isMobile ? 'items-start' : 'items-center'}`}
-      style={{ paddingTop: isMobile ? 96 : 104, paddingBottom: isMobile ? 16 : 32, zIndex: 4 }}
-    >
-      <motion.div
-        ref={gridRef}
-        className="about-bento pointer-events-auto"
-        inert={interactive ? undefined : true}
-        style={{ y: panY }}
+      <div
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        style={{ paddingTop: 104, paddingBottom: 32, zIndex: 4 }}
       >
-
-        {(upright ? COLUMN : GRID).map((id) => tiles[id])}
-
-      </motion.div>
-    </div>
-
-    {/* Over ArtWall (6), which draws the photo: its dither, and the dogs */}
-    <div className="dog-layer" style={{ zIndex: 7 }}>
-      <motion.div ref={dogLayerRef} className="dog-layer text-cream" style={{ y: panY }}>
+        {grid}
+      </div>
+      {/* Over ArtWall, which draws the photo: its dither, and the dogs */}
+      <div ref={dogLayerRef} className="dog-layer text-cream" style={{ zIndex: 7 }}>
         <ProximityGlow within={gridRef} ready={glowReady} />
         <PhotoDither ref={wiperRef} src="/art/profile.webp" progress={progress} tileRef={profileTileRef} focus={focus} />
-        <Dogs frames={dogFrames} cue={dogCue} scale={isMobile ? 1.25 : snug ? 1.5 : 2} layerRef={dogLayerRef} onBall={onBall} />
-      </motion.div>
-    </div>
+        <Dogs frames={dogFrames} cue={dogCue} scale={snug ? 1.5 : 2} layerRef={dogLayerRef} onBall={onBall} />
+      </div>
     </>
   )
 }

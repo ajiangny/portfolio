@@ -4,6 +4,9 @@
  * It lies in the dogs' layer, over ArtWall, which draws the photo, and takes over
  * from ArtWall's grains as the photo fills in under it. The cursor, or a finger
  * going sideways, pushes its dots out of the way; so does the dogs' ball (`wipe`).
+ *
+ * `onCleared` (upright phones): once it has been seen for a moment, or is tapped, all
+ * of its dots go by themselves, and it is done.
  */
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from 'react'
 import { motion, useReducedMotion, useTransform, type MotionValue } from 'framer-motion'
@@ -12,6 +15,9 @@ import { BALL_BRUSH, createPhotoDither } from './photoDots'
 import { DOT } from '../style/dither'
 import { PHOTO, through } from './wallLayout'
 
+const SEEN_S = 1.1    // before it clears by itself
+const GONE_S = 2.2    // from the first dot to the last
+const FACE = [0.5, 0.42] // of the tile, where that starts
 const CRISP = 1.1 // how far each dot is pushed from the average round it: a face reads better in 1 bit
 
 /** How bright `img` is at each of `w` × `h` dots, cropped as in the tile (cover, `focus` of the way down). */
@@ -59,9 +65,10 @@ interface Props {
   tileRef: RefObject<HTMLDivElement | null>
   /** PHOTO_FOCUS in wallLayout.ts. */
   focus: number
+  onCleared?: () => void
 }
 
-export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, focus }: Props) {
+export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, focus, onCleared }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null)
   const still = !!useReducedMotion()
   const byBall = useRef<Wiper['wipe']>(() => {})
@@ -79,6 +86,8 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, foc
     let last = 0
     let unseen = 0
     let waits = false
+    let seen = 0     // seconds, for onCleared
+    let gone = -1    // since it started to clear
     const draw = (now: number) => {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000))
       last = now
@@ -89,6 +98,17 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, foc
         return
       }
       unseen = 0
+      if (onCleared) {
+        const r = tile.getBoundingClientRect()
+        const whole = progress.get() >= PHOTO.FILL[1] && r.top > -r.height / 3
+        if (gone >= 0) gone += dt
+        else if (!whole) seen = 0
+        else if ((seen += dt) > SEEN_S) { gone = 0; dither.burst(r.width * FACE[0], r.height * FACE[1]) }
+        if (gone > GONE_S) { onCleared(); return }
+        if (gone >= 0) dither.step(dt)
+        raf = requestAnimationFrame(draw)
+        return
+      }
       if (at) dither.push(at.x, at.y, at.x, at.y) // what is under a resting cursor stays clear
       raf = dither.step(dt) ? requestAnimationFrame(draw) : 0
     }
@@ -129,13 +149,24 @@ export default function PhotoDither({ ref: wiperRef, src, progress, tileRef, foc
       wake()
     }
     const lift = () => { at = null }
+    if (onCleared) {
+      tile.addEventListener('click', (e) => {
+        if (gone >= 0 || progress.get() < PHOTO.FILL[1]) return
+        const r = tile.getBoundingClientRect()
+        gone = 0
+        dither.burst(e.clientX - r.left, e.clientY - r.top)
+      }, on)
+      window.addEventListener('scroll', () => { if (waits) wake() }, on)
+      wake()
+      return () => { cancelAnimationFrame(raf); ro.disconnect(); off.abort() }
+    }
     window.addEventListener('pointermove', rub, on)
     window.addEventListener('pointerdown', rub, on)
     for (const kind of ['pointerup', 'pointercancel'] as const) window.addEventListener(kind, (e) => { if (e.pointerType !== 'mouse') lift() }, on)
     window.addEventListener('scroll', () => { lift(); if (waits) wake() }, on)
     document.documentElement.addEventListener('pointerleave', lift, on)
     return () => { cancelAnimationFrame(raf); ro.disconnect(); off.abort(); byBall.current = () => {} }
-  }, [src, progress, tileRef, focus, still])
+  }, [src, progress, tileRef, focus, still, onCleared])
 
   return <motion.canvas ref={ref} className="photo-dither" aria-hidden="true" style={{ opacity }} />
 }
